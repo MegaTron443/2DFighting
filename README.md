@@ -1,4 +1,4 @@
-# 2DFighting
+# 2DFighting [WIP]
 
 A feature-rich **C#** and **Lua** 2D arena fighting game featuring custom GLSL shaders, Steam multiplayer & Workshop support, an adaptive tactical AI system, and genetic algorithm character balancing.
 
@@ -78,7 +78,7 @@ Characters are driven by modular skeletal/part-based sprites (`Assets/Characters
     │   └── AIRelated/              # Tactical AI, adaptation & Lua move translator
     └── Scripts/
         ├── Projectile.cs           # Scriptable projectile behavior
-        └── characters/             # Lua character definitions (8 fighters)[cite: 2]
+        └── characters/             # Lua character definitions (playable fighters + WIP prototypes)
 ```
 ## Getting Started
 ### Prerequisites
