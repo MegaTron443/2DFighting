@@ -13,7 +13,7 @@ A feature-rich **C#** and **Lua** 2D arena fighting game featuring custom GLSL s
 
 ### Character Select & Roster
 <div align="center">
-<img src="docs/media/character-select.gif" alt="Character Select Screen" width="260" />
+<img src="docs/media/character-select.gif" alt="Character Select Screen" width="800" />
 </div>
 
 ## Playable Roster
