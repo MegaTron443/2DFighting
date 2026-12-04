@@ -20,6 +20,7 @@ GameState.SetState(State.MainMenu);
 while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
 {
     float dt = Raylib.GetFrameTime();
+    UIInput.BeginFrame();
     SteamManager.RunCallbacks();
     services.OnlineSession.PollNonMatchTraffic(services);
     services.SyncSessionForCurrentState();

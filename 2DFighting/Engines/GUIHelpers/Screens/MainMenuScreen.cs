@@ -73,30 +73,35 @@ public class MainMenuScreen : IUIScreen
     {
         WorldButton settingsBtn = CreateWorldButton(
             "settings", "SETTINGS", "OPTIONS & KEYS",
+            LobbyRoom.LeftOffline,
             new Vector2(-0.75f, 0.37f), new Vector2(0.20f, 0.09f),
             new Vector3(0.45f, 0.78f, 1.0f), isToggle: false,
             _ => GameState.SetState(State.Settings));
 
         WorldButton exitBtn = CreateWorldButton(
             "exit", "EXIT", "QUIT GAME",
+            LobbyRoom.LeftOffline,
             new Vector2(-0.25f, 0.37f), new Vector2(0.18f, 0.09f),
             new Vector3(0.95f, 0.32f, 0.36f), isToggle: false,
             _ => GameState.SetState(State.Exit));
 
         WorldButton local1v1Btn = CreateWorldButton(
             "local_1v1", "LOCAL 1v1", "VERSUS SELECT",
+            LobbyRoom.LeftOffline,
             new Vector2(-0.79f, 0.505f), new Vector2(0.20f, 0.095f),
             new Vector3(1.0f, 0.62f, 0.28f), isToggle: false,
             ctx => OnLaunchLocalPvp(ctx, is2v2: false));
 
         WorldButton local2v2Btn = CreateWorldButton(
             "local_2v2", "LOCAL 2v2", "TAG VERSUS",
+            LobbyRoom.LeftOffline,
             new Vector2(-0.50f, 0.505f), new Vector2(0.20f, 0.095f),
             new Vector3(0.95f, 0.48f, 0.72f), isToggle: false,
             ctx => OnLaunchLocalPvp(ctx, is2v2: true));
 
         WorldButton vsAiBtn = CreateWorldButton(
             "vs_ai", "VS AI", "QUICK START",
+            LobbyRoom.LeftOffline,
             new Vector2(-0.21f, 0.505f), new Vector2(0.20f, 0.095f),
             new Vector3(0.25f, 0.90f, 0.48f), isToggle: false,
             OnLaunchVsAi);
@@ -112,12 +117,14 @@ public class MainMenuScreen : IUIScreen
     {
         _modFilterBtn = CreateWorldButton(
             "mod_filter", "MOD FILTER", GetFilterLabel(ModManager.ActiveModFilter),
+            LobbyRoom.Center,
             new Vector2(0.50f, 0.365f), new Vector2(0.23f, 0.090f),
             new Vector3(1.0f, 0.75f, 0.25f), isToggle: true,
             OnCycleModFilter);
 
         _leaderboardsBtn = CreateWorldButton(
             "leaderboards", "LEADERBOARDS", "RANKINGS",
+            LobbyRoom.Center,
             new Vector2(0.50f, 0.505f), new Vector2(0.23f, 0.095f),
             new Vector3(1.0f, 0.80f, 0.25f), isToggle: true,
             _ =>
@@ -129,12 +136,14 @@ public class MainMenuScreen : IUIScreen
 
         _queue1v1Btn = CreateWorldButton(
             "play_1v1", "ONLINE 1v1", "QUEUE 1v1",
+            LobbyRoom.Center,
             new Vector2(0.22f, 0.505f), new Vector2(0.21f, 0.095f),
             new Vector3(0.28f, 0.78f, 1.0f), isToggle: true,
             _ => ToggleQueueMode(LobbyQueueMode.Queue1v1));
 
         _queue2v2Btn = CreateWorldButton(
             "play_2v2", "ONLINE 2v2", "QUEUE 2v2",
+            LobbyRoom.Center,
             new Vector2(0.78f, 0.505f), new Vector2(0.21f, 0.095f),
             new Vector3(0.68f, 0.45f, 1.0f), isToggle: true,
             _ => ToggleQueueMode(LobbyQueueMode.Queue2v2));
@@ -151,6 +160,7 @@ public class MainMenuScreen : IUIScreen
 
         _debugHitboxBtn = CreateWorldButton(
             "dev_hitboxes", "DEBUG HITBOXES", Character.ShowDebugBoxes ? "ON" : "OFF",
+            LobbyRoom.RightDev,
             new Vector2(1.15f, 0.370f), devBtnSize,
             new Vector3(0.0f, 1.0f, 0.95f), isToggle: true,
             _ =>
@@ -161,30 +171,35 @@ public class MainMenuScreen : IUIScreen
 
         _dummyModeBtn = CreateWorldButton(
             "dev_dummy_mode", "DUMMY MODE", "PASSIVE",
+            LobbyRoom.RightDev,
             new Vector2(1.383f, 0.370f), devBtnSize,
             new Vector3(0.38f, 1.0f, 0.30f), isToggle: true,
             ToggleDummyMode);
 
         WorldButton aiTrainBtn = CreateWorldButton(
             "dev_ai_train", "AI VS AI", "TURBO TRAIN",
+            LobbyRoom.RightDev,
             new Vector2(1.617f, 0.370f), devBtnSize,
             new Vector3(1.0f, 0.18f, 0.85f), isToggle: false,
             OnLaunchAiTraining);
 
         _gaRunBtn = CreateWorldButton(
             "dev_ga_run", "GA AUTO-BALANCE", "EVOLVE ROSTER",
+            LobbyRoom.RightDev,
             new Vector2(1.85f, 0.370f), devBtnSize,
             new Vector3(0.20f, 1.0f, 0.62f), isToggle: true,
             OnToggleGaRun);
 
         WorldButton reloadModsBtn = CreateWorldButton(
             "dev_reload_mods", "RELOAD MODS", "HOT REFRESH",
+            LobbyRoom.RightDev,
             new Vector2(1.15f, 0.500f), devBtnSize,
             new Vector3(1.0f, 0.72f, 0.12f), isToggle: false,
             OnReloadMods);
 
         WorldButton resetWeightsBtn = CreateWorldButton(
             "dev_reset_weights", "RESET AI WEIGHTS", "CLEAR RL MODEL",
+            LobbyRoom.RightDev,
             new Vector2(1.383f, 0.500f), devBtnSize,
             new Vector3(1.0f, 0.25f, 0.30f), isToggle: false,
             _ =>
@@ -195,12 +210,14 @@ public class MainMenuScreen : IUIScreen
 
         _gaToggleBtn = CreateWorldButton(
             "dev_ga_toggle", "GA PATCHES", BalanceOverrideStore.IsEnabled ? "ON" : "OFF",
+            LobbyRoom.RightDev,
             new Vector2(1.617f, 0.500f), devBtnSize,
             new Vector3(0.35f, 0.85f, 1.0f), isToggle: true,
             OnToggleGaPatches);
 
         _gaResetBtn = CreateWorldButton(
             "dev_ga_reset", "RESET GA PATCHES", "RESTORE LUA",
+            LobbyRoom.RightDev,
             new Vector2(1.85f, 0.500f), devBtnSize,
             new Vector3(1.0f, 0.42f, 0.25f), isToggle: false,
             OnResetGaPatches);
@@ -216,6 +233,7 @@ public class MainMenuScreen : IUIScreen
     {
         _labDummyBtn = CreateWorldButton(
             "lab_dummy", "DUMMY", "PASSIVE",
+            LobbyRoom.BottomTraining,
             new Vector2(0.11f, 1.32f), new Vector2(0.175f, 0.082f),
             new Vector3(0.38f, 1.0f, 0.30f), isToggle: true,
             ToggleDummyMode,
@@ -223,6 +241,7 @@ public class MainMenuScreen : IUIScreen
 
         _labBlockBtn = CreateWorldButton(
             "lab_block", "BLOCK", "OFF",
+            LobbyRoom.BottomTraining,
             new Vector2(0.305f, 1.32f), new Vector2(0.175f, 0.082f),
             new Vector3(0.35f, 0.75f, 1.0f), isToggle: true,
             ctx =>
@@ -241,6 +260,7 @@ public class MainMenuScreen : IUIScreen
 
         _labAutoHealBtn = CreateWorldButton(
             "lab_autoheal", "AUTO-HEAL", "ON",
+            LobbyRoom.BottomTraining,
             new Vector2(0.50f, 1.32f), new Vector2(0.175f, 0.082f),
             new Vector3(0.25f, 0.92f, 0.55f), isToggle: true,
             ctx =>
@@ -258,6 +278,7 @@ public class MainMenuScreen : IUIScreen
 
         WorldButton resetPosBtn = CreateWorldButton(
             "lab_reset", "RESET POSITIONS", "HP & SPAWN",
+            LobbyRoom.BottomTraining,
             new Vector2(0.695f, 1.32f), new Vector2(0.175f, 0.082f),
             new Vector3(1.0f, 0.72f, 0.18f), isToggle: false,
             OnResetTrainingLabPositions,
@@ -265,6 +286,7 @@ public class MainMenuScreen : IUIScreen
 
         WorldButton returnLobbyBtn = CreateWorldButton(
             "lab_return", "RETURN TO LOBBY", "CENTER HUB",
+            LobbyRoom.BottomTraining,
             new Vector2(0.89f, 1.32f), new Vector2(0.175f, 0.082f),
             new Vector3(0.45f, 0.85f, 1.0f), isToggle: false,
             OnReturnFromTrainingLab,
@@ -387,6 +409,7 @@ public class MainMenuScreen : IUIScreen
         string id,
         string label,
         string subLabel,
+        LobbyRoom room,
         Vector2 worldPosPct,
         Vector2 sizePct,
         Vector3 accentColor,
@@ -399,6 +422,7 @@ public class MainMenuScreen : IUIScreen
             Id = id,
             Label = label,
             SubLabel = subLabel,
+            Room = room,
             WorldPositionPct = worldPosPct,
             SizePct = sizePct,
             AccentColor = accentColor,
@@ -852,8 +876,8 @@ public class MainMenuScreen : IUIScreen
 
         SyncDynamicLabels(context.Data);
 
-        bool overlayOpen = _leaderboardOverlay?.IsOpen == true;
-        if (overlayOpen)
+        bool overlayWasOpen = _leaderboardOverlay?.IsOpen == true;
+        if (overlayWasOpen)
         {
             _leaderboardOverlay!.Update(context);
         }
@@ -864,7 +888,7 @@ public class MainMenuScreen : IUIScreen
         }
 
         bool pointerInBanner = false;
-        if (!overlayOpen && _queueMode != LobbyQueueMode.None)
+        if (!overlayWasOpen && _queueMode != LobbyQueueMode.None)
         {
             Rectangle bannerBounds = UIRenderer.GetPctRect(0.015f, 0.200f, 0.585f, 0.058f);
             pointerInBanner = Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), bannerBounds);
@@ -872,7 +896,8 @@ public class MainMenuScreen : IUIScreen
             _cancelQueueButton?.Update(context);
         }
 
-        bool hudCapturedPointer = overlayOpen ||
+        bool hudCapturedPointer = overlayWasOpen ||
+                                  (_leaderboardOverlay?.IsOpen == true) ||
                                   (_roster?.CapturesPointer ?? false) ||
                                   (_descPanel?.CapturesPointer ?? false) ||
                                   pointerInBanner;
