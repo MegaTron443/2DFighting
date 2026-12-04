@@ -18,6 +18,8 @@ public class CharacterSelectScreen : IUIScreen
     private int _p1PickSlot = 0;
     private int _p2PickSlot = 0;
     private int _knownCatalogVersion = -1;
+    private bool _knownIsOnline = false;
+    private int _knownLocalSlot = -1;
     private string _knownP1Key = "";
     private string _knownP2Key = "";
 
@@ -32,6 +34,8 @@ public class CharacterSelectScreen : IUIScreen
         _p1PickSlot = 0;
         _p2PickSlot = 0;
         _knownCatalogVersion = -1;
+        _knownIsOnline = false;
+        _knownLocalSlot = -1;
         _knownP1Key = "";
         _knownP2Key = "";
 
@@ -116,6 +120,8 @@ public class CharacterSelectScreen : IUIScreen
                     bool p2Ready = ctx.Data.Player2?.PrimaryCharacter != null && (!is2v2 || ctx.Data.Player2?.PartnerCharacter != null);
                     if (p1Ready && p2Ready)
                     {
+                        _p1PickSlot = 0;
+                        _p2PickSlot = 0;
                         SceneManager.LoadMatchScene();
                         if (ctx.Data.Services != null)
                             ctx.Data.Services.Match.ResetMatch(ctx.Data.Player1!, ctx.Data.Player2!, ctx.Data.Services.Projectiles);
@@ -134,6 +140,8 @@ public class CharacterSelectScreen : IUIScreen
                 .WithAccent(0.60f, 0.65f, 0.80f)
                 .Action(_ =>
                 {
+                    _p1PickSlot = 0;
+                    _p2PickSlot = 0;
                     if (SteamLobbyManager.IsInMatchLobby)
                         SteamLobbyManager.LeaveLobby();
                     GameState.SetState(State.MainMenu);
@@ -159,6 +167,8 @@ public class CharacterSelectScreen : IUIScreen
             _p2Roster?.SetFighters(fighters, (_, _) => { });
 
         _knownCatalogVersion = ModManager.CatalogVersion;
+        _knownIsOnline = isOnline;
+        _knownLocalSlot = SteamLobbyManager.LocalSlot;
     }
 
     private void AssignFighter(ButtonContext ctx, int slot, string fighterId)
@@ -288,11 +298,25 @@ public class CharacterSelectScreen : IUIScreen
         }
     }
 
+    public void NormalizePickSlotsForMode()
+    {
+        if (!Is2v2Mode)
+        {
+            _p1PickSlot = 0;
+            _p2PickSlot = 0;
+        }
+    }
+
     public void Update(ButtonContext context)
     {
-        if (_knownCatalogVersion != ModManager.CatalogVersion)
+        if (_knownCatalogVersion != ModManager.CatalogVersion ||
+            _knownIsOnline != SteamLobbyManager.IsInMatchLobby ||
+            _knownLocalSlot != SteamLobbyManager.LocalSlot)
+        {
             RefreshRosters();
+        }
 
+        NormalizePickSlotsForMode();
         bool is2v2 = Is2v2Mode;
         if (is2v2)
         {
@@ -438,6 +462,31 @@ public class CharacterSelectScreen : IUIScreen
 
         _p1Roster?.Draw();
         _p2Roster?.Draw();
+
+        if (SteamLobbyManager.IsInMatchLobby)
+        {
+            float oppXPct = SteamLobbyManager.LocalSlot == 0 ? 0.53f : 0.03f;
+            float lockYPct = is2v2 ? 0.104f : 0.14f;
+            float lockHPct = 0.48f - lockYPct;
+            Rectangle oppLockRect = UIRenderer.GetPctRect(oppXPct, lockYPct, 0.44f, lockHPct);
+            Raylib.DrawRectangleRec(oppLockRect, new Color(10, 12, 20, 165));
+            Raylib.DrawRectangleLinesEx(oppLockRect, 1.5f, new Color(165, 175, 205, 185));
+
+            string lockText = "OPPONENT ROSTER (LOCKED)";
+            int lockFont = Math.Max(12, (int)(sh * 0.020f));
+            int lockTw = Raylib.MeasureText(lockText, lockFont);
+            float badgeW = lockTw + 28f;
+            float badgeH = lockFont + 14f;
+            Rectangle badgeRect = new Rectangle(
+                oppLockRect.x + (oppLockRect.width - badgeW) * 0.5f,
+                oppLockRect.y + (oppLockRect.height - badgeH) * 0.5f,
+                badgeW,
+                badgeH);
+            Raylib.DrawRectangleRec(badgeRect, new Color(18, 22, 34, 230));
+            Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, new Color(255, 195, 80, 220));
+            UIRenderer.DrawTextShadowed(lockText, badgeRect.x + 14f, badgeRect.y + 7f, lockFont, new Color(255, 210, 110, 255), shadowOffset: 1f);
+        }
+
         _p1DescPanel?.Draw();
         _p2DescPanel?.Draw();
 

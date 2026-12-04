@@ -48,6 +48,8 @@ public class WorldButton : IDisposable
     public RenderMaterial Material { get; set; } = new() { ShaderId = BuiltInShaders.UiButtonId };
     public Vector3 AccentColor { get; set; } = new Vector3(0.45f, 0.78f, 1.0f);
 
+    public LobbyRoom Room { get; set; } = LobbyRoom.Center;
+    public bool IsEnabled { get; set; } = true;
     public bool IsToggle { get; set; } = false;
     public bool IsSelected { get; set; } = false;
     public bool AllowCombatTrigger { get; set; } = true;
@@ -113,6 +115,13 @@ public class WorldButton : IDisposable
         float recoilDecay = MathF.Exp(-RecoilDecaySpeed * dt);
         _recoilOffsetPx *= recoilDecay;
 
+        if (!IsEnabled || CameraManager.CurrentLobbyRoom != Room)
+        {
+            IsHovered = false;
+            _hoverLerp = Math.Clamp(_hoverLerp + ((0f - _hoverLerp) * Math.Min(1f, dt * 14f)), 0f, 1f);
+            return;
+        }
+
         Rectangle bounds = GetWorldBounds();
         Vector2 worldMouse = Raylib.GetScreenToWorld2D(Raylib.GetMousePosition(), CameraManager.RawCamera);
         IsHovered = !blockMouseInput && Raylib.CheckCollisionPointRec(worldMouse, bounds);
@@ -120,7 +129,7 @@ public class WorldButton : IDisposable
         float targetHover = IsHovered ? 1f : 0f;
         _hoverLerp = Math.Clamp(_hoverLerp + ((targetHover - _hoverLerp) * Math.Min(1f, dt * 14f)), 0f, 1f);
 
-        if (IsHovered && HitCooldownTimer <= 0f && Raylib.IsMouseButtonPressed(MouseButton.MOUSE_BUTTON_LEFT))
+        if (IsHovered && HitCooldownTimer <= 0f && UIInput.TryConsumeClick())
         {
             Vector2 center = new Vector2(bounds.x + bounds.width * 0.5f, bounds.y + bounds.height * 0.5f);
             Trigger(context, isCombatHit: false, hitDir: 0f, impactPos: center);

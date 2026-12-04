@@ -5,9 +5,6 @@ using Raylib_cs;
 
 public class Button : IDisposable
 {
-    private static double _lastGlobalClickTime = -1.0;
-    private const double ClickCooldown = 0.05;
-
     private string _text = "";
     private TextScrollController? _scrollController;
     private int _cachedFontSize;
@@ -194,14 +191,9 @@ public class Button : IDisposable
         if (OnClick != null &&
             IsHovered &&
             !(_scrollController?.IsDraggingScrollbar ?? false) &&
-            Raylib.IsMouseButtonPressed(MouseButton.MOUSE_BUTTON_LEFT))
+            UIInput.TryConsumeClick())
         {
-            double now = Raylib.GetTime();
-            if (_lastGlobalClickTime < 0.0 || (now - _lastGlobalClickTime) >= ClickCooldown)
-            {
-                _lastGlobalClickTime = now;
-                OnClick.Invoke(context);
-            }
+            OnClick.Invoke(context);
         }
     }
 

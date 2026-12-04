@@ -221,6 +221,11 @@ public sealed class LeaderboardOverlay : IDisposable
         }
 
         _closeButton.Update(context);
+        if (!IsOpen)
+        {
+            UIInput.ConsumeClick();
+            return;
+        }
 
         Vector2 mousePos = Raylib.GetMousePosition();
         Rectangle panelRect = UIRenderer.GetPctRect(PanelXPct, PanelYPct, PanelWPct, PanelHPct);
@@ -232,7 +237,7 @@ public sealed class LeaderboardOverlay : IDisposable
             if (Raylib.CheckCollisionPointRec(mousePos, GetSortColumnRect(headerRect, i)))
             {
                 _hoveredSortColumn = i;
-                if (Raylib.IsMouseButtonPressed(MouseButton.MOUSE_LEFT_BUTTON))
+                if (UIInput.TryConsumeClick())
                 {
                     SelectSortMode(SortColumns[i]);
                 }
@@ -249,6 +254,8 @@ public sealed class LeaderboardOverlay : IDisposable
             float maxScroll = MathF.Max(0f, contentHeight - listHeight);
             _scrollOffsetPx = Math.Clamp(_scrollOffsetPx - wheel * rowHeight * 2.2f, 0f, maxScroll);
         }
+
+        UIInput.ConsumeClick();
     }
 
     public void Draw()

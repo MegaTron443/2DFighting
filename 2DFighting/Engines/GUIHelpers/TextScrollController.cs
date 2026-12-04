@@ -35,7 +35,7 @@ public class TextScrollController
             }
         }
 
-        if (Raylib.IsMouseButtonPressed(MouseButton.MOUSE_BUTTON_LEFT) && Raylib.CheckCollisionPointRec(mousePos, trackRect))
+        if (Raylib.CheckCollisionPointRec(mousePos, trackRect) && UIInput.TryConsumeClick())
         {
             IsDraggingScrollbar = true;
         }

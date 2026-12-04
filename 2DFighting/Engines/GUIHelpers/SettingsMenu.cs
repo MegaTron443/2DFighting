@@ -5,6 +5,7 @@ using Raylib_cs;
 public static class SettingsMenu
 {
     private static readonly List<Button> _buttons = new();
+    private static readonly List<(Button Button, Func<AppConfig, string> LabelProvider)> _keybindButtons = new();
     private static Action<KeyboardKey>? _pendingRebindSetter = null;
     private static string _pendingRebindLabel = "";
 
@@ -23,7 +24,12 @@ public static class SettingsMenu
 
     public static void Initialize()
     {
+        for (int i = 0; i < _buttons.Count; i++)
+        {
+            _buttons[i].Dispose();
+        }
         _buttons.Clear();
+        _keybindButtons.Clear();
         _pendingRebindSetter = null;
 
         _buttons.Add(Button.Create("-").WithSize(0.05f, 0.055f).At(0.56f, 0.17f).Action(ctx =>
@@ -90,14 +96,19 @@ public static class SettingsMenu
             CycleResolution(ctx.Data.AppConfig, 1);
         }));
 
-        _buttons.Add(Button.Create("Rebind Pause").WithSize(0.25f, 0.05f).At(0.66f, 0.45f).Action(ctx =>
-        {
-            StartRebind("Pause Key", key =>
+        Button pauseButton = Button.Create("Rebind Pause")
+            .WithSize(0.25f, 0.05f)
+            .At(0.66f, 0.45f)
+            .Action(ctx =>
             {
-                ctx.Data.AppConfig.Controls.Pause = key;
-                AppConfig.Save("config.json", ctx.Data.AppConfig);
+                StartRebind("Pause Key", key =>
+                {
+                    ctx.Data.AppConfig.Controls.Pause = key;
+                    AppConfig.Save("config.json", ctx.Data.AppConfig);
+                });
             });
-        }));
+        _buttons.Add(pauseButton);
+        _keybindButtons.Add((pauseButton, cfg => $"Pause: {FormatKey(cfg.Controls.Pause)}"));
 
         BuildPlayerControlButtons(isP1: true, xCenterPct: 0.28f, startYPct: 0.56f);
 
@@ -118,16 +129,16 @@ public static class SettingsMenu
     private static void BuildPlayerControlButtons(bool isP1, float xCenterPct, float startYPct)
     {
         string prefix = isP1 ? "P1" : "P2";
-        (string label, Action<AppConfig, KeyboardKey> setter)[] bindings =
+        (string name, string shortLabel, Func<PlayerControls, KeyboardKey> getter, Action<PlayerControls, KeyboardKey> setter)[] bindings =
         {
-            ("Left",      (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).Left = k),
-            ("Right",     (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).Right = k),
-            ("Jump",      (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).Jump = k),
-            ("Crouch",    (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).Crouch = k),
-            ("KeyTop",    (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).KeyTop = k),
-            ("KeyBottom", (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).KeyBottom = k),
-            ("KeyLeft",   (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).KeyLeft = k),
-            ("KeyRight",  (cfg, k) => (isP1 ? cfg.Controls.P1 : cfg.Controls.P2).KeyRight = k),
+            ("Left",      "Left",   c => c.Left,      (c, k) => c.Left = k),
+            ("Right",     "Right",  c => c.Right,     (c, k) => c.Right = k),
+            ("Jump",      "Jump",   c => c.Jump,      (c, k) => c.Jump = k),
+            ("Crouch",    "Crouch", c => c.Crouch,    (c, k) => c.Crouch = k),
+            ("KeyTop",    "Top",    c => c.KeyTop,    (c, k) => c.KeyTop = k),
+            ("KeyBottom", "Bot",    c => c.KeyBottom, (c, k) => c.KeyBottom = k),
+            ("KeyLeft",   "L-Atk",  c => c.KeyLeft,   (c, k) => c.KeyLeft = k),
+            ("KeyRight",  "R-Atk",  c => c.KeyRight,  (c, k) => c.KeyRight = k),
         };
 
         for (int i = 0; i < bindings.Length; i++)
@@ -137,20 +148,26 @@ public static class SettingsMenu
             float btnX = (xCenterPct - 0.105f) + (col * 0.21f);
             float btnY = startYPct + (row * 0.068f);
 
-            var (label, setter) = bindings[i];
-            _buttons.Add(
-                Button.Create($"{prefix} {label}")
-                    .WithSize(0.195f, 0.055f)
-                    .At(btnX, btnY)
-                    .Action(ctx =>
+            var (name, shortLabel, getter, setter) = bindings[i];
+            Button bindButton = Button.Create($"{prefix} {name}")
+                .WithSize(0.195f, 0.055f)
+                .At(btnX, btnY)
+                .Action(ctx =>
+                {
+                    StartRebind($"{prefix} {name}", key =>
                     {
-                        StartRebind($"{prefix} {label}", key =>
-                        {
-                            setter(ctx.Data.AppConfig, key);
-                            AppConfig.Save("config.json", ctx.Data.AppConfig);
-                        });
-                    })
-            );
+                        PlayerControls controls = isP1 ? ctx.Data.AppConfig.Controls.P1 : ctx.Data.AppConfig.Controls.P2;
+                        setter(controls, key);
+                        AppConfig.Save("config.json", ctx.Data.AppConfig);
+                    });
+                });
+
+            _buttons.Add(bindButton);
+            _keybindButtons.Add((bindButton, cfg =>
+            {
+                PlayerControls controls = isP1 ? cfg.Controls.P1 : cfg.Controls.P2;
+                return $"{shortLabel}: {FormatKey(getter(controls))}";
+            }));
         }
     }
 
@@ -195,6 +212,8 @@ public static class SettingsMenu
     {
         if (_pendingRebindSetter != null)
         {
+            UIInput.ConsumeClick();
+
             if (Raylib.IsKeyPressed(KeyboardKey.KEY_ESCAPE))
             {
                 _pendingRebindSetter = null;
@@ -208,6 +227,7 @@ public static class SettingsMenu
                 _pendingRebindSetter((KeyboardKey)keyInt);
                 _pendingRebindSetter = null;
                 _pendingRebindLabel = "";
+                SyncKeybindButtonLabels(context.Data.AppConfig);
             }
             return;
         }
@@ -222,29 +242,11 @@ public static class SettingsMenu
 
     private static void SyncKeybindButtonLabels(AppConfig cfg)
     {
-        if (_buttons.Count < 25) return;
-
-        _buttons[8].Text = $"Pause: {FormatKey(cfg.Controls.Pause)}";
-
-        var p1 = cfg.Controls.P1;
-        _buttons[9].Text  = $"Left: {FormatKey(p1.Left)}";
-        _buttons[10].Text = $"Right: {FormatKey(p1.Right)}";
-        _buttons[11].Text = $"Jump: {FormatKey(p1.Jump)}";
-        _buttons[12].Text = $"Crouch: {FormatKey(p1.Crouch)}";
-        _buttons[13].Text = $"Top: {FormatKey(p1.KeyTop)}";
-        _buttons[14].Text = $"Bot: {FormatKey(p1.KeyBottom)}";
-        _buttons[15].Text = $"L-Atk: {FormatKey(p1.KeyLeft)}";
-        _buttons[16].Text = $"R-Atk: {FormatKey(p1.KeyRight)}";
-
-        var p2 = cfg.Controls.P2;
-        _buttons[17].Text = $"Left: {FormatKey(p2.Left)}";
-        _buttons[18].Text = $"Right: {FormatKey(p2.Right)}";
-        _buttons[19].Text = $"Jump: {FormatKey(p2.Jump)}";
-        _buttons[20].Text = $"Crouch: {FormatKey(p2.Crouch)}";
-        _buttons[21].Text = $"Top: {FormatKey(p2.KeyTop)}";
-        _buttons[22].Text = $"Bot: {FormatKey(p2.KeyBottom)}";
-        _buttons[23].Text = $"L-Atk: {FormatKey(p2.KeyLeft)}";
-        _buttons[24].Text = $"R-Atk: {FormatKey(p2.KeyRight)}";
+        for (int i = 0; i < _keybindButtons.Count; i++)
+        {
+            var (button, labelProvider) = _keybindButtons[i];
+            button.Text = labelProvider(cfg);
+        }
     }
 
     private static string FormatKey(KeyboardKey key)
