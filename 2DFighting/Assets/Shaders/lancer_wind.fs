@@ -42,34 +42,56 @@ float fbm(vec2 p) {
     return v;
 }
 
+float sampleInkLuma(vec2 uv) {
+    vec4 s = texture(texture0, clamp(uv, 0.0, 1.0));
+    if (s.a < 0.25) return 1.0; // Ignore transparent background
+    return dot(s.rgb, vec3(0.299, 0.587, 0.114));
+}
+
 void main() {
     vec4 tex = texture(texture0, fragTexCoord);
-    if (tex.a < 0.01) discard;
+    if (tex.a < 0.25) discard;
 
+    vec3 inkColor = vec3(0.05, 0.06, 0.08);
+
+    // Force semi-transparent outer sprite anti-aliasing to ink color
+    if (tex.a < 0.85) {
+        finalColor = vec4(inkColor, tex.a) * fragColor;
+        return;
+    }
+
+    vec2 texel1 = 1.0 / vec2(textureSize(texture0, 0));
     float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    bool isGreenMask = (tex.g > tex.r * 1.45) && (tex.g > tex.b * 1.45);
 
-    vec2 texel = 2.0 / vec2(textureSize(texture0, 0));
-    float nLuma = 0.0;
-    nLuma += dot(texture(texture0, fragTexCoord + vec2( texel.x,  0.0)).rgb, vec3(0.299, 0.587, 0.114));
-    nLuma += dot(texture(texture0, fragTexCoord + vec2(-texel.x,  0.0)).rgb, vec3(0.299, 0.587, 0.114));
-    nLuma += dot(texture(texture0, fragTexCoord + vec2( 0.0,  texel.y)).rgb, vec3(0.299, 0.587, 0.114));
-    nLuma += dot(texture(texture0, fragTexCoord + vec2( 0.0, -texel.y)).rgb, vec3(0.299, 0.587, 0.114));
-    nLuma *= 0.25;
-    float nearInkBorder = clamp(1.0 - smoothstep(0.05, 0.45, nLuma), 0.0, 1.0);
+    // 1px opaque neighbor ink check (prevents anti-aliased fringe pixels from flashing white/silver)
+    float nL1 = sampleInkLuma(fragTexCoord + vec2(-texel1.x, 0.0));
+    float nR1 = sampleInkLuma(fragTexCoord + vec2( texel1.x, 0.0));
+    float nU1 = sampleInkLuma(fragTexCoord + vec2(0.0, -texel1.y));
+    float nD1 = sampleInkLuma(fragTexCoord + vec2(0.0,  texel1.y));
+    float minNeighborLuma = min(min(nL1, nR1), min(nU1, nD1));
+
+    // 1. Crisp Dark Ink Outlines + Anti-aliased Fringe Snap
+    if ((luma < 0.16 && tex.g < 0.22) || (!isGreenMask && luma < 0.90 && minNeighborLuma < 0.10)) {
+        finalColor = vec4(inkColor, tex.a) * fragColor;
+        return;
+    }
+
+    // 2px opaque neighbor check for soft inner shading near outlines
+    vec2 texel2 = texel1 * 2.0;
+    float nL2 = sampleInkLuma(fragTexCoord + vec2( texel2.x,  0.0));
+    float nR2 = sampleInkLuma(fragTexCoord + vec2(-texel2.x,  0.0));
+    float nU2 = sampleInkLuma(fragTexCoord + vec2( 0.0,  texel2.y));
+    float nD2 = sampleInkLuma(fragTexCoord + vec2( 0.0, -texel2.y));
+    float avgLuma2 = (nL2 + nR2 + nU2 + nD2) * 0.25;
+    float nearInkBorder = clamp(1.0 - smoothstep(0.05, 0.45, avgLuma2), 0.0, 1.0);
 
     vec3 colPrim = (length(u_PrimaryColor) > 0.01)   ? u_PrimaryColor   : vec3(0.68, 0.73, 0.80);
     vec3 colSec  = (length(u_SecondaryColor) > 0.01) ? u_SecondaryColor : vec3(0.22, 0.25, 0.31);
     vec3 colGlow = (length(u_GlowColor) > 0.01)      ? u_GlowColor      : vec3(0.25, 0.88, 0.55);
     float flare  = clamp(u_AttackIntensity, 0.0, 2.0);
 
-    // 1. Crisp Dark Ink Outlines
-    if (luma < 0.12 && tex.g < 0.20) {
-        finalColor = vec4(vec3(0.05, 0.06, 0.08), tex.a) * fragColor;
-        return;
-    }
-
     // 2. Green-Masked Emerald Cloth (Scarf, Belt, Cape)
-    bool isGreenMask = (tex.g > tex.r * 1.45) && (tex.g > tex.b * 1.45);
     if (isGreenMask) {
         float foldShade = clamp((tex.g - 0.35) / 0.65, 0.0, 1.0);
         float windRipple = sin(fragTexCoord.y * 11.0 - u_Time * 5.5 + fragTexCoord.x * 4.0) * 0.07;
@@ -106,7 +128,7 @@ void main() {
             vec3 skin = mix(vec3(0.89, 0.67, 0.49), vec3(0.71, 0.48, 0.33), nearInkBorder * 0.55);
             finalColor = vec4(skin, tex.a) * fragColor;
         } else {
-            float tone = clamp((luma - 0.14) / 0.74, 0.0, 1.0);
+            float tone = clamp((luma - 0.16) / 0.72, 0.0, 1.0);
             vec3 metalHi = min(colPrim * 1.32 + vec3(0.05), vec3(1.0));
             vec3 shaded = mix(colSec, colPrim, smoothstep(0.0, 0.58, tone));
             shaded = mix(shaded, metalHi, smoothstep(0.58, 1.0, tone));
@@ -122,7 +144,7 @@ void main() {
             vec3 gemCol = mix(vec3(0.12, 0.58, 0.34), vec3(0.32, 0.85, 0.52), 1.0 - nearInkBorder);
             finalColor = vec4(gemCol, tex.a) * fragColor;
         } else {
-            float tone = clamp((luma - 0.14) / 0.70, 0.0, 1.0);
+            float tone = clamp((luma - 0.16) / 0.68, 0.0, 1.0);
             vec3 shaftDark = vec3(0.24, 0.27, 0.33);
             vec3 bladeSilv = vec3(0.76, 0.81, 0.88);
             vec3 lanceCol = mix(shaftDark, bladeSilv, smoothstep(0.35, 0.85, tone));
@@ -134,7 +156,7 @@ void main() {
 
     // 6. BODY 50/50 SPLIT MODE (u_PartMode == 2.0): Left silver armor, Right dark charcoal tunic
     if (abs(u_PartMode - 2.0) < 0.2) {
-        float tone = clamp((luma - 0.14) / 0.74, 0.0, 1.0);
+        float tone = clamp((luma - 0.16) / 0.72, 0.0, 1.0);
         if (fragTexCoord.x < 0.48) {
             vec3 armDark = vec3(0.34, 0.39, 0.47);
             vec3 armMid  = vec3(0.68, 0.73, 0.80);
@@ -164,7 +186,7 @@ void main() {
         return;
     }
 
-    float tone = clamp((luma - 0.14) / 0.74, 0.0, 1.0);
+    float tone = clamp((luma - 0.16) / 0.72, 0.0, 1.0);
     vec3 metalHi = min(colPrim * 1.32 + vec3(0.05), vec3(1.0));
     vec3 shaded = mix(colSec, colPrim, smoothstep(0.0, 0.58, tone));
     shaded = mix(shaded, metalHi, smoothstep(0.58, 1.0, tone));
