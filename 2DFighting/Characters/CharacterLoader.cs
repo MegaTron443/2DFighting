@@ -27,7 +27,7 @@ public static class CharacterLoader
         Texture2D loaded = Raylib.LoadTexture(fullPath);
         if (loaded.id > 0)
         {
-            Raylib.SetTextureFilter(loaded, TextureFilter.TEXTURE_FILTER_BILINEAR);
+            Raylib.SetTextureFilter(loaded, TextureFilter.TEXTURE_FILTER_POINT);
             Raylib.SetTextureWrap(loaded, TextureWrap.TEXTURE_WRAP_CLAMP);
         }
         _textureCache[fullPath] = loaded;

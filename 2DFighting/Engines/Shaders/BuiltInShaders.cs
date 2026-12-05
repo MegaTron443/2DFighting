@@ -131,21 +131,45 @@ float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
 }
 
+float sampleOpaqueLuma(vec2 uv) {
+    vec4 s = texture(texture0, clamp(uv, 0.0, 1.0));
+    // Ignore transparent background pixels so outer borders don't trigger inner ink detection
+    if (s.a < 0.25) return 1.0;
+    vec3 rgb = clamp(s.rgb / max(s.a, 0.001), 0.0, 1.0);
+    return dot(rgb, vec3(0.299, 0.587, 0.114));
+}
+
 void main()
 {
     vec4 tex = texture(texture0, fragTexCoord);
-    if (tex.a < 0.01) discard;
+    if (tex.a < 0.25) discard;
 
-    // Un-premultiply RGB before luma so bilinear borders do not cause dark edge halos
+    vec3 inkColor = vec3(0.02, 0.01, 0.03);
+
+    // Force semi-transparent anti-aliased outer edges to ink color (eliminates white halos)
+    if (tex.a < 0.85) {
+        finalColor = vec4(inkColor, tex.a) * fragColor;
+        return;
+    }
+
     vec3 rgb = clamp(tex.rgb / max(tex.a, 0.001), 0.0, 1.0);
     float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
 
-    // Preserve crisp black ink outlines across all parts (including portal head)
-    float outlineMask = 1.0 - smoothstep(0.03, 0.10, luma);
-    vec3 inkColor = vec3(0.02, 0.01, 0.03);
+    vec2 texel = 1.0 / max(vec2(textureSize(texture0, 0)), vec2(64.0));
+
+    // Check 4 opaque neighbors: if any neighbor is black ink, snap anti-aliased gray fringe pixels to ink
+    float nL = sampleOpaqueLuma(fragTexCoord + vec2(-texel.x, 0.0));
+    float nR = sampleOpaqueLuma(fragTexCoord + vec2( texel.x, 0.0));
+    float nU = sampleOpaqueLuma(fragTexCoord + vec2(0.0, -texel.y));
+    float nD = sampleOpaqueLuma(fragTexCoord + vec2(0.0,  texel.y));
+    float minNeighborLuma = min(min(nL, nR), min(nU, nD));
+
+    if (luma < 0.18 || (luma < 0.90 && minNeighborLuma < 0.12)) {
+        finalColor = vec4(inkColor, tex.a) * fragColor;
+        return;
+    }
 
     // Silhouette rim-light detection via neighboring alpha samples
-    vec2 texel = 1.0 / max(vec2(textureSize(texture0, 0)), vec2(64.0));
     float aUp    = texture(texture0, clamp(fragTexCoord + vec2(0.0, -texel.y * 2.6), 0.0, 1.0)).a;
     float aSideL = texture(texture0, clamp(fragTexCoord + vec2(-texel.x * 2.2, -texel.y * 0.8), 0.0, 1.0)).a;
     float aSideR = texture(texture0, clamp(fragTexCoord + vec2( texel.x * 2.2, -texel.y * 0.8), 0.0, 1.0)).a;
@@ -166,9 +190,7 @@ void main()
         float star = step(0.984, hash(floor(cosmicUV * 20.0)));
         float swirl = 0.5 + 0.5 * sin(cosmicUV.x * 3.2 + sin(cosmicUV.y * 2.6 + u_Time * 2.0));
         vec3 nebula = mix(vec3(0.05, 0.01, 0.14), vec3(0.58, 0.14, 0.95), swirl) + vec3(star * 1.2);
-        vec3 portalCol = mix(nebula, inkColor, outlineMask);
-        portalCol += rimTint * rimMask * 0.35;
-        finalColor = vec4(portalCol, tex.a) * fragColor;
+        finalColor = vec4(nebula, tex.a) * fragColor;
         return;
     }
 
@@ -182,25 +204,23 @@ void main()
     if (luma < 0.45)
     {
         // Dark gray armor panels -> Secondary to Primary with volume shading
-        float t = clamp((luma - 0.10) / 0.35, 0.0, 1.0);
+        float t = clamp((luma - 0.18) / 0.27, 0.0, 1.0);
         mapped = mix(cDark, cMid, t) * volumeShade;
     }
     else if (luma < 0.85)
     {
-        // Light gray highlights (e.g. sword_1 tsuba, armor accents)
+        // Light gray highlights (e.g. tsuba, armor accents)
         float t = (luma - 0.45) / 0.40;
         mapped = mix(cMid, mix(cMid * 1.45, cGlow, 0.35), t) * volumeShade;
     }
     else
     {
-        // Pure white bands (body stripes/diamonds, hat rim, sword_2 energy blade)
+        // Pure white bands (body stripes/diamonds, hat rim, energy blade)
         mapped = cGlow * 1.22;
     }
 
-    mapped += rimTint * rimMask * 0.72;
-    vec3 finalRgb = mix(mapped, inkColor, outlineMask);
-    finalRgb += rimTint * rimMask * 0.20;
-    finalColor = vec4(finalRgb, tex.a) * fragColor;
+    mapped += rimTint * rimMask * 0.55;
+    finalColor = vec4(mapped, tex.a) * fragColor;
 }";
 
     public const string UiButtonFragment = @"#version 330
@@ -544,6 +564,17 @@ float hash21(vec2 p) {
     return fract(p.x * p.y);
 }
 
+float noise2D(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+    );
+}
+
 float starField(vec2 uv, float density) {
     vec2 id = floor(uv * density);
     vec2 gv = fract(uv * density) - 0.5;
@@ -556,11 +587,14 @@ float starField(vec2 uv, float density) {
 void main()
 {
     vec2 uv = fragTexCoord;
+    if (u_FlipX > 0.5) uv.x = 1.0 - uv.x;
+    if (u_Reverse > 0.5) uv.y = 1.0 - uv.y;
+
     vec2 p = (uv - 0.5) * 2.0;
     float r = length(p);
     float angle = atan(p.y, p.x);
 
-    // Sweeps from uv.y=0 (top normally, bottom when src.height = -1) to uv.y=1
+    // Sweeps from top (-2.25 rad) to bottom (+1.45 rad)
     float startA = -2.25;
     float endA   =  1.45;
     float arcT = (angle - startA) / (endA - startA);
@@ -580,15 +614,23 @@ void main()
     float outerR = 0.94;
     float innerR = outerR - thickness;
 
-    float outerCut = 1.0 - smoothstep(outerR - 0.02, outerR + 0.01, r);
-    float innerCut = smoothstep(innerR - 0.02, innerR + 0.03, r);
+    // Subtle plasma turbulence along inner wake edge
+    float wakeTurb = (noise2D(vec2(arcT * 14.0 - u_Time * 8.0, r * 10.0)) - 0.5) * 0.035 * taper;
+
+    float outerCut = 1.0 - smoothstep(outerR - 0.018, outerR + 0.012, r);
+    float innerCut = smoothstep(innerR - 0.025 + wakeTurb, innerR + 0.025 + wakeTurb, r);
     float shape = outerCut * innerCut;
 
     if (shape < 0.02) discard;
 
-    // Dark night-sky interior with pinpoint stars
-    vec2 skyUV = uv * 1.4 + vec2(u_Time * 0.08, -u_Time * 0.05);
-    float stars = starField(skyUV, 26.0) + starField(skyUV + 0.31, 48.0) * 0.75;
+    float edgeT = clamp((r - innerR) / max(0.001, thickness), 0.0, 1.0);
+
+    // Dark night-sky interior with pinpoint stars & curved motion streaks
+    vec2 polarUV = vec2(arcT * 2.4 - u_Time * 0.25, (outerR - r) * 2.2);
+    float stars = starField(polarUV, 18.0) + starField(polarUV + 0.31, 34.0) * 0.75;
+    float speedStreaks = smoothstep(0.72, 0.95, noise2D(vec2(arcT * 6.0 - u_Time * 12.0, (outerR - r) * 26.0)))
+                       * smoothstep(0.30, 0.95, edgeT);
+
     vec3 darkSky = vec3(0.03, 0.015, 0.085) + vec3(0.95, 0.92, 1.0) * stars * 1.3;
 
     // Glowing outer edge + white-hot leading tip
@@ -597,8 +639,10 @@ void main()
     float tipFlash = smoothstep(0.65, 0.98, localT);
 
     vec3 accent = (length(u_AccentColor) > 0.01) ? u_AccentColor : vec3(0.72, 0.25, 1.0);
+    darkSky += accent * speedStreaks * 0.65;
+
     vec3 col = mix(darkSky, accent * 1.35, edgeBand * 0.92);
-    col = mix(col, vec3(1.0, 0.97, 1.0), clamp(hotCore * 0.85 + tipFlash * 0.75, 0.0, 1.0));
+    col = mix(col, vec3(1.0, 0.97, 1.0), clamp(hotCore * 0.85 + tipFlash * 0.75 + speedStreaks * 0.30, 0.0, 1.0));
 
     float alpha = shape * smoothstep(0.0, 0.18, localT) * (1.0 - smoothstep(0.78, 1.0, u_Progress));
     finalColor = vec4(col, alpha);

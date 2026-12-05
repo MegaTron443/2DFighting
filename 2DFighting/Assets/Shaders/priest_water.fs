@@ -105,18 +105,35 @@ vec3 renderPotionBottle(vec2 localUV, vec3 potionCol) {
     return liq;
 }
 
+float sampleInkLuma(vec2 uv) {
+    vec4 s = texture(texture0, clamp(uv, 0.0, 1.0));
+    if (s.a < 0.25) return 1.0;
+    return dot(s.rgb, vec3(0.299, 0.587, 0.114));
+}
+
 void main()
 {
     vec4 tex = texture(texture0, fragTexCoord);
-    if (tex.a < 0.20) discard;
+    if (tex.a < 0.25) discard;
 
-    // Force semi-transparent anti-aliased outer edges to ink color (eliminates white halos)
     if (tex.a < 0.85) {
         finalColor = vec4(0.03, 0.02, 0.05, tex.a) * fragColor;
         return;
     }
 
+    vec2 texel = 1.0 / vec2(textureSize(texture0, 0));
     float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+
+    float nL = sampleInkLuma(fragTexCoord + vec2(-texel.x, 0.0));
+    float nR = sampleInkLuma(fragTexCoord + vec2( texel.x, 0.0));
+    float nU = sampleInkLuma(fragTexCoord + vec2(0.0, -texel.y));
+    float nD = sampleInkLuma(fragTexCoord + vec2(0.0,  texel.y));
+    float minNeighborLuma = min(min(nL, nR), min(nU, nD));
+
+    if (luma < 0.18 || (luma < 0.90 && minNeighborLuma < 0.12)) {
+        finalColor = vec4(0.03, 0.02, 0.05, tex.a) * fragColor;
+        return;
+    }
 
     vec3 waterCol  = (length(u_WaterColor)  > 0.01) ? u_WaterColor  : vec3(0.28, 0.76, 1.00);
     vec3 cloth1    = (length(u_ClothColor1) > 0.01) ? u_ClothColor1 : vec3(0.24, 0.25, 0.34);
@@ -126,12 +143,7 @@ void main()
 
     vec3 outCol;
 
-    // 1. Crisp black ink outlines
-    if (luma < 0.12) {
-        outCol = vec3(0.03, 0.02, 0.05);
-    }
-    // 2. Fixed Potion Bottle region on body.png (ONLY fills the gray flask interior, never the white cloak)
-    else if (u_HasPotion > 0.5 && luma > 0.75 && luma < 0.93) {
+    if (u_HasPotion > 0.5 && luma > 0.75 && luma < 0.93) {
         vec2 pSize = max(u_PotionSize, vec2(0.05));
         vec2 local = (fragTexCoord - u_PotionUV) / pSize;
         if (abs(local.x) <= 1.0 && abs(local.y) <= 1.0) {
@@ -141,7 +153,6 @@ void main()
         }
         outCol = renderColoredWater(fragTexCoord, waterCol, true);
     }
-    // 3. 30% Gray: Metallic staff
     else if (luma < 0.35) {
         float sheenPos = fract(u_Time * 0.35);
         float diag = (fragTexCoord.x * 0.6 + fragTexCoord.y * 0.4);
@@ -149,21 +160,17 @@ void main()
         float cyl  = 0.78 + 0.32 * (1.0 - abs(fragTexCoord.x - 0.5) * 2.0);
         outCol = metalCol * cyl + vec3(0.85, 0.90, 1.0) * spec;
     }
-    // 4. 40% Gray: Normal primary clothing (no special effects)
     else if (luma < 0.55) {
         float softGrad = mix(1.06, 0.88, fragTexCoord.y);
         outCol = cloth1 * softGrad;
     }
-    // 5. 70% Gray: Normal secondary color (different from 40%)
     else if (luma < 0.76) {
         float softGrad = mix(1.05, 0.90, fragTexCoord.y);
         outCol = cloth2 * softGrad;
     }
-    // 6. 80% Gray: Secondary water (distinct from 100%)
     else if (luma < 0.92) {
         outCol = renderColoredWater(fragTexCoord, waterCol, true);
     }
-    // 7. 100% White: Primary colored water
     else {
         outCol = renderColoredWater(fragTexCoord, waterCol, false);
     }
