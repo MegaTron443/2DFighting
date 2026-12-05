@@ -1,8 +1,55 @@
--- ============================================================
--- CHROMATIC INQUISITOR PRIEST (Dynamic Grayscale LUT + Auras)
--- ============================================================
+local SFX = {
+    -- Sanctified Ray (White / Pure)
+    sanctified_cast    = { sound = "prism_chime",        pitch = 1.25, volume = 0.80 },
+    sanctified_hit     = { sound = "cosmic_light_slash", pitch = 1.50, volume = 0.65 },
 
-local VIOLET_WARP_VEL_X_PCT = 1.15
+    -- Benediction Pulse (White HoT)
+    benediction_cast   = { sound = "prism_chime",        pitch = 1.50, volume = 0.90 },
+    benediction_tick   = { sound = "prism_chime",        pitch = 1.75, volume = 0.35 },
+
+    -- Crimson Fireball (Red / Solar)
+    fireball_cast      = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.80 },
+    fireball_hit       = { sound = "cosmic_light_slash", pitch = 1.10, volume = 0.70 },
+    sunburn_detonate   = { sound = "cosmic_sub_drop",    pitch = 0.90, volume = 0.95 },
+
+    -- Chromatic Uppercut
+    uppercut_slash     = { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.85 },
+    uppercut_hit       = { sound = "cosmic_heavy_slash", pitch = 1.15, volume = 0.80 },
+
+    -- Abyssal Heresy (Dark / Lifesteal Tentacles)
+    abyssal_cast       = { sound = "cosmic_sub_drop",    pitch = 0.80, volume = 0.90 },
+    abyssal_hit        = { sound = "cosmic_recall",      pitch = 0.75, volume = 0.70 },
+
+    -- Violet Warp (Purple / Arcane Blink)
+    warp_depart        = { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.85 },
+    warp_arrive        = { sound = "prism_chime",        pitch = 1.60, volume = 0.75 },
+
+    -- Lux Aeterna (Full-Spectrum Ultimate Beam)
+    ult_telegraph      = { sound = "prism_chime",        pitch = 1.35, volume = 0.90 },
+    ult_beam_fire      = { sound = "prism_chime",        pitch = 1.80, volume = 1.00 },
+    ult_beam_tick      = { sound = "cosmic_light_slash", pitch = 1.65, volume = 0.45 },
+}
+
+local function PlaySkillSfx(player, entry, overrides)
+    if entry == nil then return end
+    local payload = {
+        sound  = entry.sound,
+        pitch  = entry.pitch  or 1.0,
+        volume = entry.volume or 0.85
+    }
+    if overrides ~= nil then
+        for k, v in pairs(overrides) do
+            payload[k] = v
+        end
+    end
+    PlaySound(player, payload)
+end
+
+local VIOLET_WARP_VEL_X_PCT = 2.85
+local ABYSSAL_SELF_COST_HP  = 6
+local BENEDICTION_DURATION  = 2.15
+local BENEDICTION_INTERVAL  = 0.35
+local BENEDICTION_HEAL_TICK = 3
 
 local function Clamp(v, lo, hi)
     if v < lo then return lo end
@@ -10,7 +57,6 @@ local function Clamp(v, lo, hi)
     return v
 end
 
--- Shifts the water vector toward a target RGB color by `weight` (0.0 to 1.0)
 local function ShiftWaterVector(character, tr, tg, tb, weight)
     local w = weight or 0.45
     local cr = character.CustomData["target_r"] or 70.0
@@ -22,22 +68,35 @@ local function ShiftWaterVector(character, tr, tg, tb, weight)
     character.CustomData["target_b"] = Clamp(cb + (tb - cb) * w, 15.0, 255.0)
 end
 
--- Returns normalized channel strengths (0..1) + dominant archetype
 local function GetWaterState(character)
     local r = (character.CustomData["target_r"] or 70.0) / 255.0
     local g = (character.CustomData["target_g"] or 195.0) / 255.0
     local b = (character.CustomData["target_b"] or 255.0) / 255.0
 
     local luma   = (r + g + b) / 3.0
-    local redDom = math.max(0.0, r - (g + b) * 0.5)       -- High when Red/Solar
-    local arcDom = math.max(0.0, ((r + b) * 0.5) - g)     -- High when Purple/Arcane
+    local redDom = math.max(0.0, r - (g + b) * 0.5)              -- High when Red/Solar
+    local arcDom = math.max(0.0, ((r + b) * 0.5) - g)            -- High when Purple/Arcane
     local pure   = (luma > 0.72) and (luma - 0.72) / 0.28 or 0.0 -- High when White/Pure
     local abyss  = (luma < 0.32) and (0.32 - luma) / 0.32 or 0.0 -- High when Dark/Abyss
 
     return r, g, b, redDom, arcDom, pure, abyss
 end
 
--- Applies live stat buffs from the current Water Vector
+local function DealChromaticHit(owner, target, baseDmg, hitStun, knockbackPct, extraFlatHeal)
+    local ch   = owner.CurrentCharacter
+    local mult = ch.CustomData["dmg_mult"] or 1.0
+    local ls   = ch.CustomData["lifesteal"] or 0.0
+    local dmg  = math.max(1, math.floor(baseDmg * mult))
+
+    ApplyHitForce(owner, target, dmg, hitStun, knockbackPct)
+
+    local heal = (extraFlatHeal or 0) + ((ls > 0.05) and math.floor(dmg * ls) or 0)
+    if heal > 0 and owner.IsAlive then
+        owner.Health = math.min(owner.MAX_HEALTH, owner.Health + heal)
+    end
+    return dmg
+end
+
 local function ApplyWaterBuffs(player, character, dt)
     local _, _, _, redDom, arcDom, pure, abyss = GetWaterState(character)
 
@@ -56,7 +115,6 @@ local function ApplyWaterBuffs(player, character, dt)
         character.CustomData["regen_acc"] = acc
     end
 
-    -- Expose damage & lifesteal multipliers for skill on_hit callbacks
     -- Red -> up to +45% bonus damage | Abyss -> up to +35% lifesteal
     character.CustomData["dmg_mult"]  = 1.0 + (redDom * 0.45) + (abyss * 0.20)
     character.CustomData["lifesteal"] = abyss * 0.35
@@ -65,20 +123,23 @@ end
 local Character = {
     name = "ChromaticPriest",
     description = [[
-AURA SHIFTER / INQUISITOR
-Chromatic zealot whose attacks channel 4 distinct sacred/forbidden auras (White, Red, Dark, Purple).
+CHROMATIC WATER INQUISITOR
+Channels a living Water Vector across his robes that dynamically shifts his stats and attacks.
 
-PASSIVE:
-Maintains an orbiting halo and active Aura (0=White, 1=Red, 2=Dark, 3=Purple) updated per skill.
+PASSIVE (Water Vector Attunement):
+- Pure (White): Passive HP regeneration.
+- Solar (Red): Up to +45% bonus skill damage.
+- Abyss (Dark): Up to +35% lifesteal on hit.
+- Arcane (Purple): Faster walk speed and lighter gravity.
 
 MOVE LIST:
-- Sanctified Ray (Right): Attunes White aura and fires a disciplined mid-range smite.
-- Benediction Pulse (Bottom+Right): Attunes White aura and restores 12 HP.
-- Crimson Censer (Top): Attunes Red aura; 3 hits ignite Sunburn to launch the opponent.
-- Abyssal Heresy (Left): Attunes Dark aura; spends 7 HP for an unblockable overhead stealing 12 HP.
-- Violet Warp (Bottom): Attunes Purple aura and blinks forward leaving arcane afterimages.
-- Chromatic Shift (Top+Left): Detonates active aura bonus (knockback / burn flash / heal / extra hitstop).
-- Lux Aeterna (Top+Bottom): Armored full-spectrum block-breaking prism beam that heals 14 HP on hit.
+- Sanctified Ray (Right): Attunes White; quick mid-range staff flash.
+- Benediction Pulse (Bottom): Attunes White; grants Heal-Over-Time (18 HP total).
+- Crimson Fireball (Top): Attunes Red; fires a fireball (3 hits detonate Sunburn to launch).
+- Chromatic Uppercut (Top+Right): Rising staff slash colored by your current Water Vector.
+- Abyssal Heresy (Left): Attunes Dark; sacrifices 6 HP to unleash 3 unblockable lifesteal tentacles.
+- Violet Warp (Left+Bottom): Attunes Purple; blinks forward with departure and arrival shockwaves.
+- Lux Aeterna (Top+Bottom+Right): Telegraphs and drops a sky-to-ground prismatic water beam.
 ]],
 
     physics = {
@@ -205,16 +266,16 @@ MOVE LIST:
 
         Staff_Warp = {
             keyframes = {
-                { frame = 0, duration = 11, afterimage = false, weapon_x = -0.10, weapon_y = -0.25, weapon_angle = -15 },
-                { frame = 0, duration = 5,  afterimage = true,  weapon_x =  0.40, weapon_y =  0.00, weapon_angle =  60 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x = -0.10, weapon_y = -0.25, weapon_angle = -15 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.40, weapon_y =  0.00, weapon_angle =  60 },
                 { frame = 0, duration = 7,  afterimage = false, weapon_x =  0.15, weapon_y =  0.02, weapon_angle =  20 }
             }
         },
 
         Staff_Ultimate = {
             keyframes = {
-                { frame = 0, duration = 12, afterimage = false, weapon_x = 0.0,  weapon_y = -0.36, weapon_angle =  0 },
-                { frame = 0, duration = 36, afterimage = true,  weapon_x = 0.45, weapon_y = -0.10, weapon_angle = 78 },
+                { frame = 0, duration = 14, afterimage = false, weapon_x = 0.0,  weapon_y = -0.36, weapon_angle =  0 },
+                { frame = 0, duration = 40, afterimage = true,  weapon_x = 0.45, weapon_y = -0.10, weapon_angle = 78 },
                 { frame = 0, duration = 12, afterimage = false, weapon_x = 0.15, weapon_y =  0.00, weapon_angle = 25 }
             }
         }
@@ -222,7 +283,7 @@ MOVE LIST:
 
     on_passive = function(player, character, dt)
         if character.CustomData["init"] == nil then
-            character.CustomData["init"] = 1.0
+            character.CustomData["init"]     = 1.0
             character.CustomData["water_r"]  = 70.0
             character.CustomData["water_g"]  = 195.0
             character.CustomData["water_b"]  = 255.0
@@ -240,7 +301,6 @@ MOVE LIST:
             character:SetPartShaderColor("body", "u_PotionColor", 45, 235, 125)
         end
 
-        -- Smoothly lerp water color toward target vector
         local lerpT = math.min(1.0, dt * 6.5)
         local wr = (character.CustomData["water_r"] or 70.0)
         local wg = (character.CustomData["water_g"] or 195.0)
@@ -255,10 +315,8 @@ MOVE LIST:
         character.CustomData["water_b"] = wb
         character:SetShaderColor("u_WaterColor", wr, wg, wb)
 
-        -- Apply dynamic vector buffs
         ApplyWaterBuffs(player, character, dt)
 
-        -- Procedural breathing, crouch, walk stride & staff float
         local t = (character.CustomData["t"] or 0.0) + dt
         character.CustomData["t"] = t
 
@@ -296,10 +354,11 @@ MOVE LIST:
             hotTimer = hotTimer - dt
             character.CustomData["hot_timer"] = hotTimer
             local hotTick = (character.CustomData["hot_tick"] or 0.0) + dt
-            if hotTick >= 0.35 then
-                hotTick = hotTick - 0.35
-                if player.IsAlive then
-                    player.Health = math.min(player.MAX_HEALTH, player.Health + 3)
+            if hotTick >= BENEDICTION_INTERVAL then
+                hotTick = hotTick - BENEDICTION_INTERVAL
+                if player.IsAlive and player.Health < player.MAX_HEALTH then
+                    player.Health = math.min(player.MAX_HEALTH, player.Health + BENEDICTION_HEAL_TICK)
+                    PlaySkillSfx(player, SFX.benediction_tick)
                     SpawnVFX(player, {
                         preset   = "HealGlow",
                         scale    = 1.05,
@@ -312,9 +371,7 @@ MOVE LIST:
         end
     end,
 
-    
     skills = {
-        -- 1. KeyRight: Normal Attack (Staff Backswing + White Light Flash)
         Sanctified_Ray = {
             input_trigger   = Keys.KeyRight,
             animation       = "Staff_Backswing",
@@ -330,7 +387,7 @@ MOVE LIST:
             on_customlogic  = function(player, character, dt)
                 if character.CurrentActionFrame == 1 then
                     ShiftWaterVector(character, 245, 248, 255, 0.45)
-                    PlaySound(player, { sound = "prism_chime", pitch = 1.25, volume = 0.8 })
+                    PlaySkillSfx(player, SFX.sanctified_cast)
                 elseif character.CurrentActionFrame == 6 then
                     SpawnVFX(player, {
                         preset       = "CounterFlash",
@@ -343,17 +400,13 @@ MOVE LIST:
                 end
             end,
             on_hit = function(owner, hit_player, skill)
-                local mult = owner.CurrentCharacter.CustomData["dmg_mult"] or 1.0
-                local ls   = owner.CurrentCharacter.CustomData["lifesteal"] or 0.0
-                local dmg  = math.floor(skill.Damage * mult)
-                ApplyHitForce(owner, hit_player, dmg, skill.HitStun, 0.16)
-                if ls > 0.05 then
-                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
-                end
+                DealChromaticHit(owner, hit_player, skill.Damage, skill.HitStun, 0.16, 0)
+                PlaySkillSfx(owner, SFX.sanctified_hit)
+                SetHitstop(3)
+                TriggerScreenShake(4, 2, 5)
             end
         },
 
-        -- 2. KeyBottom: Benediction Aura (Heal Over Time + White Aura)
         Benediction_Pulse = {
             input_trigger   = Keys.KeyBottom,
             animation       = "Staff_Heal",
@@ -367,16 +420,15 @@ MOVE LIST:
                 if character.CurrentActionFrame == 1 then
                     ShiftWaterVector(character, 245, 248, 255, 0.55)
                 elseif character.CurrentActionFrame == 10 then
-                    character.CustomData["hot_timer"] = 2.15 -- 6 ticks x 3 HP = 18 HP over time
-                    character.CustomData["hot_tick"]  = 0.35 -- Trigger first tick immediately
+                    character.CustomData["hot_timer"] = BENEDICTION_DURATION
+                    character.CustomData["hot_tick"]  = BENEDICTION_INTERVAL
                     SpawnVFX(player, { preset = "Shockwave", scale = 1.25, lifetime = 0.35, color = { 245, 250, 255 } })
-                    PlaySound(player, { sound = "prism_chime", pitch = 1.50, volume = 0.9 })
+                    PlaySkillSfx(player, SFX.benediction_cast)
                     TriggerPaletteShift(245, 250, 255, 0.25, 5, 0.25)
                 end
             end
         },
 
-        -- 3. KeyTop: Crimson Fireball (Red Projectile + 3-Hit Sunburn Passive)
         Crimson_Fireball = {
             input_trigger   = Keys.KeyTop,
             animation       = "Staff_Cast",
@@ -391,7 +443,7 @@ MOVE LIST:
                 if character.CurrentActionFrame == 1 then
                     ShiftWaterVector(character, 255, 55, 35, 0.50)
                 elseif character.CurrentActionFrame == 7 then
-                    PlaySound(player, { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.80 })
+                    PlaySkillSfx(player, SFX.fireball_cast)
                     SpawnVFX(player, { preset = "HitSpark", x_offset_pct = 0.06, scale = 0.75, color = { 255, 90, 35 } })
 
                     CreateProjectile(player, {
@@ -409,23 +461,35 @@ MOVE LIST:
                             local ch   = owner.CurrentCharacter
                             local mult = ch.CustomData["dmg_mult"] or 1.0
                             local ls   = ch.CustomData["lifesteal"] or 0.0
-                            local dmg  = math.floor(14 * mult)
+                            local dmg  = math.max(1, math.floor(14 * mult))
 
                             local stacks = (ch.CustomData["sunburn"] or 0) + 1
                             if stacks >= 3 then
                                 ch.CustomData["sunburn"] = 0
-                                ApplyLaunchForce(owner, hit_player, dmg + 12, 0.50, 0.10, -0.78)
+                                local burstDmg = dmg + 12
+                                ApplyLaunchForce(owner, hit_player, burstDmg, 0.50, 0.10, -0.78)
+                                PlaySkillSfx(owner, SFX.sunburn_detonate)
                                 SetHitstop(6)
                                 TriggerScreenShake(12, 12, 10)
                                 TriggerPaletteShift(255, 80, 30, 0.55, 8, 0.35)
                                 SpawnVFX(owner, { preset = "Explosion", spawn_at_target = true, scale = 1.15, color = { 255, 85, 25 } })
+                                if ls > 0.05 then
+                                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(burstDmg * ls))
+                                end
                             else
                                 ch.CustomData["sunburn"] = stacks
                                 ApplyHitForce(owner, hit_player, dmg, 0.32, 0.14)
-                            end
-
-                            if ls > 0.05 then
-                                owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
+                                PlaySkillSfx(owner, SFX.fireball_hit, { pitch = 1.0 + (stacks * 0.12) })
+                                SetHitstop(2)
+                                SpawnVFX(owner, {
+                                    preset          = "HitSpark",
+                                    spawn_at_target = true,
+                                    scale           = 0.70 + (stacks * 0.25),
+                                    color           = { 255, 130, 35 }
+                                })
+                                if ls > 0.05 then
+                                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
+                                end
                             end
                         end
                     })
@@ -433,7 +497,6 @@ MOVE LIST:
             end
         },
 
-        -- 4. KeyTop + KeyRight: Staff Uppercut (Trail Shader Colored by Current Water Vector)
         Chromatic_Uppercut = {
             input_trigger   = Keys.KeyTop + Keys.KeyRight,
             animation       = "Staff_Uppercut",
@@ -458,29 +521,29 @@ MOVE LIST:
                         y_offset_pct = -0.05,
                         scale        = 1.15,
                         lifetime     = 0.22,
-                        flip_y       = true, -- Bottom-to-top uppercut arc
+                        flip_y       = true,
                         rotation     = -10,
                         color        = { wr, wg, wb }
                     })
-                    PlaySound(player, { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.85 })
+                    PlaySkillSfx(player, SFX.uppercut_slash)
                 end
             end,
             on_hit = function(owner, hit_player, skill)
                 local ch   = owner.CurrentCharacter
                 local mult = ch.CustomData["dmg_mult"] or 1.0
                 local ls   = ch.CustomData["lifesteal"] or 0.0
-                local dmg  = math.floor(skill.Damage * mult)
+                local dmg  = math.max(1, math.floor(skill.Damage * mult))
 
                 ApplyLaunchForce(owner, hit_player, dmg, skill.HitStun, 0.08, -0.70)
                 if ls > 0.05 then
                     owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
                 end
+                PlaySkillSfx(owner, SFX.uppercut_hit)
                 SetHitstop(4)
                 TriggerScreenShake(6, 10, 8)
             end
         },
 
-        -- 5. KeyLeft: Abyssal Tentacles (3 Auto-Projectiles with Persistent Dark Trail + Lifesteal)
         Abyssal_Heresy = {
             input_trigger   = Keys.KeyLeft,
             animation       = "Staff_Abyssal",
@@ -490,26 +553,25 @@ MOVE LIST:
             active_frames   = 6,
             recovery_frames = 11,
             is_blockbreak   = true,
-            cooldown_time   = 2.4,
+            cooldown_time   = 2.6,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 if character.CurrentActionFrame == 1 then
                     ShiftWaterVector(character, 38, 12, 32, 0.55)
-                    if player.Health > 8 then
-                        player.Health = player.Health - 7
+                    if player.Health > 1 then
+                        player.Health = math.max(1, player.Health - ABYSSAL_SELF_COST_HP)
                     end
-                    PlaySound(player, { sound = "cosmic_sub_drop", pitch = 0.80, volume = 0.90 })
+                    PlaySkillSfx(player, SFX.abyssal_cast)
                 elseif character.CurrentActionFrame == 9 then
                     local baseOffsetsY = { -0.09, 0.0, 0.09 }
                     local dir = player.FacingRight and 1.0 or -1.0
 
                     for idx = 1, 3 do
-                        -- Randomize height, length, speed, and shader seed per tentacle
-                        local randY      = baseOffsetsY[idx] + (math.random() - 0.5) * 0.06
-                        local maxLen     = 0.34 + math.random() * 0.20
-                        local speed      = 6.0 + math.random() * 3.5
-                        local seed       = math.random() * 100.0
-                        local driftY     = (math.random() - 0.5) * 28.0 -- Subtle random straight drift
+                        local randY  = baseOffsetsY[idx] + (math.random() - 0.5) * 0.05
+                        local maxLen = 0.36 + math.random() * 0.18
+                        local speed  = 6.5 + math.random() * 3.0
+                        local seed   = math.random() * 100.0
+                        local driftY = (math.random() - 0.5) * 24.0
 
                         local baseX = nil
                         local baseY = nil
@@ -522,15 +584,15 @@ MOVE LIST:
                             speed_x_pct        = 0.0,
                             speed_y_pct        = 0.0,
                             width_pct          = 0.02,
-                            height_pct         = 0.032, -- Thinner hitbox to match thinner tentacle
-                            damage             = 5,
-                            hitStun            = 0.42,
+                            height_pct         = 0.045,
+                            damage             = 7,
+                            hitStun            = 0.40,
                             is_blockbreak      = true,
                             attack_height      = "overhead",
                             destroy_on_hit     = false,
                             lifetime           = 0.58,
                             scroll_speed       = speed,
-                            color              = { 15, 10, 20 },
+                            color              = { 215, 25, 85 },
                             trajectory         = function(p, pDt)
                                 if baseX == nil then
                                     baseX = p.PosX
@@ -555,13 +617,16 @@ MOVE LIST:
                                 p.Material:SetFloat("u_Progress", progress)
                             end,
                             on_hit             = function(owner, hit_player, p)
-                                local mult = owner.CurrentCharacter.CustomData["dmg_mult"] or 1.0
-                                local ls   = owner.CurrentCharacter.CustomData["lifesteal"] or 0.0
-                                local dmg  = math.floor(10 * mult)
-                                ApplyHitForce(owner, hit_player, dmg, 0.42, 0.14)
-                                owner.Health = math.min(owner.MAX_HEALTH, owner.Health + 5 + math.floor(dmg * ls))
-                                SetHitstop(4)
-                                TriggerScreenShake(8, 8, 8)
+                                DealChromaticHit(owner, hit_player, 7, 0.40, 0.12, 3)
+                                PlaySkillSfx(owner, SFX.abyssal_hit, { pitch = 0.75 + idx * 0.08 })
+                                SpawnVFX(owner, {
+                                    preset          = "BlockBreak",
+                                    spawn_at_target = true,
+                                    scale           = 0.75,
+                                    color           = { 215, 30, 95 }
+                                })
+                                SetHitstop(3)
+                                TriggerScreenShake(6, 6, 6)
                             end
                         })
 
@@ -573,12 +638,11 @@ MOVE LIST:
             end
         },
 
-        -- 6. KeyLeft + KeyBottom: Violet Warp (Longer Startup + Departure & Arrival Auras)
         Violet_Warp = {
             input_trigger   = Keys.KeyLeft + Keys.KeyBottom,
             animation       = "Staff_Warp",
             damage          = 12,
-            startup_frames  = 12,
+            startup_frames  = 10,
             active_frames   = 4,
             recovery_frames = 8,
             hitStun         = 0.28,
@@ -586,47 +650,39 @@ MOVE LIST:
             hitbox          = { x_offset_pct = 0.25, y_offset_pct = 0.05, width_pct = 1.05, height_pct = 0.80 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 1 then
+                local f = character.CurrentActionFrame
+                if f == 1 then
                     ShiftWaterVector(character, 155, 55, 255, 0.55)
-                    -- Departure aura
                     SpawnVFX(player, { preset = "Shockwave", scale = 1.15, lifetime = 0.30, color = { 175, 70, 255 } })
                     character:SpawnAfterimage(160, 70, 255)
-                    PlaySound(player, { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.85 })
-                elseif character.CurrentActionFrame == 12 then
+                    PlaySkillSfx(player, SFX.warp_depart)
+                elseif f == 10 then
                     local dir = player.FacingRight and 1 or -1
                     player:SetVelocityPct(dir * VIOLET_WARP_VEL_X_PCT, 0)
                     character:SpawnAfterimage(210, 110, 255)
-                elseif character.CurrentActionFrame == 15 then
-                    -- Arrival aura
+                elseif f == 13 then
                     player:SetVelocityPct(0, 0)
                     SpawnVFX(player, { preset = "Shockwave", scale = 1.25, lifetime = 0.28, color = { 210, 120, 255 } })
                     SpawnVFX(player, { preset = "CounterFlash", scale = 0.85, lifetime = 0.20, color = { 210, 140, 255 } })
-                    PlaySound(player, { sound = "prism_chime", pitch = 1.60, volume = 0.75 })
+                    PlaySkillSfx(player, SFX.warp_arrive)
                 end
             end,
             on_hit = function(owner, hit_player, skill)
-                local mult = owner.CurrentCharacter.CustomData["dmg_mult"] or 1.0
-                local ls   = owner.CurrentCharacter.CustomData["lifesteal"] or 0.0
-                local dmg  = math.floor(skill.Damage * mult)
-                ApplyHitForce(owner, hit_player, dmg, skill.HitStun, 0.14)
-                if ls > 0.05 then
-                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
-                end
+                DealChromaticHit(owner, hit_player, skill.Damage, skill.HitStun, 0.14, 0)
             end
         },
 
-        -- 7. KeyBottom + KeyTop + KeyRight: LUX AETERNA (Huge Overhead Prism + Cancelable Multihit Rainbow Water Ray, 0 Stun, High Dmg)
         Lux_Aeterna = {
             input_trigger     = Keys.KeyBottom + Keys.KeyTop + Keys.KeyRight,
             animation         = "Staff_Ultimate",
             damage            = 0,
             attack_height     = "mid",
             startup_frames    = 14,
-            active_frames     = 36,
+            active_frames     = 40,
             recovery_frames   = 12,
-            is_hyperframes    = false, -- Cancelable on hit!
+            is_hyperframes    = false,
             is_blockbreak     = true,
-            hitStun           = 0.0,   -- No stun so opponent can dodge out
+            hitStun           = 0.0,
             cooldown_time     = 9.0,
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
@@ -638,10 +694,9 @@ MOVE LIST:
 
                 local opp = player.TargetOpponent
 
-                -- Frame 1: Lock target X & telegraph at top of screen above opponent
                 if f == 1 then
                     character.CustomData["ult_x"] = (opp ~= nil) and opp.PosX or (player.PosX + (player.FacingRight and 260 or -260))
-                    PlaySound(player, { sound = "prism_chime", pitch = 1.35, volume = 0.90 })
+                    PlaySkillSfx(player, SFX.ult_telegraph)
                     SpawnVFX(player, {
                         preset          = "Shockwave",
                         spawn_at_target = true,
@@ -652,12 +707,8 @@ MOVE LIST:
                     })
                 end
 
-                -- Frame 14: Drop massive vertical Rainbow Ray from sky to ground
-                if f == 28 then
-                    PlaySound(player, {
-                        sound         = "prism_chime",
-                        pitch         = 1.80,
-                        volume        = 1.0,
+                if f == 14 then
+                    PlaySkillSfx(player, SFX.ult_beam_fire, {
                         duck_world    = 0.08,
                         duck_frames   = 18,
                         duck_recovery = 0.65
@@ -676,7 +727,7 @@ MOVE LIST:
                         speed_y_pct        = 0.0,
                         width_pct          = 0.18,
                         height_pct         = 0.95,
-                        damage             = 16,
+                        damage             = 12,
                         hitStun            = 0.0,
                         is_blockbreak      = true,
                         destroy_on_hit     = false,
@@ -695,9 +746,14 @@ MOVE LIST:
                             end
                         end,
                         on_hit             = function(owner, hit_player, proj)
-                            local mult = owner.CurrentCharacter.CustomData["dmg_mult"] or 1.0
-                            local dmg  = math.floor(16 * mult)
-                            ApplyHitForce(owner, hit_player, dmg, 0.0, 0.0)
+                            DealChromaticHit(owner, hit_player, 12, 0.0, 0.0, 0)
+                            PlaySkillSfx(owner, SFX.ult_beam_tick)
+                            SpawnVFX(owner, {
+                                preset          = "BlockBreak",
+                                spawn_at_target = true,
+                                scale           = 0.85,
+                                color           = { 180, 240, 255 }
+                            })
                         end
                     })
 
