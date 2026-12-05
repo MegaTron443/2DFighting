@@ -1,16 +1,71 @@
--- ============================================================
--- GRAVITY ODACHI SAMURAI (Compound Shader + Dual-Stance Rewrite) 0% AI
--- ============================================================
+local SFX = {
+    -- Shared / Stance VFX
+    heavy_slash       = { sound = "cosmic_heavy_slash", pitch = 0.85, volume = 0.90 },
+    heavy_upper_slash = { sound = "cosmic_heavy_slash", pitch = 1.05, volume = 0.90 },
+    light_slash       = { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.75 },
+    slash_chime_heavy = { sound = "prism_chime",        pitch = 0.95, volume = 0.35 },
+    slash_chime_light = { sound = "prism_chime",        pitch = 1.65, volume = 0.30 },
+
+    -- Stance Switch
+    to_light_stance   = { sound = "prism_chime",        pitch = 1.35, volume = 0.85 },
+    to_heavy_stance   = { sound = "cosmic_recall",      pitch = 0.85, volume = 0.95 },
+
+    -- Gravity Upper
+    light_upper_cast  = { sound = "prism_chime",        pitch = 1.40, volume = 0.75 },
+    light_upper_drop  = { sound = "cosmic_sub_drop",    pitch = 1.25, volume = 0.80 },
+
+    -- Event Horizon
+    heavy_wave_fire   = { sound = "cosmic_sub_drop",    pitch = 1.12, volume = 0.80 },
+    light_orb_fire    = { sound = "cosmic_recall",      pitch = 0.90, volume = 0.85 },
+
+    -- Anchor Counter
+    counter_parry     = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.95 },
+    counter_slam      = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 0.95 },
+    light_pull_cast   = { sound = "cosmic_recall",      pitch = 0.80, volume = 0.90 },
+    light_pull_hit    = { sound = "cosmic_recall",      pitch = 1.15, volume = 0.85 },
+
+    -- Collapse Execution (Ultimate)
+    heavy_ult_hit     = { sound = "cosmic_sub_drop",    pitch = 0.85, volume = 1.00 },
+    heavy_ult_execute = { sound = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
+    light_ult_pulse   = { sound = "cosmic_sub_drop",    pitch = 0.95, volume = 0.95 },
+}
+
+local function PlaySkillSfx(player, entry, overrides)
+    if entry == nil then return end
+    local payload = {
+        sound  = entry.sound,
+        pitch  = entry.pitch  or 1.0,
+        volume = entry.volume or 0.85
+    }
+    if overrides ~= nil then
+        for k, v in pairs(overrides) do
+            payload[k] = v
+        end
+    end
+    PlaySound(player, payload)
+end
 
 local COUNTER_UPFLING_Y_PCT     = -0.88
 local COUNTER_SLAM_VEL_Y_PCT    = 1.65
 local AIR_PULL_SLAM_VEL_Y_PCT   = 1.55
 local COLLAPSE_DASH_VEL_X_PCT   = 1.05
 local LIGHT_PULL_VEL_X_PCT      = 0.52
-local LIGHT_ULT_PUSH_VEL_X_PCT  = 0.72
+local LIGHT_ULT_PUSH_VEL_X_PCT  = 0.68
+local LIGHT_ULT_RADIUS_PX       = 340.0
 
--- Terraria Sky's Edge-style cosmic slash trail (VFX + Afterimage + Layered Audio)
-local function SpawnCosmicSlashTrail(player, character, isHeavy, isUpper)
+local function ApplySkillStats(skill, cfg)
+    if skill == nil then return end
+    if cfg.clip     then skill.AnimationClipName = cfg.clip     end
+    if cfg.damage   then skill.Damage            = cfg.damage   end
+    if cfg.startup  then skill.StartupFrames     = cfg.startup  end
+    if cfg.active   then skill.ActiveFrames      = cfg.active   end
+    if cfg.recovery then skill.RecoveryFrames    = cfg.recovery end
+    if cfg.hitstun  then skill.HitStun           = cfg.hitstun  end
+    if cfg.cooldown then skill.CooldownTime      = cfg.cooldown end
+    if cfg.hb       then skill:SetHitbox(cfg.hb[1], cfg.hb[2], cfg.hb[3], cfg.hb[4]) end
+end
+
+local function SpawnCosmicSlashTrail(player, isHeavy, isUpper)
     local r, g, b = isHeavy and 185 or 110, isHeavy and 65 or 225, 255
     local scale   = isHeavy and 1.35 or 0.90
 
@@ -26,15 +81,14 @@ local function SpawnCosmicSlashTrail(player, character, isHeavy, isUpper)
     })
 
     if isHeavy then
-        PlaySound(player, { sound = "cosmic_heavy_slash", pitch = isUpper and 1.05 or 0.82, volume = 0.90 })
-        PlaySound(player, { sound = "prism_chime",        pitch = isUpper and 1.15 or 0.90, volume = 0.35 })
+        PlaySkillSfx(player, isUpper and SFX.heavy_upper_slash or SFX.heavy_slash)
+        PlaySkillSfx(player, SFX.slash_chime_heavy, { pitch = isUpper and 1.15 or 0.90 })
     else
-        PlaySound(player, { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.75 })
-        PlaySound(player, { sound = "prism_chime",        pitch = 1.65, volume = 0.30 })
+        PlaySkillSfx(player, SFX.light_slash)
+        PlaySkillSfx(player, SFX.slash_chime_light)
     end
 end
 
--- Dynamically reconfigures physics, visuals, and skill frame/damage data per stance
 local function SetStance(character, stance)
     character.CustomData["stance"] = stance
 
@@ -45,7 +99,6 @@ local function SetStance(character, stance)
     local sUlt     = character.Skills["Collapse_Execution"]
 
     if stance == 0 then
-        -- HEAVY STANCE (2 Swords Combined)
         character.WalkSpeedPct = 0.20
         character.GravityPct   = 1.50
         character:SetPartVisible("sword", true)
@@ -53,22 +106,53 @@ local function SetStance(character, stance)
         character:SetPartShaderColor("sword",   "u_GlowColor", 195, 110, 255)
         character:SetPartShaderColor("sword_2", "u_GlowColor", 195, 110, 255)
 
-        if sNormal then sNormal:SetHitbox(0.45, -0.10, 2.15, 0.85) end
-        if sUpper  then sUpper:SetHitbox(0.40, -0.45, 1.95, 1.25)  end
-        if sShoot  then sShoot:SetHitbox(0.45, -0.08, 2.20, 0.82)  end
-        if sUlt    then sUlt:SetHitbox(0.50, 0.02, 2.45, 0.55)     end
+        ApplySkillStats(sNormal, {
+            clip = "Heavy_Overhead", damage = 26, startup = 13, active = 5, recovery = 12,
+            hitstun = 0.42, cooldown = 0.48, hb = { 0.45, -0.10, 2.15, 0.85 }
+        })
+        ApplySkillStats(sUpper, {
+            clip = "Upper_Slash", damage = 20, startup = 8, active = 5, recovery = 10,
+            hitstun = 0.50, cooldown = 1.40, hb = { 0.40, -0.45, 1.95, 1.25 }
+        })
+        ApplySkillStats(sShoot, {
+            clip = "Heavy_Overhead", damage = 22, startup = 11, active = 4, recovery = 12,
+            hitstun = 0.38, cooldown = 1.80, hb = { 0.45, -0.08, 2.20, 0.82 }
+        })
+        ApplySkillStats(sCounter, {
+            clip = "Heavy_Overhead", damage = 0, startup = 2, active = 22, recovery = 10,
+            hitstun = 0.70, cooldown = 2.40, hb = { 0.0, 0.0, 0.0, 0.0 }
+        })
+        ApplySkillStats(sUlt, {
+            clip = "Stab_Thrust", damage = 38, startup = 8, active = 9, recovery = 16,
+            hitstun = 0.75, cooldown = 8.00, hb = { 0.50, 0.02, 2.45, 0.55 }
+        })
     else
-        -- LIGHTWEIGHT STANCE (Fast, Low Gravity, Utility/Control)
         character.WalkSpeedPct = 0.36
         character.GravityPct   = 0.92
         character:SetPartVisible("sword", true)
         character:SetPartVisible("sword_2", false)
         character:SetPartShaderColor("sword", "u_GlowColor", 130, 225, 255)
 
-        if sNormal then sNormal:SetHitbox(0.40, 0.05, 1.45, 0.50)  end
-        if sUpper  then sUpper:SetHitbox(0.40, -0.25, 1.30, 0.85)  end
-        if sShoot  then sShoot:SetHitbox(0.40, 0.08, 1.35, 0.50)   end
-        if sUlt    then sUlt:SetHitbox(-0.50, 0.00, 2.00, 0.90)    end
+        ApplySkillStats(sNormal, {
+            clip = "Light_Slash", damage = 11, startup = 5, active = 3, recovery = 6,
+            hitstun = 0.26, cooldown = 0.22, hb = { 0.40, 0.05, 1.50, 0.52 }
+        })
+        ApplySkillStats(sUpper, {
+            clip = "Upper_Slash", damage = 10, startup = 6, active = 4, recovery = 9,
+            hitstun = 0.45, cooldown = 1.30, hb = { 0.40, -0.25, 1.35, 0.85 }
+        })
+        ApplySkillStats(sShoot, {
+            clip = "Light_Slash", damage = 8, startup = 6, active = 3, recovery = 8,
+            hitstun = 0.24, cooldown = 1.60, hb = { 0.40, 0.08, 1.35, 0.50 }
+        })
+        ApplySkillStats(sCounter, {
+            clip = "Light_Slash", damage = 8, startup = 8, active = 3, recovery = 11,
+            hitstun = 0.30, cooldown = 2.10, hb = { 0.35, 0.05, 1.25, 0.50 }
+        })
+        ApplySkillStats(sUlt, {
+            clip = "Ground_Stab", damage = 0, startup = 8, active = 18, recovery = 10,
+            hitstun = 0.55, cooldown = 7.50, hb = { 0.0, 0.0, 0.0, 0.0 }
+        })
     end
 end
 
@@ -82,15 +166,15 @@ HEAVY STANCE (Combined Blades):
 - Normal Slash (Right): Slow, high-damage overhead cleave.
 - Gravity Upper (Top): Block-breaking rising slash that inflicts low gravity.
 - Event Horizon (Left): Heavy overhead slash + forward wave (45 deg downward in air).
-- Anchor Counter (Bottom): Long-window parry that launches high then slams down.
-- Collapse Execution (Top+Bottom): Armored stab dash; executes foes below 20 HP.
+- Anchor Counter (Bottom): Parry stance that launches high then slams down.
+- Collapse Execution (Top+Bottom): Armored stab dash; executes foes at or below 20 HP.
 
 LIGHTWEIGHT STANCE (Low Gravity + High Speed):
 - Normal Slash (Right): Rapid low-damage slash.
 - Gravity Upper (Top): Summons block-crushing drop above foe; forces crouch & grounds aerial foes.
 - Event Horizon (Left): Slow forward gravity orb that pulls foes in and deals tick damage.
-- Anchor Counter (Bottom): Long-startup projectile behind foe that pulls them in with long stun.
-- Collapse Execution (Top+Bottom): Ground stab emitting repulsive sphere pulses that push foes away with tick damage.
+- Anchor Counter (Bottom): Summons projectile behind foe that pulls them in with long stun.
+- Collapse Execution (Top+Bottom): Ground stab emitting 5 repulsive sphere pulses that push foes away.
 
 Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
 ]],
@@ -120,7 +204,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 width_pct    = 0.30,
                 height_pct   = 0.31,
                 rotation     = 10,
-                color           = { 42, 46, 62 },   -- Dark gunmetal slate
+                color           = { 42, 46, 62 },
                 secondary_color = { 18, 20, 30 },
                 glow_color      = { 255, 175, 70 }
             },
@@ -146,8 +230,8 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 width_pct    = 0.96,
                 height_pct   = 0.43,
                 rotation     = 4,
-                color           = { 68, 52, 118 },  -- Deep royal indigo robe
-                secondary_color = { 24, 22, 44 },   -- Midnight navy shadows
+                color           = { 68, 52, 118 },
+                secondary_color = { 24, 22, 44 },
                 glow_color      = { 255, 185, 75 }
             },
             head = {
@@ -169,7 +253,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 width_pct    = 1.55,
                 height_pct   = 0.13,
                 rotation     = -4,
-                color           = { 34, 36, 52 },   -- Obsidian charcoal hat
+                color           = { 34, 36, 52 },
                 secondary_color = { 14, 15, 24 },
                 glow_color      = { 255, 190, 85 }
             },
@@ -184,7 +268,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 width_pct    = 1.55,
                 height_pct   = 0.62,
                 rotation     = -62,
-                color           = { 58, 64, 82 },   -- Forged dark steel blade
+                color           = { 58, 64, 82 },
                 secondary_color = { 20, 22, 32 },
                 glow_color      = { 195, 105, 255 }
             },
@@ -293,7 +377,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
         local speedX = math.abs(player.Velocity.X)
         local isWalking = player.IsGrounded and speedX > 15.0
 
-        -- Subtle upper-body breathing + forward lean when moving
         local lean = isWalking and 9.0 or 4.0
         character:SetPartOffset("body", 0.0, 0.02 + breathe, lean)
         character:SetPartOffset("head", 0.03, -0.27 + breathe * 1.1, 0.0)
@@ -318,7 +401,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             character:SetPartOffset("right_leg",  0.24, 0.34, -10.0)
         end
 
-        -- Gentle telekinetic hover on the sword when not attacking
         if character.ActiveSkill == nil then
             local swordBob = math.sin(animT * 2.8 + 1.0) * 0.02
             local swordTilt = -62.0 + math.sin(animT * 2.2) * 3.5
@@ -326,7 +408,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             character:SetPartOffset("sword_2", 0.62, 0.16 + swordBob, swordTilt)
         end
 
-        -- 1. Low-Gravity Debuff Timer (from Heavy Uppercut)
         local lowGravTimer = character.CustomData["low_grav_timer"] or 0.0
         if lowGravTimer > 0.0 then
             lowGravTimer = lowGravTimer - dt
@@ -341,7 +422,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             end
         end
 
-        -- 2. Delayed Counter Downslam Timer (from Heavy Anchor Counter)
         local slamTimer = character.CustomData["counter_slam_timer"] or 0.0
         if slamTimer > 0.0 then
             slamTimer = slamTimer - dt
@@ -360,9 +440,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         scale           = 1.25,
                         color           = { 155, 45, 255 }
                     })
-                    PlaySound(player, {
-                        sound         = "cosmic_sub_drop",
-                        pitch         = 0.75,
+                    PlaySkillSfx(player, SFX.counter_slam, {
                         duck_world    = 0.04,
                         duck_frames   = 12,
                         duck_recovery = 0.55
@@ -373,7 +451,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
     end,
 
     skills = {
-        -- 1. NORMAL SLASH (Heavy: Slow High-Dmg Overhead | Light: Fast Smaller Slash)
         Normal_Slash = {
             input_trigger   = Keys.KeyRight,
             animation       = "Heavy_Overhead",
@@ -389,9 +466,9 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
                 if stance == 0 and character.CurrentActionFrame == 12 then
-                    SpawnCosmicSlashTrail(player, character, true, false)
+                    SpawnCosmicSlashTrail(player, true, false)
                 elseif stance == 1 and character.CurrentActionFrame == 4 then
-                    SpawnCosmicSlashTrail(player, character, false, false)
+                    SpawnCosmicSlashTrail(player, false, false)
                 end
             end,
             on_hit = function(owner, hit_player, skill)
@@ -401,14 +478,13 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     SetHitstop(5)
                     TriggerScreenShake(10, 5, 10)
                 else
-                    ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.12)
+                    ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.11)
                     SetHitstop(2)
                     TriggerScreenShake(3, 1, 4)
                 end
             end
         },
 
-        -- 2. UPPERCUT (Heavy: Rising Blockbreak + Low Gravity | Light: Avoidable Overhead Drop Projectile)
         Gravity_Upper = {
             input_trigger   = Keys.KeyTop,
             animation       = "Upper_Slash",
@@ -426,13 +502,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 local stance = character.CustomData["stance"] or 0
                 if stance == 0 then
                     if character.CurrentActionFrame == 7 then
-                        SpawnCosmicSlashTrail(player, character, true, true)
+                        SpawnCosmicSlashTrail(player, true, true)
                     end
                 else
-                    -- Lightweight: Summon high, telegraphed block-crushing drop above opponent
-                    if character.CurrentActionFrame == 9 then
-                        SpawnCosmicSlashTrail(player, character, false, true)
-                        PlaySound(player, { sound = "prism_chime", pitch = 1.4, volume = 0.75 })
+                    if character.CurrentActionFrame == 6 then
+                        SpawnCosmicSlashTrail(player, false, true)
+                        PlaySkillSfx(player, SFX.light_upper_cast)
 
                         local opp = player.TargetOpponent
                         local dropped = false
@@ -451,11 +526,10 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                             lifetime      = 1.8,
                             color         = { 130, 210, 255 },
                             trajectory    = function(p, pDt)
-                                -- 0.22s telegraph hover, then drop
                                 if not dropped and p.ElapsedTime >= 0.22 then
                                     dropped = true
                                     p:SetVelocity(0, 480)
-                                    PlaySound(player, { sound = "cosmic_sub_drop", pitch = 1.25, volume = 0.80 })
+                                    PlaySkillSfx(player, SFX.light_upper_drop)
                                 end
                             end,
                             on_hit        = function(owner, target, p)
@@ -480,7 +554,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                             pcall(function()
                                 proj.Position = NewVec2(opp.PosX, opp.PosY - 360)
                             end)
-                            -- Telegraph ring above opponent
                             SpawnVFX(player, {
                                 preset          = "Shockwave",
                                 spawn_at_target = true,
@@ -520,7 +593,6 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             end
         },
 
-        -- 3. SHOOT SKILL (Heavy: Overhead Slash + Forward/45-deg Air Wave | Light: Slow Pull-In Tick Orb)
         Event_Horizon = {
             input_trigger   = Keys.KeyLeft,
             animation       = "Heavy_Overhead",
@@ -537,11 +609,10 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 local stance = character.CustomData["stance"] or 0
                 if stance == 0 then
                     if character.CurrentActionFrame == 10 then
-                        SpawnCosmicSlashTrail(player, character, true, false)
-                        PlaySound(player, { sound = "cosmic_sub_drop", pitch = 1.12, volume = 0.80 })
+                        SpawnCosmicSlashTrail(player, true, false)
+                        PlaySkillSfx(player, SFX.heavy_wave_fire)
                         TriggerScreenShake(6, 6, 8)
 
-                        -- Grounded: straight forward | Airborne: 45-degree downward-forward
                         local inAir = not player.IsGrounded
                         CreateProjectile(player, {
                             shader       = "cosmic_projectile",
@@ -557,17 +628,16 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         })
                     end
                 else
-                    -- Lightweight: Slow forward tick-damage gravity orb with pull-inside mechanic
-                    if character.CurrentActionFrame == 8 then
-                        SpawnCosmicSlashTrail(player, character, false, false)
-                        PlaySound(player, { sound = "cosmic_recall", pitch = 0.90, volume = 0.85 })
+                    if character.CurrentActionFrame == 6 then
+                        SpawnCosmicSlashTrail(player, false, false)
+                        PlaySkillSfx(player, SFX.light_orb_fire)
 
                         local tickAcc = 0.0
                         CreateProjectile(player, {
-                            shader = "cosmic_projectile",
+                            shader         = "cosmic_projectile",
                             x_offset_pct   = 0.07,
                             y_offset_pct   = 0.0,
-                            speed_x_pct    = 0.14, -- Moves slowly forward
+                            speed_x_pct    = 0.14,
                             width_pct      = 0.068,
                             height_pct     = 0.085,
                             damage         = 4,
@@ -582,14 +652,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                                     local dx = proj.PosX - target.PosX
                                     local dy = proj.PosY - target.PosY
                                     local dist = math.sqrt(dx * dx + dy * dy)
-                                    -- Pull enemy inside the orb when nearby
                                     if dist > 4.0 and dist < 210.0 then
                                         local pullX = (dx / dist) * 0.28
                                         local pullY = (dy / dist) * 0.16
                                         target:SetVelocityPct(pullX, pullY)
                                     end
                                 end
-                                -- Re-arm hitbox every 0.22s for multi-hit tick damage
                                 if tickAcc >= 0.22 then
                                     tickAcc = 0.0
                                     proj:ResetHit()
@@ -601,37 +669,35 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             end
         },
 
-        -- 4. COUNTER (Heavy: Long Window -> Upfling -> Downslam | Light: Behind-Target Pull Projectile)
         Anchor_Counter = {
             input_trigger   = Keys.KeyBottom,
             animation       = "Heavy_Overhead",
-            damage          = 26,
+            damage          = 0,
             startup_frames  = 2,
-            active_frames   = 24,
+            active_frames   = 22,
             recovery_frames = 10,
-            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 1.15, height_pct = 1.05 },
+            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun         = 0.70,
             is_counter      = true,
             cooldown_time   = 2.4,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
-                if stance == 1 and character.CurrentActionFrame == 13 then
-                    -- Lightweight: Spawns blockable pull projectile behind opponent
-                    SpawnCosmicSlashTrail(player, character, false, false)
-                    PlaySound(player, { sound = "cosmic_recall", pitch = 0.80, volume = 0.90 })
+                if stance == 1 and character.CurrentActionFrame == 8 then
+                    SpawnCosmicSlashTrail(player, false, false)
+                    PlaySkillSfx(player, SFX.light_pull_cast)
 
                     local opp = player.TargetOpponent
                     local proj = CreateProjectile(player, {
-                        shader = "cosmic_projectile",
+                        shader        = "cosmic_projectile",
                         x_offset_pct  = -0.35,
                         y_offset_pct  = 0.0,
-                        speed_x_pct   = -0.42, -- Flies back toward player
+                        speed_x_pct   = -0.42,
                         width_pct     = 0.055,
                         height_pct    = 0.075,
                         damage        = 12,
-                        hitStun       = 0.85,  -- Long stun
-                        is_blockbreak = false, -- Blockable
+                        hitStun       = 0.85,
+                        is_blockbreak = false,
                         lifetime      = 1.4,
                         color         = { 150, 225, 255 },
                         on_hit        = function(owner, target, p)
@@ -639,7 +705,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                             ApplyHitForce(owner, target, 12, 0.85, 0.0)
                             target:SetVelocityPct(pullDir * LIGHT_PULL_VEL_X_PCT, -0.14)
                             TriggerGravityPinch(0.30, 6, 0.25, 0.5, 0.5)
-                            PlaySound(owner, { sound = "cosmic_recall", pitch = 1.15, volume = 0.85 })
+                            PlaySkillSfx(owner, SFX.light_pull_hit)
                         end
                     })
 
@@ -652,21 +718,20 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 end
             end,
             on_counter = function(owner, attacker)
-                -- Step 1: High Upfling (at least as high as uppercut)
+                local stance = owner.CurrentCharacter.CustomData["stance"] or 0
+                if stance == 1 then return end
+
                 SetHitstop(7)
                 TriggerImpactFrame(4, 1)
                 TriggerScreenShake(0, 14, 10)
                 TriggerPaletteShift(135, 25, 255, 0.70, 8, 0.40)
-                PlaySound(owner, { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.95 })
+                PlaySkillSfx(owner, SFX.counter_parry)
 
                 ApplyLaunchForce(owner, attacker, 10, 0.95, 0.06, COUNTER_UPFLING_Y_PCT)
-
-                -- Step 2: Schedule Downslam in on_passive after apex
                 owner.CurrentCharacter.CustomData["counter_slam_timer"] = 0.28
             end
         },
 
-        -- 5. STANCE SWAP (Heavy <-> Lightweight)
         Stance_Switch = {
             input_trigger   = Keys.KeyTop + Keys.KeyRight,
             animation       = "Light_Slash",
@@ -683,21 +748,22 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     local stance = character.CustomData["stance"] or 0
                     if stance == 0 then
                         SetStance(character, 1)
+                        SpawnCosmicSlashTrail(player, false, false)
                         SpawnVFX(player, { preset = "Shockwave", scale = 1.1, color = { 130, 225, 255 } })
                         TriggerScreenShake(8, 0, 6)
-                        PlaySound(player, { sound = "prism_chime", pitch = 1.35, volume = 0.85 })
+                        PlaySkillSfx(player, SFX.to_light_stance)
                     else
                         SetStance(character, 0)
+                        SpawnCosmicSlashTrail(player, true, false)
                         SpawnVFX(player, { preset = "Shockwave", scale = 1.3, color = { 180, 65, 255 } })
                         character:SpawnAfterimage(180, 60, 255)
                         TriggerScreenShake(10, 4, 8)
-                        PlaySound(player, { sound = "cosmic_recall", pitch = 0.85, volume = 0.95 })
+                        PlaySkillSfx(player, SFX.to_heavy_stance)
                     end
                 end
             end
         },
 
-        -- 6. ULTIMATE (Heavy: Armored Stab Impale + <20 HP Execute | Light: Ground Stab Repulse Sphere Tick)
         Collapse_Execution = {
             input_trigger     = Keys.KeyTop + Keys.KeyBottom,
             animation         = "Stab_Thrust",
@@ -716,47 +782,48 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
+                local frame = character.CurrentActionFrame
 
                 if stance == 0 then
-                    -- HEAVY ULTIMATE: Armored forward stab dash
-                    if character.CurrentActionFrame >= 4 and character.CurrentActionFrame <= 13 then
+                    if frame >= 4 and frame <= 13 then
                         local dir = player.FacingRight and 1 or -1
                         player:SetVelocityPct(dir * COLLAPSE_DASH_VEL_X_PCT, 0)
                         character:SpawnAfterimage(160, 35, 255)
                     end
-                    if character.CurrentActionFrame == 6 then
-                        SpawnCosmicSlashTrail(player, character, true, false)
+                    if frame == 6 then
+                        SpawnCosmicSlashTrail(player, true, false)
                     end
                 else
-                    -- LIGHTWEIGHT ULTIMATE: Stab sword into ground -> repulsive sphere pulse + for-loop tick dmg
-                    if character.CurrentActionFrame == 10 then
-                        PlaySound(player, {
-                            sound         = "cosmic_sub_drop",
-                            pitch         = 0.95,
-                            volume        = 1.0,
+                    if frame >= 8 and frame <= 24 and ((frame - 8) % 4 == 0) then
+                        local pulseIdx = ((frame - 8) / 4) + 1
+                        PlaySkillSfx(player, SFX.light_ult_pulse, {
+                            pitch         = 0.90 + (pulseIdx * 0.08),
                             duck_world    = 0.08,
-                            duck_frames   = 12,
-                            duck_recovery = 0.55
+                            duck_frames   = 8,
+                            duck_recovery = 0.45
                         })
-                        TriggerScreenShake(14, 14, 14)
-                        TriggerGravityPinch(-0.55, 10, 0.40, 0.5, 0.5) -- Negative pinch = outward sphere expansion
+                        TriggerScreenShake(8, 8, 6)
+                        TriggerGravityPinch(-0.45, 6, 0.25, 0.5, 0.5)
+
+                        SpawnVFX(player, {
+                            preset       = "Shockwave",
+                            x_offset_pct = 0.02,
+                            y_offset_pct = 0.08,
+                            scale        = 0.75 + (pulseIdx * 0.32),
+                            lifetime     = 0.24,
+                            color        = { 110 + (pulseIdx * 20), 215, 255 }
+                        })
 
                         local opp = player.TargetOpponent
-                        for tick = 1, 5 do
-                            -- Concentric sphere-like VFX rings
-                            SpawnVFX(player, {
-                                preset       = "Shockwave",
-                                x_offset_pct = 0.02,
-                                y_offset_pct = 0.08,
-                                scale        = 0.8 + (tick * 0.35),
-                                lifetime     = 0.22 + (tick * 0.06),
-                                color        = { 120 + (tick * 20), 210, 255 }
-                            })
-
-                            if opp ~= nil then
-                                local pushDir = (opp.PosX >= player.PosX) and 1 or -1
-                                ApplyHitForce(player, opp, 6, 0.55, 0.0)
-                                opp:SetVelocityPct(pushDir * LIGHT_ULT_PUSH_VEL_X_PCT, -0.18)
+                        if opp ~= nil then
+                            local dx = opp.PosX - player.PosX
+                            local dy = opp.PosY - player.PosY
+                            local dist = math.sqrt(dx * dx + dy * dy)
+                            if dist <= LIGHT_ULT_RADIUS_PX then
+                                local pushDir = (dx >= 0) and 1 or -1
+                                ApplyHitForce(player, opp, 6, 0.45, 0.0)
+                                opp:SetVelocityPct(pushDir * LIGHT_ULT_PUSH_VEL_X_PCT, -0.14)
+                                SetHitstop(2)
                             end
                         end
                     end
@@ -765,11 +832,8 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             on_hit = function(owner, hit_player, skill)
                 local stance = owner.CurrentCharacter.CustomData["stance"] or 0
                 if stance == 1 then
-                    -- Lightweight ult damage/push is handled by the ground-stab sphere pulse
                     return
                 end
-
-                SetStance(owner.CurrentCharacter, 0)
 
                 local isExecute = (hit_player.Health <= 20)
                 if isExecute then
@@ -779,10 +843,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     TriggerScreenShake(18, 26, 22)
                     TriggerGravityPinch(0.75, 14, 0.55, 0.5, 0.5)
                     TriggerPaletteShift(145, 25, 255, 0.95, 16, 0.75)
-                    PlaySound(owner, {
-                        sound         = "cosmic_sub_drop",
-                        pitch         = 0.65,
-                        volume        = 1.0,
+                    PlaySkillSfx(owner, SFX.heavy_ult_execute, {
                         duck_world    = 0.0,
                         duck_frames   = 18,
                         duck_recovery = 0.85
@@ -794,10 +855,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     TriggerScreenShake(10, 20, 16)
                     TriggerGravityPinch(0.45, 10, 0.40, 0.5, 0.5)
                     TriggerPaletteShift(145, 35, 255, 0.75, 10, 0.45)
-                    PlaySound(owner, {
-                        sound         = "cosmic_sub_drop",
-                        pitch         = 0.85,
-                        volume        = 1.0,
+                    PlaySkillSfx(owner, SFX.heavy_ult_hit, {
                         duck_world    = 0.04,
                         duck_frames   = 14,
                         duck_recovery = 0.65
