@@ -4,7 +4,7 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 
-public static class GeneticBalanceTrainer
+public class GeneticBalanceTrainer
 {
     public const int PopulationSize = 12;
     public const int ElitismCount = 2;
@@ -32,54 +32,62 @@ public static class GeneticBalanceTrainer
     private const float MutationRate = 0.35f;
     private const float MaxMutationPct = 0.15f;
 
-    private static readonly object _stateLock = new();
-    private static Task? _activeTask;
-    private static CancellationTokenSource? _cts;
+    private readonly ModManager _modManager;
+    private readonly LeaderboardDatabase _leaderboardDatabase;
+    private readonly object _stateLock = new();
+    private Task? _activeTask;
+    private CancellationTokenSource? _cts;
 
-    private static bool _isRunning;
-    private static string _currentCharacter = "";
-    private static int _currentGeneration;
-    private static int _totalGenerations;
-    private static float _bestFitness;
-    private static string _statusMessage = "";
-    private static int _completedVersion;
+    private bool _isRunning;
+    private string _currentCharacter = "";
+    private int _currentGeneration;
+    private int _totalGenerations;
+    private float _bestFitness;
+    private string _statusMessage = "";
+    private int _completedVersion;
 
-    public static bool IsRunning
+    public GeneticBalanceTrainer(ModManager modManager, LeaderboardDatabase leaderboardDatabase)
+    {
+        _modManager = modManager;
+        _leaderboardDatabase = leaderboardDatabase;
+    }
+
+    public bool IsRunning
     {
         get { lock (_stateLock) return _isRunning; }
     }
 
-    public static string CurrentCharacter
+    public string CurrentCharacter
     {
         get { lock (_stateLock) return _currentCharacter; }
     }
 
-    public static int CurrentGeneration
+    public int CurrentGeneration
     {
         get { lock (_stateLock) return _currentGeneration; }
     }
 
-    public static int TotalGenerations
+    public int TotalGenerations
     {
         get { lock (_stateLock) return _totalGenerations; }
     }
 
-    public static float BestFitness
+    public float BestFitness
     {
         get { lock (_stateLock) return _bestFitness; }
     }
 
-    public static string StatusMessage
+    public string StatusMessage
     {
         get { lock (_stateLock) return _statusMessage; }
     }
 
-    public static int CompletedVersion
+    public int CompletedVersion
     {
         get { lock (_stateLock) return _completedVersion; }
     }
 
-    public static bool StartAsync(IReadOnlyList<string> rosterIds, int generations = DefaultGenerations)
+    public bool StartAsync(IReadOnlyList<string> rosterIds, int generations = DefaultGenerations)
     {
         if (rosterIds == null || rosterIds.Count == 0)
             return false;
@@ -115,7 +123,7 @@ public static class GeneticBalanceTrainer
         }
     }
 
-    public static void Cancel()
+    public void Cancel()
     {
         lock (_stateLock)
         {
@@ -127,7 +135,7 @@ public static class GeneticBalanceTrainer
         }
     }
 
-    public static void StopAndWait(int timeoutMs = 1500)
+    public void StopAndWait(int timeoutMs = 1500)
     {
         Task? runningTask;
         lock (_stateLock)
@@ -157,7 +165,7 @@ public static class GeneticBalanceTrainer
         }
     }
 
-    public static void ResetStatus()
+    public void ResetStatus()
     {
         lock (_stateLock)
         {
@@ -170,7 +178,7 @@ public static class GeneticBalanceTrainer
         }
     }
 
-    public static CharacterBalanceGenome? SeedFromRecentTelemetry(string characterId)
+    public CharacterBalanceGenome? SeedFromRecentTelemetry(string characterId)
     {
         if (string.IsNullOrWhiteSpace(characterId))
             return null;
@@ -179,13 +187,13 @@ public static class GeneticBalanceTrainer
         PhysicsEngine? prevPhysics = null;
         if (!wasHeadless)
         {
-            prevPhysics = new PhysicsEngine(setAsMainInstance: false);
+            prevPhysics = new PhysicsEngine(services: null, setAsMainInstance: false);
             PhysicsEngine.BindHeadlessInstance(prevPhysics);
         }
 
         try
         {
-            var lua = new LuaEngine(isHeadless: true);
+            var lua = new LuaEngine(_modManager, isHeadless: true);
             lua.Initialize();
             Character baseChar = lua.CreateHeadlessCharacter(characterId.Trim().ToLowerInvariant());
             return SeedFromRecentTelemetry(characterId, baseChar);
@@ -203,14 +211,14 @@ public static class GeneticBalanceTrainer
         }
     }
 
-    private static CharacterBalanceGenome SeedFromRecentTelemetry(string characterId, Character baseChar)
+    private CharacterBalanceGenome SeedFromRecentTelemetry(string characterId, Character baseChar)
     {
         CharacterBalanceGenome seed = BalanceOverrideStore.TryGetGenome(characterId, baseChar.BaseScriptHash, out CharacterBalanceGenome? saved) && saved != null
             ? saved
             : CharacterBalanceGenome.FromCharacter(baseChar);
 
         List<string> usableSkills = GetUsableSkillNames(baseChar);
-        List<MatchTelemetryRecord> recent = LeaderboardDatabase.GetRecentMatches(2000);
+        List<MatchTelemetryRecord> recent = _leaderboardDatabase.GetRecentMatches(2000);
         var statsList = new List<FighterMatchStats>();
 
         for (int i = 0; i < recent.Count; i++)
@@ -241,9 +249,9 @@ public static class GeneticBalanceTrainer
         return seed;
     }
 
-    private static void RunEvolutionLoop(List<string> rosterIds, int generations, CancellationToken ct)
+    private void RunEvolutionLoop(List<string> rosterIds, int generations, CancellationToken ct)
     {
-        var headlessPhysics = new PhysicsEngine(setAsMainInstance: false);
+        var headlessPhysics = new PhysicsEngine(services: null, setAsMainInstance: false);
         PhysicsEngine.BindHeadlessInstance(headlessPhysics);
 
         Player? p1 = null;
@@ -253,7 +261,7 @@ public static class GeneticBalanceTrainer
 
         try
         {
-            var lua = new LuaEngine(isHeadless: true);
+            var lua = new LuaEngine(_modManager, isHeadless: true);
             lua.Initialize();
 
             var slotChars = new Dictionary<string, Character>[2]

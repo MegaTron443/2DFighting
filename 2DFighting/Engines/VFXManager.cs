@@ -5,7 +5,7 @@ using System.Numerics;
 using MoonSharp.Interpreter;
 using Raylib_cs;
 
-public static class VFXManager
+public class VFXManager
 {
     private static readonly IVFXRenderer SpriteRenderer = new SpriteSheetVFXRenderer();
     private static readonly IVFXRenderer FallbackRenderer = new ShockwaveVFXRenderer();
@@ -25,13 +25,21 @@ public static class VFXManager
         [VFXPreset.SlashArc]      = new(0.22f, 0.080f, 0.195f, new Color(185, 65, 255, 255),  new Color(12, 6, 30, 255),    new ShaderQuadVFXRenderer(BuiltInShaders.CosmicSlashId)),
     };
 
-    private static readonly List<VFXInstance> _activeVfx = new(64);
-    private static readonly Dictionary<string, Texture2D?> _vfxTextureCache = new(StringComparer.OrdinalIgnoreCase);
-    private static uint _seedCounter = 1;
+    private readonly List<VFXInstance> _activeVfx = new(64);
+    private readonly Dictionary<string, Texture2D?> _vfxTextureCache = new(StringComparer.OrdinalIgnoreCase);
+    private uint _seedCounter = 1;
+    private readonly ModManager _modManager;
+    private readonly ShaderManager _shaders;
 
-    public static void Clear() => _activeVfx.Clear();
+    public VFXManager(ModManager modManager, ShaderManager shaders)
+    {
+        _modManager = modManager;
+        _shaders = shaders;
+    }
 
-    public static void Update(float dt)
+    public void Clear() => _activeVfx.Clear();
+
+    public void Update(float dt)
     {
         if (PhysicsEngine.IsHeadlessThread || PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation || _activeVfx.Count == 0)
         {
@@ -53,7 +61,7 @@ public static class VFXManager
         }
     }
 
-    public static VFXInstance? SpawnPreset(
+    public VFXInstance? SpawnPreset(
         VFXPreset preset,
         Vector2 position,
         bool facingRight = true,
@@ -93,7 +101,7 @@ public static class VFXManager
     /// <summary>
     /// Lua-accessible factory: SpawnVFX(player, { preset = "Explosion", x_offset_pct = 0.08, y_offset_pct = 0.0, scale = 1.2, color = {255, 0, 128}, shader = "cosmic_slash" })
     /// </summary>
-    public static void SpawnFromLua(Player owner, Table config)
+    public void SpawnFromLua(Player owner, Table config)
     {
         if (PhysicsEngine.IsHeadlessThread || PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation || owner == null)
             return;
@@ -149,12 +157,12 @@ public static class VFXManager
             instance.Renderer = new ShaderQuadVFXRenderer(shaderId);
     }
 
-    public static void Draw()
+    public void Draw()
     {
         if (PhysicsEngine.IsHeadlessThread || PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation || _activeVfx.Count == 0)
             return;
 
-        ShaderManager.EndShader();
+        _shaders.EndShader();
         float sh = PhysicsEngine.LogicalHeight;
         BlendMode activeBlend = BlendMode.BLEND_ALPHA;
 
@@ -175,7 +183,7 @@ public static class VFXManager
                     activeBlend = desiredBlend;
                 }
 
-                var ctx = new VFXRenderContext(vfx, sh, PhysicsEngine.GetEffectiveGroundY(vfx.Position));
+                var ctx = new VFXRenderContext(vfx, sh, PhysicsEngine.GetEffectiveGroundY(vfx.Position), _shaders);
                 renderer.Draw(in ctx);
             }
         }
@@ -183,17 +191,17 @@ public static class VFXManager
         {
             if (activeBlend != BlendMode.BLEND_ALPHA)
                 Raylib.EndBlendMode();
-            ShaderManager.EndShader();
+            _shaders.EndShader();
         }
     }
 
-    private static Texture2D? TryGetVFXTexture(string name)
+    private Texture2D? TryGetVFXTexture(string name)
     {
         if (_vfxTextureCache.TryGetValue(name, out Texture2D? cached))
             return cached;
 
-        string? resolved = ModManager.ResolveFile("Assets", "VFX", $"{name}.png")
-                        ?? ModManager.ResolveFile("Assets", "VFX", $"{name.ToLowerInvariant()}.png");
+        string? resolved = _modManager.ResolveFile("Assets", "VFX", $"{name}.png")
+                        ?? _modManager.ResolveFile("Assets", "VFX", $"{name.ToLowerInvariant()}.png");
 
         if (resolved != null && File.Exists(resolved))
         {
@@ -211,7 +219,7 @@ public static class VFXManager
         return null;
     }
 
-    public static void Dispose()
+    public void Dispose()
     {
         foreach (var tex in _vfxTextureCache.Values)
         {

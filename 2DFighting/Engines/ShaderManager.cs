@@ -4,33 +4,41 @@ using System.IO;
 using System.Numerics;
 using Raylib_cs;
 
-public static class ShaderManager
+public class ShaderManager
 {
-    private static readonly Dictionary<string, Shader> _shaders = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<(int shaderId, string uniform), int> _uniformLocations = new();
-    private static readonly Dictionary<uint, uint> _shaderGlobalUploadFrame = new();
+    private readonly Dictionary<string, Shader> _shaders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(int shaderId, string uniform), int> _uniformLocations = new();
+    private readonly Dictionary<uint, uint> _shaderGlobalUploadFrame = new();
 
-    private static string? _currentShaderId = null;
-    private static uint _currentShaderGpuId = 0;
-    private static uint _frameIndex = 0;
-    private static float _frameTime = 0f;
-    private static Vector2 _frameResolution;
-    private static Vector2 _frameCameraPos;
-    private static int _frameUniformUploadCount = 0;
+    private string? _currentShaderId = null;
+    private uint _currentShaderGpuId = 0;
+    private uint _frameIndex = 0;
+    private float _frameTime = 0f;
+    private Vector2 _frameResolution;
+    private Vector2 _frameCameraPos;
+    private int _frameUniformUploadCount = 0;
 
-    public static string? CurrentShaderId => _currentShaderId;
-    public static int FrameUniformUploadCount => _frameUniformUploadCount;
+    public string? CurrentShaderId => _currentShaderId;
+    public int FrameUniformUploadCount => _frameUniformUploadCount;
+    private readonly ModManager _modManager;
+    private readonly CameraManager _cameraManager;
 
-    public static void BeginFrame()
+    public ShaderManager(ModManager modManager, CameraManager cameraManager)
+    {
+        _modManager = modManager;
+        _cameraManager = cameraManager;
+    }
+
+    public void BeginFrame()
     {
         _frameIndex++;
         _frameTime = (float)Raylib.GetTime();
         _frameResolution = new Vector2(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
-        _frameCameraPos = CameraManager.Target;
+        _frameCameraPos = _cameraManager.Target;
         _frameUniformUploadCount = 0;
     }
 
-    public static bool BeginShader(string shaderId, out Shader shader)
+    public bool BeginShader(string shaderId, out Shader shader)
     {
         if (!TryGetShader(shaderId, out shader))
         {
@@ -57,7 +65,7 @@ public static class ShaderManager
         return true;
     }
 
-    public static void EndShader()
+    public void EndShader()
     {
         if (_currentShaderGpuId != 0)
         {
@@ -67,7 +75,7 @@ public static class ShaderManager
         }
     }
 
-    public static void UploadGlobalUniformsOncePerFrame(Shader shader)
+    public void UploadGlobalUniformsOncePerFrame(Shader shader)
     {
         if (_shaderGlobalUploadFrame.TryGetValue(shader.id, out uint lastFrame) && lastFrame == _frameIndex)
             return;
@@ -78,23 +86,23 @@ public static class ShaderManager
         SetVec2(shader, "u_CameraPos", _frameCameraPos);
     }
 
-    public static void Initialize()
+    public void Initialize()
     {
         Dispose();
         RegisterBuiltInShaders();
     }
 
-    public static Shader LoadOrGet(string id, string? fragRelativePath = null, string? vertRelativePath = null)
+    public Shader LoadOrGet(string id, string? fragRelativePath = null, string? vertRelativePath = null)
     {
         if (_shaders.TryGetValue(id, out Shader existing))
             return existing;
 
         string? fragPath = fragRelativePath != null
-            ? (ModManager.ResolveFile(fragRelativePath) ?? (File.Exists(fragRelativePath) ? fragRelativePath : null))
-            : (ModManager.ResolveFile("Assets", "Shaders", $"{id}.fs") ?? ModManager.ResolveFile("Shaders", $"{id}.fs"));
+            ? (_modManager.ResolveFile(fragRelativePath) ?? (File.Exists(fragRelativePath) ? fragRelativePath : null))
+            : (_modManager.ResolveFile("Assets", "Shaders", $"{id}.fs") ?? _modManager.ResolveFile("Shaders", $"{id}.fs"));
 
         string? vertPath = vertRelativePath != null
-            ? (ModManager.ResolveFile(vertRelativePath) ?? (File.Exists(vertRelativePath) ? vertRelativePath : null))
+            ? (_modManager.ResolveFile(vertRelativePath) ?? (File.Exists(vertRelativePath) ? vertRelativePath : null))
             : null;
 
         if (fragPath != null && File.Exists(fragPath))
@@ -113,7 +121,7 @@ public static class ShaderManager
         return default;
     }
 
-    public static bool TryGetShader(string id, out Shader shader)
+    public bool TryGetShader(string id, out Shader shader)
     {
         if (string.IsNullOrEmpty(id) || id.Equals("none", StringComparison.OrdinalIgnoreCase))
         {
@@ -128,7 +136,7 @@ public static class ShaderManager
         return shader.id > 0;
     }
 
-    public static int GetLocation(Shader shader, string uniformName)
+    public int GetLocation(Shader shader, string uniformName)
     {
         var key = ((int)shader.id, uniformName);
         if (_uniformLocations.TryGetValue(key, out int loc))
@@ -139,7 +147,7 @@ public static class ShaderManager
         return loc;
     }
 
-    public static unsafe void SetFloat(Shader shader, string name, float value)
+    public unsafe void SetFloat(Shader shader, string name, float value)
     {
         int loc = GetLocation(shader, name);
         if (loc >= 0)
@@ -149,7 +157,7 @@ public static class ShaderManager
         }
     }
 
-    public static unsafe void SetVec2(Shader shader, string name, Vector2 value)
+    public unsafe void SetVec2(Shader shader, string name, Vector2 value)
     {
         int loc = GetLocation(shader, name);
         if (loc >= 0)
@@ -159,7 +167,7 @@ public static class ShaderManager
         }
     }
 
-    public static unsafe void SetVec3(Shader shader, string name, Vector3 value)
+    public unsafe void SetVec3(Shader shader, string name, Vector3 value)
     {
         int loc = GetLocation(shader, name);
         if (loc >= 0)
@@ -169,7 +177,7 @@ public static class ShaderManager
         }
     }
 
-    public static unsafe void SetVec4(Shader shader, string name, Vector4 value)
+    public unsafe void SetVec4(Shader shader, string name, Vector4 value)
     {
         int loc = GetLocation(shader, name);
         if (loc >= 0)
@@ -179,12 +187,12 @@ public static class ShaderManager
         }
     }
 
-    private static void RegisterBuiltInShaders()
+    private void RegisterBuiltInShaders()
     {
         foreach (var (id, fallbackFragSource) in BuiltInShaders.FragmentSources)
         {
-            string? overridePath = ModManager.ResolveFile("Assets", "Shaders", $"{id}.fs")
-                                ?? ModManager.ResolveFile("Shaders", $"{id}.fs");
+            string? overridePath = _modManager.ResolveFile("Assets", "Shaders", $"{id}.fs")
+                                ?? _modManager.ResolveFile("Shaders", $"{id}.fs");
 
             if (overridePath != null && File.Exists(overridePath))
             {
@@ -200,7 +208,7 @@ public static class ShaderManager
         }
     }
 
-    public static void Dispose()
+    public void Dispose()
     {
         EndShader();
         foreach (var kv in _shaders)

@@ -6,6 +6,7 @@ using Raylib_cs;
 
 public class PaginatedRosterWidget : IDisposable
 {
+    private readonly EngineServices _services;
     private readonly List<Button> _pageButtons = new();
     private readonly Dictionary<string, Texture2D> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
 
@@ -42,6 +43,7 @@ public class PaginatedRosterWidget : IDisposable
     public bool CapturesPointer { get; private set; }
 
     public PaginatedRosterWidget(
+        EngineServices services,
         float xPct,
         float yPct,
         float widthPct,
@@ -49,6 +51,7 @@ public class PaginatedRosterWidget : IDisposable
         int columns,
         int rows)
     {
+        _services = services;
         XPct = xPct;
         YPct = yPct;
         WidthPct = widthPct;
@@ -87,8 +90,8 @@ public class PaginatedRosterWidget : IDisposable
         PanelTexture = null;
         OwnsPanelTexture = false;
 
-        string? resolved = ModManager.ResolveFile(relativeOrFullPath)
-                        ?? ModManager.ResolveFile("Assets", "UI", relativeOrFullPath)
+        string? resolved = _services.ModManager.ResolveFile(relativeOrFullPath)
+                        ?? _services.ModManager.ResolveFile("Assets", "UI", relativeOrFullPath)
                         ?? (File.Exists(relativeOrFullPath) ? relativeOrFullPath : null);
 
         if (resolved == null || !File.Exists(resolved))
@@ -196,8 +199,8 @@ public class PaginatedRosterWidget : IDisposable
         {
             if (_thumbnails.ContainsKey(fighter)) continue;
 
-            string? path = ModManager.ResolveFile("Assets", "Characters", fighter, "Roaster.png")
-                        ?? ModManager.ResolveFile("Characters", "assets", fighter, "Roaster.png");
+            string? path = _services.ModManager.ResolveFile("Assets", "Characters", fighter, "Roaster.png")
+                        ?? _services.ModManager.ResolveFile("Characters", "assets", fighter, "Roaster.png");
 
             if (path != null && File.Exists(path))
             {
@@ -260,7 +263,7 @@ public class PaginatedRosterWidget : IDisposable
         if (CurrentPage < TotalPages - 1)
             NextButton.DrawPanel(keepShaderBound: true);
 
-        ShaderManager.EndShader();
+        _services.ShaderManager.EndShader();
 
         if (_fighters.Length == 0)
         {

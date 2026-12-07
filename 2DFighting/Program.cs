@@ -1,6 +1,6 @@
 using Raylib_cs;
 
-const int TrainingModeSubSteps = 1000;
+const int TrainingModeSubSteps = 10;
 
 AppConfig config = AppConfig.Load("config.json");
 int sw = config.Display.ScreenWidth;
@@ -21,7 +21,7 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
 {
     float dt = Raylib.GetFrameTime();
     UIInput.BeginFrame();
-    SteamManager.RunCallbacks();
+    services.SteamWrapper.RunCallbacks();
     services.OnlineSession.PollNonMatchTraffic(services);
     services.SyncSessionForCurrentState();
 
@@ -29,7 +29,7 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
     Player? p1 = services.Player1;
     Player? p2 = services.Player2;
 
-    GUIEngine.Update(ref p1, ref p2, data);
+    services.GUIEngine.Update(ref p1, ref p2, data);
     services.Player1 = p1;
     services.Player2 = p2;
 
@@ -84,22 +84,22 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
     {
         if (GameState.CurrentState == State.MainMenu)
         {
-            CameraManager.UpdateLobby(dt, p1!.Position, SceneManager.CurrentScene);
+            services.CameraManager.UpdateLobby(dt, p1!.Position, services.SceneManager.CurrentScene);
         }
         else
         {
-            CameraManager.Update(dt, p1!.Position, p2!.Position, SceneManager.CurrentScene?.Bounds);
+            services.CameraManager.Update(dt, p1!.Position, p2!.Position, services.SceneManager.CurrentScene?.Bounds);
         }
     }
 
-    ShaderManager.BeginFrame();
+    services.ShaderManager.BeginFrame();
 
-    bool usePostFx = isLiveArena && !isTraining && PostFXManager.HasActiveEffects;
+    bool usePostFx = isLiveArena && !isTraining && services.PostFXManager.HasActiveEffects;
     if (usePostFx)
     {
-        PostFXManager.BeginSceneCapture();
+        services.PostFXManager.BeginSceneCapture();
         DrawArenaScene(p1!, p2!, services.Projectiles, data, alpha);
-        PostFXManager.EndSceneCapture();
+        services.PostFXManager.EndSceneCapture();
     }
 
     Raylib.BeginDrawing();
@@ -109,7 +109,7 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
     {
         if (usePostFx)
         {
-            PostFXManager.PresentScene();
+            services.PostFXManager.PresentScene();
         }
         else
         {
@@ -122,32 +122,32 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
         }
     }
 
-    GUIEngine.Draw(data);
-    ShaderManager.EndShader();
+    services.GUIEngine.Draw(data);
+    services.ShaderManager.EndShader();
     Raylib.EndDrawing();
 }
 
 void DrawArenaScene(Player p1, Player p2, ProjectileManager projectiles, GameData data, float alpha)
 {
-    CameraManager.BeginMode();
+    services.CameraManager.BeginMode();
 
-    SceneManager.DrawBackground(CameraManager.Target);
+    services.SceneManager.DrawBackground(services.CameraManager.Target);
 
-    Rectangle b = SceneManager.CurrentScene?.Bounds ?? new Rectangle(0, 0, PhysicsEngine.LogicalWidth, PhysicsEngine.LogicalHeight);
+    Rectangle b = services.SceneManager.CurrentScene?.Bounds ?? new Rectangle(0, 0, PhysicsEngine.LogicalWidth, PhysicsEngine.LogicalHeight);
     Raylib.DrawLine((int)b.x, (int)PhysicsEngine.GroundY, (int)(b.x + b.width), (int)PhysicsEngine.GroundY, new Color(120, 130, 175, 90));
 
-    GUIEngine.DrawWorld(data);
-    SceneManager.DrawPlatforms();
+    services.GUIEngine.DrawWorld(data);
+    services.SceneManager.DrawPlatforms();
 
-    p1.Draw(alpha);
-    p2.Draw(alpha);
-    projectiles.Draw(alpha);
-    VFXManager.Draw();
+    p1.Draw(alpha, services.ShaderManager);
+    p2.Draw(alpha, services.ShaderManager);
+    projectiles.Draw(alpha, services.ShaderManager);
+    services.VFXManager.Draw();
 
-    SceneManager.DrawForeground(CameraManager.Target);
+    services.SceneManager.DrawForeground(services.CameraManager.Target);
 
-    ShaderManager.EndShader();
-    CameraManager.EndMode();
+    services.ShaderManager.EndShader();
+    services.CameraManager.EndMode();
 }
 
 void HandlePauseInput()

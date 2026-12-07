@@ -9,34 +9,35 @@ public enum ModFilterMode
     ModsOnly
 }
 
-public static class ModManager
+public class ModManager
 {
-    public static string BaseDir => AppDomain.CurrentDomain.BaseDirectory;
-    public static string ModsDir => Path.Combine(BaseDir, "Mods");
-    public static string CacheDir => Path.Combine(BaseDir, "Cache");
-    public static string ExtractedModsCacheDir => Path.Combine(CacheDir, "Mods");
+    public string BaseDir => AppDomain.CurrentDomain.BaseDirectory;
+    public string ModsDir => Path.Combine(BaseDir, "Mods");
+    public string CacheDir => Path.Combine(BaseDir, "Cache");
+    public string ExtractedModsCacheDir => Path.Combine(CacheDir, "Mods");
 
-    private static readonly List<string> _contentRoots = new();
-    private static readonly Dictionary<string, ulong> _rootWorkshopIds = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<ulong, string> _workshopRoots = new();
+    private readonly List<string> _contentRoots = new();
+    private readonly Dictionary<string, ulong> _rootWorkshopIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<ulong, string> _workshopRoots = new();
 
-    private static readonly Dictionary<string, string> _characterScripts = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, string> _vanillaCharacterScripts = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, string> _modCharacterScripts = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, ulong> _characterWorkshopIds = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<ulong, List<string>> _workshopCharacters = new();
+    private readonly Dictionary<string, string> _characterScripts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _vanillaCharacterScripts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _modCharacterScripts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ulong> _characterWorkshopIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<ulong, List<string>> _workshopCharacters = new();
 
-    private static readonly Dictionary<ModFilterMode, string[]> _filteredFightersCache = new();
-    private static int _filteredCacheVersion = -1;
+    private readonly Dictionary<ModFilterMode, string[]> _filteredFightersCache = new();
+    private int _filteredCacheVersion = -1;
 
-    private static ModFilterMode _activeModFilter = ModFilterMode.VanillaAndMods;
+    private ModFilterMode _activeModFilter = ModFilterMode.VanillaAndMods;
 
-    public static IReadOnlyList<string> ContentRoots => _contentRoots;
-    public static IReadOnlyDictionary<string, string> CharacterScripts => _characterScripts;
-    public static string[] AvailableFighters { get; private set; } = Array.Empty<string>();
-    public static int CatalogVersion { get; private set; } = 0;
+    public IReadOnlyList<string> ContentRoots => _contentRoots;
+    public IReadOnlyDictionary<string, string> CharacterScripts => _characterScripts;
+    public string[] AvailableFighters { get; private set; } = Array.Empty<string>();
+    public int CatalogVersion { get; private set; } = 0;
+    private SteamWrapper SteamWrapper;
 
-    public static ModFilterMode ActiveModFilter
+    public ModFilterMode ActiveModFilter
     {
         get => _activeModFilter;
         set
@@ -49,7 +50,12 @@ public static class ModManager
         }
     }
 
-    public static void Initialize()
+    public ModManager(SteamWrapper steamWrapper)
+    {
+        SteamWrapper = steamWrapper;
+    }
+
+    public void Initialize()
     {
         Directory.CreateDirectory(ModsDir);
         Directory.CreateDirectory(CacheDir);
@@ -89,13 +95,13 @@ public static class ModManager
 
         DiscoverCharacters();
 
-        if (SteamManager.IsInitialized)
+        if (SteamWrapper.SteamManager.IsInitialized)
         {
-            SteamWorkshopManager.RefreshSubscribedItems();
+            SteamWrapper.SteamWorkshopManager.RefreshSubscribedItems();
         }
     }
 
-    private static void SyncZipMod(string zipPath)
+    private void SyncZipMod(string zipPath)
     {
         try
         {
@@ -145,7 +151,7 @@ public static class ModManager
         }
     }
 
-    private static string ResolveEffectiveModRoot(string extractDir)
+    private string ResolveEffectiveModRoot(string extractDir)
     {
         if (Directory.Exists(Path.Combine(extractDir, "Scripts")) ||
             Directory.Exists(Path.Combine(extractDir, "Assets")) ||
@@ -163,7 +169,7 @@ public static class ModManager
         return extractDir;
     }
 
-    private static void DiscoverCharacters()
+    private void DiscoverCharacters()
     {
         _characterScripts.Clear();
         _vanillaCharacterScripts.Clear();
@@ -224,7 +230,7 @@ public static class ModManager
         CatalogVersion++;
     }
 
-    public static bool RegisterWorkshopDirectory(ulong workshopId, string installFolder)
+    public bool RegisterWorkshopDirectory(ulong workshopId, string installFolder)
     {
         if (workshopId == 0UL || string.IsNullOrWhiteSpace(installFolder) || !Directory.Exists(installFolder))
             return false;
@@ -248,10 +254,10 @@ public static class ModManager
         return true;
     }
 
-    public static ulong GetCharacterWorkshopId(string characterId) =>
+    public ulong GetCharacterWorkshopId(string characterId) =>
         GetCharacterWorkshopId(characterId, _activeModFilter);
 
-    public static ulong GetCharacterWorkshopId(string characterId, ModFilterMode filter)
+    public ulong GetCharacterWorkshopId(string characterId, ModFilterMode filter)
     {
         if (string.IsNullOrWhiteSpace(characterId) || filter == ModFilterMode.VanillaOnly)
             return 0UL;
@@ -259,7 +265,7 @@ public static class ModManager
         return _characterWorkshopIds.TryGetValue(characterId, out ulong wid) ? wid : 0UL;
     }
 
-    public static ulong GetWorkshopIdForScriptPath(string scriptPath)
+    public ulong GetWorkshopIdForScriptPath(string scriptPath)
     {
         if (string.IsNullOrWhiteSpace(scriptPath)) return 0UL;
 
@@ -274,12 +280,12 @@ public static class ModManager
         return 0UL;
     }
 
-    public static bool TryGetWorkshopRoot(ulong workshopId, out string? rootPath)
+    public bool TryGetWorkshopRoot(ulong workshopId, out string? rootPath)
     {
         return _workshopRoots.TryGetValue(workshopId, out rootPath);
     }
 
-    public static string? ResolveCharacterScriptForWorkshop(ulong workshopId, string? characterId = null)
+    public string? ResolveCharacterScriptForWorkshop(ulong workshopId, string? characterId = null)
     {
         if (workshopId == 0UL || !_workshopRoots.TryGetValue(workshopId, out string? root) || string.IsNullOrWhiteSpace(root))
             return null;
@@ -310,7 +316,7 @@ public static class ModManager
         return null;
     }
 
-    public static string[] GetFilteredFighters(ModFilterMode filter)
+    public string[] GetFilteredFighters(ModFilterMode filter)
     {
         if (_filteredCacheVersion != CatalogVersion)
         {
@@ -333,10 +339,10 @@ public static class ModManager
         return result;
     }
 
-    public static string? ResolveCharacterScript(string characterId) =>
+    public string? ResolveCharacterScript(string characterId) =>
         ResolveCharacterScript(characterId, _activeModFilter);
 
-    public static string? ResolveCharacterScript(string characterId, ModFilterMode filter)
+    public string? ResolveCharacterScript(string characterId, ModFilterMode filter)
     {
         if (filter == ModFilterMode.VanillaOnly &&
             _vanillaCharacterScripts.TryGetValue(characterId, out string? vanillaPath) &&
@@ -398,7 +404,7 @@ public static class ModManager
     /// Searches all active Mod roots and BaseDir for a relative file path (case-insensitive directory matching).
     /// Rejects directory traversal ('..') and rooted/drive paths.
     /// </summary>
-    public static string? ResolveFile(params string[] relativeSegments)
+    public string? ResolveFile(params string[] relativeSegments)
     {
         if (!TryNormalizeSafeRelativePath(relativeSegments, out string relPath))
             return null;
@@ -421,7 +427,7 @@ public static class ModManager
     /// Returns all matching directories across BaseDir and Mods for a relative path (e.g. Assets/Sounds/Brawler).
     /// Rejects directory traversal ('..') and rooted/drive paths.
     /// </summary>
-    public static List<string> ResolveDirectories(params string[] relativeSegments)
+    public List<string> ResolveDirectories(params string[] relativeSegments)
     {
         var dirs = new List<string>();
         if (!TryNormalizeSafeRelativePath(relativeSegments, out string relPath))

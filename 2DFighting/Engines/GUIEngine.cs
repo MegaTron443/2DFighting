@@ -1,21 +1,23 @@
 using System.Collections.Generic;
 
-public static class GUIEngine
+public class GUIEngine : IDisposable
 {
-    private static readonly Dictionary<State, IUIScreen> _screens = new();
+    private readonly EngineServices _services;
+    private readonly Dictionary<State, IUIScreen> _screens = new();
 
-    private static string[] AvailableFighters => ModManager.AvailableFighters.Length > 0
-        ? ModManager.AvailableFighters
-        : EngineServices.DefaultFighters;
+    public GUIEngine(EngineServices services)
+    {
+        _services = services;
+    }
 
-    public static string[] RosterIds => AvailableFighters;
+    public string[] RosterIds => _services.AvailableFighters;
 
-    public static void Initialize()
+    public void Initialize()
     {
         Dispose();
 
-        _screens[State.MainMenu]   = new MainMenuScreen();
-        _screens[State.ChoiceMenu] = new CharacterSelectScreen();
+        _screens[State.MainMenu]   = new MainMenuScreen(_services);
+        _screens[State.ChoiceMenu] = new CharacterSelectScreen(_services);
         _screens[State.Settings]   = new SettingsScreen();
         _screens[State.Playing]    = new PlayingHudScreen();
         _screens[State.Paused]     = new PauseOverlay();
@@ -27,7 +29,7 @@ public static class GUIEngine
         }
     }
 
-    public static void Update(ref Player? p1, ref Player? p2, GameData data)
+    public void Update(ref Player? p1, ref Player? p2, GameData data)
     {
         if (!_screens.TryGetValue(GameState.CurrentState, out IUIScreen? screen))
             return;
@@ -46,7 +48,7 @@ public static class GUIEngine
         p2 = currentP2;
     }
 
-    public static void DrawWorld(GameData data)
+    public void DrawWorld(GameData data)
     {
         if (_screens.TryGetValue(GameState.CurrentState, out IUIScreen? screen))
         {
@@ -54,7 +56,7 @@ public static class GUIEngine
         }
     }
 
-    public static void Draw(GameData data)
+    public void Draw(GameData data)
     {
         if (_screens.TryGetValue(GameState.CurrentState, out IUIScreen? screen))
         {
@@ -62,7 +64,7 @@ public static class GUIEngine
         }
     }
 
-    public static void Dispose()
+    public void Dispose()
     {
         foreach (var screen in _screens.Values)
         {

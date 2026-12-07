@@ -9,26 +9,26 @@ public enum LobbyRoom
     BottomTraining
 }
 
-public static class CameraManager
+public class CameraManager
 {
-    public static CameraConfig Config { get; } = new();
-    public static Camera2D RawCamera { get; private set; }
-    public static Vector2 Target => _currentTarget;
-    public static float Zoom => _currentZoom;
+    public CameraConfig Config { get; } = new();
+    public Camera2D RawCamera { get; private set; }
+    public Vector2 Target => _currentTarget;
+    public float Zoom => _currentZoom;
 
-    private static Vector2 _currentTarget;
-    private static float _currentZoom = 1f;
+    private Vector2 _currentTarget;
+    private float _currentZoom = 1f;
 
-    private static Vector2? _overrideTarget;
-    private static float? _overrideZoom;
-    private static float _overrideTimer;
+    private Vector2? _overrideTarget;
+    private float? _overrideZoom;
+    private float _overrideTimer;
 
-    public static LobbyRoom CurrentLobbyRoom { get; private set; } = LobbyRoom.Center;
-    public static bool IsInLobbyAlcove => CurrentLobbyRoom == LobbyRoom.RightDev;
+    public LobbyRoom CurrentLobbyRoom { get; private set; } = LobbyRoom.Center;
+    public bool IsInLobbyAlcove => CurrentLobbyRoom == LobbyRoom.RightDev;
 
-    public static void Initialize() => Reset();
+    public void Initialize() => Reset();
 
-    public static void Reset()
+    public void Reset()
     {
         float sw = PhysicsEngine.LogicalWidth;
         float sh = PhysicsEngine.LogicalHeight;
@@ -41,7 +41,7 @@ public static class CameraManager
         ApplyToRaylibCamera(arenaBounds: null);
     }
 
-    public static void UpdateLobby(float dt, Vector2 playerPos, Scene? scene)
+    public void UpdateLobby(float dt, Vector2 playerPos, Scene? scene)
     {
         float sw = PhysicsEngine.LogicalWidth;
         float sh = PhysicsEngine.LogicalHeight;
@@ -94,7 +94,7 @@ public static class CameraManager
         ApplyToRaylibCamera(scene?.Bounds);
     }
 
-    public static void Update(float dt, Vector2 p1Pos, Vector2 p2Pos, Rectangle? arenaBounds = null)
+    public void Update(float dt, Vector2 p1Pos, Vector2 p2Pos, Rectangle? arenaBounds = null)
     {
         Vector2 desiredTarget;
         float desiredZoom;
@@ -120,7 +120,7 @@ public static class CameraManager
         ApplyToRaylibCamera(arenaBounds);
     }
 
-    private static (Vector2 target, float zoom) ComputeTrackingState(Vector2 p1, Vector2 p2)
+    private (Vector2 target, float zoom) ComputeTrackingState(Vector2 p1, Vector2 p2)
     {
         float sw = PhysicsEngine.LogicalWidth;
         float sh = PhysicsEngine.LogicalHeight;
@@ -142,14 +142,14 @@ public static class CameraManager
         return (midpoint, desiredZoom);
     }
 
-    public static void SnapTo(Vector2 p1Pos, Vector2 p2Pos, Rectangle? arenaBounds = null)
+    public void SnapTo(Vector2 p1Pos, Vector2 p2Pos, Rectangle? arenaBounds = null)
     {
         ClearOverride();
         (_currentTarget, _currentZoom) = ComputeTrackingState(p1Pos, p2Pos);
         ApplyToRaylibCamera(arenaBounds);
     }
 
-    private static void ApplyToRaylibCamera(Rectangle? arenaBounds)
+    private void ApplyToRaylibCamera(Rectangle? arenaBounds)
     {
         float actualSw = Math.Max(1, Raylib.GetScreenWidth());
         float actualSh = Math.Max(1, Raylib.GetScreenHeight());
@@ -184,10 +184,10 @@ public static class CameraManager
         };
     }
 
-    public static void BeginMode() => Raylib.BeginMode2D(RawCamera);
-    public static void EndMode() => Raylib.EndMode2D();
+    public void BeginMode() => Raylib.BeginMode2D(RawCamera);
+    public void EndMode() => Raylib.EndMode2D();
 
-    public static void ClearOverride()
+    public void ClearOverride()
     {
         _overrideTimer = 0f;
         _overrideTarget = null;
@@ -195,7 +195,7 @@ public static class CameraManager
     }
 
 
-    public static void TriggerFocusFromLua(float x, float y, float zoom, float durationSec)
+    public void TriggerFocusFromLua(float x, float y, float zoom, float durationSec)
     {
         if (PhysicsEngine.SuppressPresentation) return;
         _overrideTarget = new Vector2(x, y);
@@ -203,17 +203,17 @@ public static class CameraManager
         _overrideTimer = durationSec;
     }
 
-    public static void ClearFocusFromLua()
+    public void ClearFocusFromLua()
     {
         if (PhysicsEngine.SuppressPresentation) return;
         ClearOverride();
     }
 
-    public static void SetZoomLimitsFromLua(float minZoom, float maxZoom)
+    public void SetZoomLimitsFromLua(float minZoom, float maxZoom)
     {
         Config.MinZoom = minZoom;
         Config.MaxZoom = maxZoom;
     }
 
-    public static float GetZoomFromLua() => _currentZoom;
+    public float GetZoomFromLua() => _currentZoom;
 }

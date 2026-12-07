@@ -20,6 +20,7 @@ public sealed class OnlineMatchSession
         public bool WasSimulated;
     }
 
+    private readonly SteamNetTransport _netTransport;
     private readonly InputSlot[] _localInputs = new InputSlot[InputRingSize];
     private readonly InputSlot[] _remoteInputs = new InputSlot[InputRingSize];
     private readonly SimulationSnapshot[] _snapshots = new SimulationSnapshot[SnapshotRingSize];
@@ -48,8 +49,9 @@ public sealed class OnlineMatchSession
     public bool DesyncDetected { get; private set; }
     public int DesyncCount { get; private set; }
 
-    public OnlineMatchSession()
+    public OnlineMatchSession(SteamNetTransport netTransport)
     {
+        _netTransport = netTransport;
         for (int i = 0; i < _snapshots.Length; i++)
             _snapshots[i] = new SimulationSnapshot();
     }
@@ -58,7 +60,7 @@ public sealed class OnlineMatchSession
     {
         if (PeerSteamId != 0UL && PeerSteamId != peerSteamId)
         {
-            SteamNetTransport.CloseSessionWithPeer(PeerSteamId);
+            _netTransport.CloseSessionWithPeer(PeerSteamId);
         }
 
         PeerSteamId = peerSteamId;
@@ -101,14 +103,14 @@ public sealed class OnlineMatchSession
         PeerSteamId = 0UL;
         if (prevPeer != 0UL)
         {
-            SteamNetTransport.CloseSessionWithPeer(prevPeer);
+            _netTransport.CloseSessionWithPeer(prevPeer);
         }
     }
 
     public void PollNonMatchTraffic(EngineServices services)
     {
         if (IsActive) return;
-        SteamNetTransport.PollAll(null, services);
+        _netTransport.PollAll(null, services);
     }
 
     public void SampleHardwareEdgesForRenderFrame(EngineServices services)
@@ -123,12 +125,12 @@ public sealed class OnlineMatchSession
         if (!IsActive || data.Player1 == null || data.Player2 == null || data.Services == null)
             return;
 
-        SteamNetTransport.PollAll(this, data.Services);
+        _netTransport.PollAll(this, data.Services);
 
         if (++_pingIntervalCounter >= 30)
         {
             _pingIntervalCounter = 0;
-            SteamNetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
+            _netTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
         }
 
         Player p1 = data.Player1;
@@ -304,7 +306,7 @@ public sealed class OnlineMatchSession
         }
         _ = lastCheckIdx;
 
-        SteamNetTransport.SendInputBundle(
+        _netTransport.SendInputBundle(
             PeerSteamId,
             latestTick,
             _latestRemoteConfirmedTick,
@@ -392,7 +394,7 @@ public sealed class OnlineMatchSession
             {
                 DesyncDetected = true;
                 DesyncCount++;
-                SteamNetTransport.SendDesyncNotice(PeerSteamId, tick, _localChecksums[idx].checksum, _remoteChecksums[idx].checksum);
+                _netTransport.SendDesyncNotice(PeerSteamId, tick, _localChecksums[idx].checksum, _remoteChecksums[idx].checksum);
             }
         }
     }

@@ -1,24 +1,33 @@
 using System;
 using Steamworks;
 
-public static class SteamRichPresence
+public class SteamRichPresence
 {
-    private static string _lastStatus = string.Empty;
-    private static string _lastConnect = string.Empty;
+    private readonly SteamWrapper _steamWrapper;
+    private SteamManager SteamManager => _steamWrapper.SteamManager;
+    private SteamLobbyManager LobbyManager => _steamWrapper.LobbyManager;
 
-    public static void Initialize()
+    private string _lastStatus = string.Empty;
+    private string _lastConnect = string.Empty;
+
+    public SteamRichPresence(SteamWrapper steamWrapper)
+    {
+        _steamWrapper = steamWrapper;
+    }
+
+    public void Initialize()
     {
         _lastStatus = string.Empty;
         _lastConnect = string.Empty;
     }
 
-    public static void UpdateForSession(EngineServices services)
+    public void UpdateForSession(EngineServices services)
     {
         if (!SteamManager.IsInitialized) return;
 
         string status = ComputeStatusString(services);
-        string connect = SteamLobbyManager.IsInMatchLobby && SteamLobbyManager.CurrentLobbyId != 0UL
-            ? $"+connect_lobby {SteamLobbyManager.CurrentLobbyId}"
+        string connect = LobbyManager.IsInMatchLobby && LobbyManager.CurrentLobbyId != 0UL
+            ? $"+connect_lobby {LobbyManager.CurrentLobbyId}"
             : string.Empty;
 
         if (!string.Equals(status, _lastStatus, StringComparison.Ordinal))
@@ -35,7 +44,7 @@ public static class SteamRichPresence
         }
     }
 
-    public static void Clear()
+    public void Clear()
     {
         if (!SteamManager.IsInitialized) return;
         _lastStatus = string.Empty;
@@ -43,24 +52,24 @@ public static class SteamRichPresence
         SteamFriends.ClearRichPresence();
     }
 
-    private static string ComputeStatusString(EngineServices services)
+    private string ComputeStatusString(EngineServices services)
     {
         switch (GameState.CurrentState)
         {
             case State.MainMenu:
-                if (SteamLobbyManager.State == LobbySearchState.Searching ||
-                    SteamLobbyManager.State == LobbySearchState.Hosting)
+                if (LobbyManager.State == LobbySearchState.Searching ||
+                    LobbyManager.State == LobbySearchState.Hosting)
                 {
-                    return string.Equals(SteamLobbyManager.QueuedMode, "2v2", StringComparison.OrdinalIgnoreCase)
+                    return string.Equals(LobbyManager.QueuedMode, "2v2", StringComparison.OrdinalIgnoreCase)
                         ? "Queuing 2v2"
                         : "Queuing 1v1";
                 }
-                if (CameraManager.CurrentLobbyRoom == LobbyRoom.BottomTraining)
+                if (services.CameraManager.CurrentLobbyRoom == LobbyRoom.BottomTraining)
                     return "In Training Lab";
                 return "In Lobby (Sparring)";
 
             case State.ChoiceMenu:
-                return SteamLobbyManager.IsInMatchLobby
+                return LobbyManager.IsInMatchLobby
                     ? "Online Lobby: Selecting Fighter"
                     : "Selecting Fighter";
 

@@ -24,7 +24,7 @@ public class Scene : IDisposable
         {
             float sw = PhysicsEngine.LogicalWidth;
             float sh = PhysicsEngine.LogicalHeight;
-            float minZoom = MathF.Max(0.1f, CameraManager.Config.MinZoom);
+            float minZoom = MathF.Max(0.1f, _cameraManager?.Config.MinZoom ?? 0.5f);
 
             float extraW = MathF.Max(0f, (sw / minZoom) - sw);
             float extraH = MathF.Max(0f, (sh / minZoom) - sh);
@@ -49,11 +49,17 @@ public class Scene : IDisposable
     public Color ClearColor { get; set; } = Color.RAYWHITE;
 
     private readonly List<SceneLayer> _layers = new();
+    private readonly ModManager? _modManager;
+    private readonly CameraManager? _cameraManager;
+    private readonly ShaderManager? _shaders;
     public List<Platform> Platforms { get; } = new();
 
-    public Scene(string id)
+    public Scene(string id, ModManager? modManager = null, CameraManager? cameraManager = null, ShaderManager? shaders = null)
     {
         Id = id;
+        _modManager = modManager;
+        _cameraManager = cameraManager;
+        _shaders = shaders;
     }
 
     public Platform AddPlatform(
@@ -66,7 +72,7 @@ public class Scene : IDisposable
         Vector3? accentColor = null,
         string? texturePath = null)
     {
-        var platform = new Platform(name, xPct, yPct, widthPct, thicknessPct, isOneWay);
+        var platform = new Platform(name, xPct, yPct, widthPct, thicknessPct, isOneWay, _modManager);
         if (accentColor.HasValue)
             platform.AccentColor = accentColor.Value;
         if (!string.IsNullOrEmpty(texturePath))
@@ -82,7 +88,7 @@ public class Scene : IDisposable
         {
             Platforms[i].DrawPanel(keepShaderBound: true);
         }
-        ShaderManager.EndShader();
+        _shaders?.EndShader();
         for (int i = 0; i < Platforms.Count; i++)
         {
             Platforms[i].DrawLandingEdge();
@@ -91,7 +97,7 @@ public class Scene : IDisposable
 
     public SceneLayer AddLayer(string name, string? texturePath = null, string shaderId = "none", bool isForeground = false)
     {
-        var layer = new SceneLayer(name) { IsForeground = isForeground };
+        var layer = new SceneLayer(name, _modManager, _shaders) { IsForeground = isForeground };
         layer.Material.ShaderId = shaderId;
         if (!string.IsNullOrEmpty(texturePath))
             layer.LoadTexture(texturePath);

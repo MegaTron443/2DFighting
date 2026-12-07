@@ -102,22 +102,22 @@ public class Character
     {
     }
 
-    public Character(string luaFilePath, Script script)
+    public Character(string luaFilePath, Script script, ModManager modManager)
     {
-        CharacterLoader.LoadFromLua(this, luaFilePath, script);
+        CharacterLoader.LoadFromLua(this, luaFilePath, script, modManager);
     }
 
-    public static Character CreateHeadless(string luaFilePath, Script script)
+    public static Character CreateHeadless(string luaFilePath, Script script, ModManager modManager)
     {
         var character = new Character();
-        CharacterLoader.LoadFromLua(character, luaFilePath, script, skipGpuAssets: true, applyStoredBalance: false);
+        CharacterLoader.LoadFromLua(character, luaFilePath, script, modManager, skipGpuAssets: true, applyStoredBalance: false);
         return character;
     }
 
-    public static Character CreateFromPath(string luaFilePath, Script script, bool applyStoredBalance)
+    public static Character CreateFromPath(string luaFilePath, Script script, ModManager modManager, bool applyStoredBalance)
     {
         var character = new Character();
-        CharacterLoader.LoadFromLua(character, luaFilePath, script, skipGpuAssets: false, applyStoredBalance: applyStoredBalance);
+        CharacterLoader.LoadFromLua(character, luaFilePath, script, modManager, skipGpuAssets: false, applyStoredBalance: applyStoredBalance);
         return character;
     }
 
@@ -253,5 +253,5 @@ public class Character
             Animator.SetState(AnimationState.Idle);
     }
 
-    public void Draw(Player p, float alpha) => Renderer.Draw(this, p, Afterimages, alpha);
+    public void Draw(Player p, float alpha, ShaderManager shaders) => Renderer.Draw(this, p, Afterimages, alpha, shaders);
 }

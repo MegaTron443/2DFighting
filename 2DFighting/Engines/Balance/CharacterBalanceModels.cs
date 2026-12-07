@@ -133,6 +133,13 @@ public static class BalanceOverrideStore
     };
 
     private static volatile bool _isEnabled = true;
+    private static string _cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Cache");
+
+    public static void Initialize(string cacheDir)
+    {
+        if (!string.IsNullOrWhiteSpace(cacheDir))
+            _cacheDir = cacheDir;
+    }
 
     public static bool IsEnabled
     {
@@ -140,7 +147,7 @@ public static class BalanceOverrideStore
         set => _isEnabled = value;
     }
 
-    public static string BalanceDir => Path.Combine(ModManager.CacheDir, "Balance");
+    public static string BalanceDir => Path.Combine(_cacheDir, "Balance");
 
     private static string GetGenomePath(string characterId)
     {

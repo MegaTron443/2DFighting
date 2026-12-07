@@ -48,6 +48,7 @@ public readonly struct VFXRenderContext
     public VFXInstance Instance { get; }
     public float ScreenHeight { get; }
     public float GroundY { get; }
+    public ShaderManager Shaders { get; }
     public float Progress { get; }
     public float EaseOut { get; }
     public float Fade { get; }
@@ -56,11 +57,12 @@ public readonly struct VFXRenderContext
     public Color Primary { get; }
     public Color Secondary { get; }
 
-    public VFXRenderContext(VFXInstance instance, float screenHeight, float groundY)
+    public VFXRenderContext(VFXInstance instance, float screenHeight, float groundY, ShaderManager shaders)
     {
         Instance = instance;
         ScreenHeight = screenHeight;
         GroundY = groundY;
+        Shaders = shaders;
         Progress = instance.Progress;
         EaseOut = 1f - MathF.Pow(1f - Progress, 3f);
         Fade = Math.Clamp(1f - Progress, 0f, 1f);

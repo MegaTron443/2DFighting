@@ -18,8 +18,9 @@ public class Platform : IDisposable
     public bool OwnsTexture { get; private set; }
     public RenderMaterial Material { get; set; } = new() { ShaderId = BuiltInShaders.UiButtonId };
     public Vector3 AccentColor { get; set; } = new Vector3(0.45f, 0.78f, 1.0f);
+    private readonly ModManager? _modManager;
 
-    public Platform(string name, float xPct, float yPct, float widthPct, float thicknessPct = 0.016f, bool isOneWay = true)
+    public Platform(string name, float xPct, float yPct, float widthPct, float thicknessPct = 0.016f, bool isOneWay = true, ModManager? modManager = null)
     {
         Name = name;
         XPct = xPct;
@@ -27,6 +28,7 @@ public class Platform : IDisposable
         WidthPct = widthPct;
         ThicknessPct = thicknessPct;
         IsOneWay = isOneWay;
+        _modManager = modManager;
     }
 
     public bool LoadTexture(string relativeOrFullPath)
@@ -38,9 +40,9 @@ public class Platform : IDisposable
         Texture = null;
         OwnsTexture = false;
 
-        string? resolved = ModManager.ResolveFile(relativeOrFullPath)
-                        ?? ModManager.ResolveFile("Assets", "Scenes", relativeOrFullPath)
-                        ?? ModManager.ResolveFile("Assets", "UI", relativeOrFullPath)
+        string? resolved = _modManager?.ResolveFile(relativeOrFullPath)
+                        ?? _modManager?.ResolveFile("Assets", "Scenes", relativeOrFullPath)
+                        ?? _modManager?.ResolveFile("Assets", "UI", relativeOrFullPath)
                         ?? (File.Exists(relativeOrFullPath) ? relativeOrFullPath : null);
 
         if (resolved == null || !File.Exists(resolved))

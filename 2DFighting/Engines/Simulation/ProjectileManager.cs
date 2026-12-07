@@ -8,7 +8,14 @@ public class ProjectileManager
     private const int CounterProjectileHealAmount = 10;
     private const float ProjectileBlockKnockbackFactor = 0.65f;
 
+    private readonly VFXManager? _vfx;
+
     public List<Projectile> ActiveProjectiles { get; } = new();
+
+    public ProjectileManager(VFXManager? vfx = null)
+    {
+        _vfx = vfx;
+    }
 
     public void Spawn(Projectile p) => ActiveProjectiles.Add(p);
 
@@ -43,11 +50,11 @@ public class ProjectileManager
         ActiveProjectiles.RemoveAll(p => !p.IsActive);
     }
 
-    public void Draw(float alpha)
+    public void Draw(float alpha, ShaderManager shaders)
     {
         foreach (var proj in ActiveProjectiles)
         {
-            proj.Draw(alpha);
+            proj.Draw(alpha, shaders);
         }
     }
 
@@ -132,7 +139,7 @@ public class ProjectileManager
                     }
                 }
 
-                VFXManager.SpawnPreset(blocked ? VFXPreset.BlockSpark : VFXPreset.HitSpark, proj.Position, proj.FacingRight);
+                _vfx?.SpawnPreset(blocked ? VFXPreset.BlockSpark : VFXPreset.HitSpark, proj.Position, proj.FacingRight);
 
                 if (proj.DestroyOnHit)
                 {

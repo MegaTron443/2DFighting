@@ -75,6 +75,7 @@ public static class CharacterLoader
         Character character,
         string path,
         Script script,
+        ModManager modManager,
         bool skipGpuAssets = false,
         bool applyStoredBalance = true)
     {
@@ -91,7 +92,8 @@ public static class CharacterLoader
             throw new Exception($"Table 'Character' missing in: {path}");
 
         character.CharacterId = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
-        character.WorkshopId = ModManager.GetWorkshopIdForScriptPath(path);
+        character.WorkshopId = modManager.GetWorkshopIdForScriptPath(path);
+        character.Renderer.ModManager = modManager;
         character.Name = t.Get("name").String ?? "Fighter";
         string? desc = t.Get("description").String;
         character.Description = string.IsNullOrWhiteSpace(desc) ? "No description provided." : desc.Trim();
@@ -99,7 +101,7 @@ public static class CharacterLoader
 
         bool headless = skipGpuAssets || PhysicsEngine.IsHeadlessThread;
         ParsePhysics(character, t.Get("physics").Table);
-        ParseRendering(character, t.Get("rendering").Table, headless);
+        ParseRendering(character, t.Get("rendering").Table, modManager, headless);
         ParseAnimations(character, t.Get("animations").Table);
         ParseSkills(character, t.Get("skills").Table);
 
@@ -208,7 +210,7 @@ public static class CharacterLoader
         character.Friction = (float)(phys.Get("friction").CastToNumber() ?? 0.85);
     }
 
-    private static void ParseRendering(Character character, Table? rend, bool headless)
+    private static void ParseRendering(Character character, Table? rend, ModManager modManager, bool headless)
     {
         if (rend == null) return;
 
@@ -221,7 +223,7 @@ public static class CharacterLoader
         string? sheetRelPath = rend.Get("sprite_sheet").String;
         if (!string.IsNullOrEmpty(sheetRelPath))
         {
-            string? fullSheetPath = ModManager.ResolveFile(sheetRelPath);
+            string? fullSheetPath = modManager.ResolveFile(sheetRelPath);
             if (fullSheetPath != null && File.Exists(fullSheetPath))
             {
                 renderer.SpriteSheetPath = fullSheetPath;
@@ -250,10 +252,10 @@ public static class CharacterLoader
             renderer.BaseMaterial.SetColor("u_PrimaryColor", character.PrimaryColor.r, character.PrimaryColor.g, character.PrimaryColor.b);
         }
 
-        ParseParts(renderer, rend.Get("parts").Table, headless);
+        ParseParts(renderer, rend.Get("parts").Table, modManager, headless);
     }
 
-    private static void ParseParts(CharacterRenderer renderer, Table? partsTbl, bool headless)
+    private static void ParseParts(CharacterRenderer renderer, Table? partsTbl, ModManager modManager, bool headless)
     {
         if (partsTbl == null) return;
 
@@ -279,7 +281,7 @@ public static class CharacterLoader
             string? partSheet = pTbl.Get("sprite_sheet").String;
             if (!string.IsNullOrEmpty(partSheet))
             {
-                string? resolvedPartTex = ModManager.ResolveFile(partSheet);
+                string? resolvedPartTex = modManager.ResolveFile(partSheet);
                 if (resolvedPartTex != null && File.Exists(resolvedPartTex))
                 {
                     part.TexturePath = resolvedPartTex;

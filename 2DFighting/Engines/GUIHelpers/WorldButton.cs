@@ -69,7 +69,7 @@ public class WorldButton : IDisposable
     private Vector2 _cachedSizePct = new(-1f, -1f);
     private bool _textLayoutDirty = true;
 
-    public bool LoadTexture(string relativeOrFullPath)
+    public bool LoadTexture(string relativeOrFullPath, ModManager modManager)
     {
         if (OwnsTexture && Texture is { id: > 0 } oldTex)
         {
@@ -78,8 +78,8 @@ public class WorldButton : IDisposable
         Texture = null;
         OwnsTexture = false;
 
-        string? resolved = ModManager.ResolveFile(relativeOrFullPath)
-                        ?? ModManager.ResolveFile("Assets", "UI", relativeOrFullPath)
+        string? resolved = modManager.ResolveFile(relativeOrFullPath)
+                        ?? modManager.ResolveFile("Assets", "UI", relativeOrFullPath)
                         ?? (File.Exists(relativeOrFullPath) ? relativeOrFullPath : null);
 
         if (resolved == null || !File.Exists(resolved))
@@ -115,7 +115,7 @@ public class WorldButton : IDisposable
         float recoilDecay = MathF.Exp(-RecoilDecaySpeed * dt);
         _recoilOffsetPx *= recoilDecay;
 
-        if (!IsEnabled || CameraManager.CurrentLobbyRoom != Room)
+        if (!IsEnabled || context.Data.Services?.CameraManager.CurrentLobbyRoom != Room)
         {
             IsHovered = false;
             _hoverLerp = Math.Clamp(_hoverLerp + ((0f - _hoverLerp) * Math.Min(1f, dt * 14f)), 0f, 1f);
@@ -123,7 +123,7 @@ public class WorldButton : IDisposable
         }
 
         Rectangle bounds = GetWorldBounds();
-        Vector2 worldMouse = Raylib.GetScreenToWorld2D(Raylib.GetMousePosition(), CameraManager.RawCamera);
+        Vector2 worldMouse = Raylib.GetScreenToWorld2D(Raylib.GetMousePosition(), context.Data.Services!.CameraManager.RawCamera);
         IsHovered = !blockMouseInput && Raylib.CheckCollisionPointRec(worldMouse, bounds);
 
         float targetHover = IsHovered ? 1f : 0f;
@@ -182,7 +182,7 @@ public class WorldButton : IDisposable
         {
             float pushSign = hitDir != 0f ? hitDir : 1f;
             _recoilOffsetPx = new Vector2(pushSign * 10f, -8f);
-            VFXManager.SpawnPreset(VFXPreset.HitSpark, impactPos, pushSign >= 0f);
+            context.Data.Services?.VFXManager.SpawnPreset(VFXPreset.HitSpark, impactPos, pushSign >= 0f);
 
             if (context.Data.Services != null)
                 context.Data.Services.Match.AddHitstop(MicroHitstopSeconds);

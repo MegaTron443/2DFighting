@@ -16,10 +16,12 @@ public class CombatResolver
     public const float BlockStunMultiplier = 0.40f;
 
     private readonly MatchManager _matchManager;
+    private readonly VFXManager? _vfx;
 
-    public CombatResolver(MatchManager matchManager)
+    public CombatResolver(MatchManager matchManager, VFXManager? vfx = null)
     {
         _matchManager = matchManager;
+        _vfx = vfx;
     }
 
     public static int CalculateScaledDamage(Player source, int baseDamage)
@@ -275,7 +277,7 @@ public class CombatResolver
             {
                 ApplyCleanHit(gamedata, attacker, defender, attackSkill);
             }
-            VFXManager.SpawnPreset(VFXPreset.BlockBreak, defender.Position, defender.FacingRight);
+            _vfx?.SpawnPreset(VFXPreset.BlockBreak, defender.Position, defender.FacingRight);
             gamedata.SoundHandler?.PlaySound(defender, SoundType.BlockBreak);
             return;
         }
@@ -312,7 +314,7 @@ public class CombatResolver
             ApplyHitForce(defender, attacker, counterSkill.Damage, counterSkill.HitStun, DefaultCounterKnockbackPct);
         }
         gamedata.SoundHandler?.PlaySound(defender, SoundType.OnCounter);
-        VFXManager.SpawnPreset(VFXPreset.CounterFlash, defender.Position, defender.FacingRight);
+        _vfx?.SpawnPreset(VFXPreset.CounterFlash, defender.Position, defender.FacingRight);
         return true;
     }
 
@@ -325,7 +327,7 @@ public class CombatResolver
         ApplyHitForce(attacker, defender, nonLethalChip, blockStun, DefaultBlockKnockbackPct, isBlocked: true);
         gamedata.SoundHandler?.PlaySound(defender, SoundType.Block);
         attacker.ComboCount = prevCombo; // Blocked hits shouldn't inflate combo counter
-        VFXManager.SpawnPreset(VFXPreset.BlockSpark, defender.Position, defender.FacingRight);
+        _vfx?.SpawnPreset(VFXPreset.BlockSpark, defender.Position, defender.FacingRight);
     }
 
     private void ApplyCleanHit(GameData gamedata, Player attacker, Player defender, SkillData skill)
@@ -344,7 +346,7 @@ public class CombatResolver
             return;
         }
         VFXPreset spark = skill.Damage >= HeavyHitstopDamageThreshold ? VFXPreset.HeavyHitSpark : VFXPreset.HitSpark;
-        VFXManager.SpawnPreset(spark, defender.Position, attacker.FacingRight);
+        _vfx?.SpawnPreset(spark, defender.Position, attacker.FacingRight);
         gamedata.SoundHandler?.PlaySound(defender, SoundType.Hurt);
         ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, DefaultCleanKnockbackPct);
     }

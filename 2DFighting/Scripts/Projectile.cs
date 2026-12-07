@@ -139,7 +139,7 @@ public class Projectile
         Position += Velocity * dt;
 
         float sw = PhysicsEngine.ViewportWidth;
-        Rectangle? sceneBounds = PhysicsEngine.IsHeadlessThread ? null : SceneManager.CurrentScene?.Bounds;
+        Rectangle? sceneBounds = PhysicsEngine.GetCurrentSceneBounds();
         float leftLimit = (sceneBounds?.x ?? 0f) - (sw * 0.25f);
         float rightLimit = (sceneBounds.HasValue ? sceneBounds.Value.x + sceneBounds.Value.width : sw) + (sw * 0.25f);
         if (Position.X < leftLimit || Position.X > rightLimit)
@@ -163,7 +163,7 @@ public class Projectile
         return new Rectangle(renderPos.X - (w / 2f), renderPos.Y - (h / 2f), w, h);
     }
 
-    public void Draw(float alpha)
+    public void Draw(float alpha, ShaderManager shaders)
     {
         if (!IsActive) return;
 
@@ -180,7 +180,7 @@ public class Projectile
         // Normal mode: render with shader if assigned
         if (Material.HasShader)
         {
-            bool shaderStarted = Material.Begin();
+            bool shaderStarted = Material.Begin(shaders);
 
             float angleDeg = 0f;
             Rectangle src = new Rectangle(0, 0, FacingRight ? 1 : -1, 1);
@@ -195,7 +195,7 @@ public class Projectile
             Rectangle centeredDst = new Rectangle(dst.x + origin.X, dst.y + origin.Y, dst.width, dst.height);
 
             Raylib.DrawTexturePro(SharedTextures.WhitePixel, src, centeredDst, origin, angleDeg, FillColor);
-            Material.End(shaderStarted);
+            Material.End(shaders, shaderStarted);
             return;
         }
 

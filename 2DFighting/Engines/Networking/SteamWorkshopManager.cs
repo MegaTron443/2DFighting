@@ -3,25 +3,34 @@ using System.Collections.Generic;
 using System.IO;
 using Steamworks;
 
-public static class SteamWorkshopManager
+public class SteamWorkshopManager
 {
-    private static Callback<ItemInstalled_t>? _itemInstalledCallback;
-    private static Callback<DownloadItemResult_t>? _downloadItemResultCallback;
-    private static readonly HashSet<ulong> _subscribedIds = new();
-    private static readonly HashSet<ulong> _activeDownloads = new();
+    private Callback<ItemInstalled_t>? _itemInstalledCallback;
+    private Callback<DownloadItemResult_t>? _downloadItemResultCallback;
+    private readonly HashSet<ulong> _subscribedIds = new();
+    private readonly HashSet<ulong> _activeDownloads = new();
 
-    public static IReadOnlyCollection<ulong> SubscribedIds => _subscribedIds;
+    public IReadOnlyCollection<ulong> SubscribedIds => _subscribedIds;
+    private readonly SteamWrapper _steamWrapper;
+    private SteamManager SteamManager => _steamWrapper.SteamManager;
+    private readonly EngineServices EngineServices;
 
-    public static void Initialize()
+    public SteamWorkshopManager(SteamWrapper steamWrapper, EngineServices engineServices)
     {
-        if (!SteamManager.IsInitialized) return;
+        _steamWrapper = steamWrapper;
+        EngineServices = engineServices;
+    }
+
+    public void Initialize()
+    {
+        if (!SteamManager.IsInitialized || _itemInstalledCallback != null) return;
 
         _itemInstalledCallback = Callback<ItemInstalled_t>.Create(OnItemInstalled);
         _downloadItemResultCallback = Callback<DownloadItemResult_t>.Create(OnDownloadItemResult);
         RefreshSubscribedItems();
     }
 
-    public static void Shutdown()
+    public void Shutdown()
     {
         _itemInstalledCallback?.Dispose();
         _itemInstalledCallback = null;
@@ -31,7 +40,7 @@ public static class SteamWorkshopManager
         _activeDownloads.Clear();
     }
 
-    public static void RefreshSubscribedItems()
+    public void RefreshSubscribedItems()
     {
         if (!SteamManager.IsInitialized) return;
 
@@ -50,14 +59,14 @@ public static class SteamWorkshopManager
         }
     }
 
-    public static bool IsItemInstalled(ulong publishedFileId)
+    public bool IsItemInstalled(ulong publishedFileId)
     {
         if (!SteamManager.IsInitialized || publishedFileId == 0UL) return false;
         uint state = SteamUGC.GetItemState(new PublishedFileId_t(publishedFileId));
         return (state & (uint)EItemState.k_EItemStateInstalled) != 0;
     }
 
-    public static bool IsItemDownloading(ulong publishedFileId)
+    public bool IsItemDownloading(ulong publishedFileId)
     {
         if (!SteamManager.IsInitialized || publishedFileId == 0UL) return false;
         uint state = SteamUGC.GetItemState(new PublishedFileId_t(publishedFileId));
@@ -65,7 +74,7 @@ public static class SteamWorkshopManager
         return ugcDownloading || _activeDownloads.Contains(publishedFileId);
     }
 
-    public static bool TryEnsureInstalledItemRegistered(ulong publishedFileId)
+    public bool TryEnsureInstalledItemRegistered(ulong publishedFileId)
     {
         if (!SteamManager.IsInitialized || publishedFileId == 0UL) return false;
 
@@ -78,13 +87,13 @@ public static class SteamWorkshopManager
             !string.IsNullOrWhiteSpace(folder) &&
             Directory.Exists(folder))
         {
-            return ModManager.RegisterWorkshopDirectory(publishedFileId, folder);
+            return EngineServices.ModManager.RegisterWorkshopDirectory(publishedFileId, folder);
         }
 
         return false;
     }
 
-    public static bool DownloadWorkshopItem(ulong publishedFileId, bool subscribe)
+    public bool DownloadWorkshopItem(ulong publishedFileId, bool subscribe)
     {
         if (!SteamManager.IsInitialized || publishedFileId == 0UL) return false;
 
@@ -103,7 +112,7 @@ public static class SteamWorkshopManager
         return started;
     }
 
-    public static float GetDownloadProgress(ulong publishedFileId)
+    public float GetDownloadProgress(ulong publishedFileId)
     {
         if (!SteamManager.IsInitialized || publishedFileId == 0UL) return 0f;
 
@@ -119,7 +128,7 @@ public static class SteamWorkshopManager
         return 0f;
     }
 
-    private static void OnItemInstalled(ItemInstalled_t callback)
+    private void OnItemInstalled(ItemInstalled_t callback)
     {
         if (callback.m_unAppID != SteamUtils.GetAppID()) return;
 
@@ -127,10 +136,10 @@ public static class SteamWorkshopManager
         _activeDownloads.Remove(id);
         bool registered = TryEnsureInstalledItemRegistered(id);
         Console.WriteLine($"[SteamWorkshopManager] Item installed: {id} (registered={registered})");
-        SteamLobbyManager.OnWorkshopItemReady(id, succeeded: registered);
+        _steamWrapper.LobbyManager.OnWorkshopItemReady(id, succeeded: registered);
     }
 
-    private static void OnDownloadItemResult(DownloadItemResult_t callback)
+    private void OnDownloadItemResult(DownloadItemResult_t callback)
     {
         if (callback.m_unAppID != SteamUtils.GetAppID()) return;
 
@@ -141,12 +150,12 @@ public static class SteamWorkshopManager
         {
             bool registered = TryEnsureInstalledItemRegistered(id);
             Console.WriteLine($"[SteamWorkshopManager] Item downloaded: {id} (registered={registered})");
-            SteamLobbyManager.OnWorkshopItemReady(id, succeeded: registered);
+            _steamWrapper.LobbyManager.OnWorkshopItemReady(id, succeeded: registered);
         }
         else
         {
             Console.WriteLine($"[SteamWorkshopManager] Download failed for item {id}: {callback.m_eResult}");
-            SteamLobbyManager.OnWorkshopItemReady(id, succeeded: false);
+            _steamWrapper.LobbyManager.OnWorkshopItemReady(id, succeeded: false);
         }
     }
 }

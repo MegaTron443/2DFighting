@@ -20,25 +20,31 @@ public class Character_Sounds : IDisposable
     public const string SHARED_BANK_NAME = "__SHARED__";
     private static readonly string[] SoundTypeNames = Enum.GetNames<SoundType>();
 
+    private readonly ModManager _modManager;
+
     public string CharacterName { get; }
     public bool IsSharedBank => CharacterName == SHARED_BANK_NAME;
     public Dictionary<SoundType, List<Sound>> Sounds { get; } = new();
     public Dictionary<string, List<Sound>> SkillSounds { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public Character_Sounds(Character character)
+    public Character_Sounds(Character character, ModManager modManager)
     {
         ArgumentNullException.ThrowIfNull(character);
+        ArgumentNullException.ThrowIfNull(modManager);
+        _modManager = modManager;
         CharacterName = character.Name;
         LoadSoundsForCharacter(character);
     }
 
-    private Character_Sounds()
+    private Character_Sounds(ModManager modManager)
     {
+        ArgumentNullException.ThrowIfNull(modManager);
+        _modManager = modManager;
         CharacterName = SHARED_BANK_NAME;
         LoadSharedSounds();
     }
 
-    public static Character_Sounds CreateSharedBank() => new Character_Sounds();
+    public static Character_Sounds CreateSharedBank(ModManager modManager) => new Character_Sounds(modManager);
 
     private string? GetCharacterFolder()
     {
@@ -51,7 +57,7 @@ public class Character_Sounds : IDisposable
 
         foreach (string[] segments in candidateSegments)
         {
-            var matches = ModManager.ResolveDirectories(segments);
+            var matches = _modManager.ResolveDirectories(segments);
             if (matches.Count > 0)
                 return matches[0];
         }
@@ -64,7 +70,7 @@ public class Character_Sounds : IDisposable
         return null;
     }
 
-    private static string? GetSharedFolder()
+    private string? GetSharedFolder()
     {
         string[][] candidateSegments =
         {
@@ -76,7 +82,7 @@ public class Character_Sounds : IDisposable
 
         foreach (string[] segments in candidateSegments)
         {
-            var matches = ModManager.ResolveDirectories(segments);
+            var matches = _modManager.ResolveDirectories(segments);
             if (matches.Count > 0)
                 return matches[0];
         }

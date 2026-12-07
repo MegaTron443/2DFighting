@@ -14,6 +14,7 @@ public class MainMenuScreen : IUIScreen
 
     private const float ToastDurationSeconds = 2.6f;
 
+    private readonly EngineServices _services;
     private readonly List<WorldButton> _worldButtons = new();
     private PaginatedRosterWidget? _roster;
     private Button? _descPanel;
@@ -46,14 +47,19 @@ public class MainMenuScreen : IUIScreen
     private int _lastP1Combo = -1;
     private string _cachedDummyInfo = "";
 
+    public MainMenuScreen(EngineServices services)
+    {
+        _services = services;
+    }
+
     public void Initialize()
     {
         Dispose();
         _worldButtons.Clear();
         _queueMode = LobbyQueueMode.None;
         _knownCatalogVersion = -1;
-        _knownGaVersion = GeneticBalanceTrainer.CompletedVersion;
-        _wasGaRunning = GeneticBalanceTrainer.IsRunning;
+        _knownGaVersion = _services.GeneticBalanceTrainer.CompletedVersion;
+        _wasGaRunning = _services.GeneticBalanceTrainer.IsRunning;
         _knownDescCharName = "";
         _knownDescCharHash = "";
         _toastText = "";
@@ -116,7 +122,7 @@ public class MainMenuScreen : IUIScreen
     private void BuildOnlineCenterButtons()
     {
         _modFilterBtn = CreateWorldButton(
-            "mod_filter", "MOD FILTER", GetFilterLabel(ModManager.ActiveModFilter),
+            "mod_filter", "MOD FILTER", GetFilterLabel(_services.ModManager.ActiveModFilter),
             LobbyRoom.Center,
             new Vector2(0.50f, 0.365f), new Vector2(0.23f, 0.090f),
             new Vector3(1.0f, 0.75f, 0.25f), isToggle: true,
@@ -129,7 +135,7 @@ public class MainMenuScreen : IUIScreen
             new Vector3(1.0f, 0.80f, 0.25f), isToggle: true,
             _ =>
             {
-                _leaderboardOverlay?.Toggle(ModManager.ActiveModFilter);
+                _leaderboardOverlay?.Toggle(_services.ModManager.ActiveModFilter);
                 if (_leaderboardOverlay?.IsOpen == true)
                     ShowToast("SEASON 1 LEADERBOARDS");
             });
@@ -335,7 +341,7 @@ public class MainMenuScreen : IUIScreen
         }
 
         ctx.Data.Services?.Projectiles.Clear();
-        VFXManager.Clear();
+        _services.VFXManager.Clear();
         ShowToast("TRAINING POSITIONS RESET");
     }
 
@@ -355,7 +361,7 @@ public class MainMenuScreen : IUIScreen
         p1.Position = new Vector2(sw * 0.50f, PhysicsEngine.GroundY - halfH);
         p1.PreviousPosition = p1.Position;
 
-        VFXManager.SpawnPreset(VFXPreset.Shockwave, p1.Position, p1.FacingRight);
+        _services.VFXManager.SpawnPreset(VFXPreset.Shockwave, p1.Position, p1.FacingRight);
         ShowToast("RETURNED TO CENTER HUB");
     }
 
@@ -369,6 +375,7 @@ public class MainMenuScreen : IUIScreen
     private void BuildHudWidgets()
     {
         _roster = new PaginatedRosterWidget(
+            _services,
             xPct: 0.015f,
             yPct: 0.015f,
             widthPct: 0.585f,
@@ -388,7 +395,7 @@ public class MainMenuScreen : IUIScreen
         .WithTitle("FIGHTER INFO")
         .WithFontSize(0.017f)
         .WithScrolling();
-        TryLoadOptionalUiTexture("desc_panel.png", p => _descPanel.LoadBackgroundTexture(p));
+        TryLoadOptionalUiTexture("desc_panel.png", p => _descPanel.LoadBackgroundTexture(p, _services.ModManager));
 
         _launchQueueButton = new Button(0.36f, 0.205f, 0.13f, 0.048f, "LAUNCH PvP", OnLaunchQueuedPvp)
         {
@@ -402,10 +409,10 @@ public class MainMenuScreen : IUIScreen
             AccentColor = new Vector3(0.95f, 0.35f, 0.35f)
         };
 
-        _leaderboardOverlay = new LeaderboardOverlay();
+        _leaderboardOverlay = new LeaderboardOverlay(_services);
     }
 
-    private static WorldButton CreateWorldButton(
+    private WorldButton CreateWorldButton(
         string id,
         string label,
         string subLabel,
@@ -430,13 +437,13 @@ public class MainMenuScreen : IUIScreen
             AllowCombatTrigger = allowCombatTrigger,
             OnTrigger = onTrigger
         };
-        TryLoadOptionalUiTexture($"world_btn_{id}.png", p => btn.LoadTexture(p));
+        TryLoadOptionalUiTexture($"world_btn_{id}.png", p => btn.LoadTexture(p, _services.ModManager));
         return btn;
     }
 
-    private static void TryLoadOptionalUiTexture(string fileName, Action<string> loader)
+    private void TryLoadOptionalUiTexture(string fileName, Action<string> loader)
     {
-        string? path = ModManager.ResolveFile("Assets", "UI", fileName);
+        string? path = _services.ModManager.ResolveFile("Assets", "UI", fileName);
         if (path != null)
             loader(path);
     }
@@ -451,17 +458,17 @@ public class MainMenuScreen : IUIScreen
 
     private void OnCycleModFilter(ButtonContext ctx)
     {
-        ModManager.ActiveModFilter = ModManager.ActiveModFilter switch
+        _services.ModManager.ActiveModFilter = _services.ModManager.ActiveModFilter switch
         {
             ModFilterMode.VanillaOnly    => ModFilterMode.VanillaAndMods,
             ModFilterMode.VanillaAndMods => ModFilterMode.ModsOnly,
             _                            => ModFilterMode.VanillaOnly
         };
 
-        ShowToast($"FILTER: {GetFilterLabel(ModManager.ActiveModFilter)}");
+        ShowToast($"FILTER: {GetFilterLabel(_services.ModManager.ActiveModFilter)}");
         RefreshRoster(ctx.Data);
         if (_leaderboardOverlay?.IsOpen == true)
-            _leaderboardOverlay.SelectFilter(ModManager.ActiveModFilter);
+            _leaderboardOverlay.SelectFilter(_services.ModManager.ActiveModFilter);
     }
 
     private void ToggleQueueMode(LobbyQueueMode requested)
@@ -469,9 +476,9 @@ public class MainMenuScreen : IUIScreen
         if (requested == LobbyQueueMode.None || _queueMode == requested)
         {
             _queueMode = LobbyQueueMode.None;
-            if (SteamManager.IsInitialized && SteamLobbyManager.IsInMatchLobby)
+            if (_services.SteamWrapper.SteamManager.IsInitialized && _services.SteamWrapper.LobbyManager.IsInMatchLobby)
             {
-                SteamLobbyManager.LeaveLobby();
+                _services.SteamWrapper.LobbyManager.LeaveLobby();
             }
             ShowToast("LEFT MATCHMAKING QUEUE");
             return;
@@ -480,9 +487,9 @@ public class MainMenuScreen : IUIScreen
         _queueMode = requested;
         string modeStr = _queueMode == LobbyQueueMode.Queue2v2 ? "2v2" : "1v1";
 
-        if (SteamManager.IsInitialized)
+        if (_services.SteamWrapper.SteamManager.IsInitialized)
         {
-            SteamLobbyManager.StartMatchmaking(modeStr, ModManager.ActiveModFilter, BalanceOverrideStore.IsEnabled);
+            _services.SteamWrapper.LobbyManager.StartMatchmaking(modeStr, _services.ModManager.ActiveModFilter, BalanceOverrideStore.IsEnabled);
             ShowToast($"STEAM QUEUE {modeStr.ToUpperInvariant()} — SEARCHING...");
         }
         else
@@ -493,8 +500,7 @@ public class MainMenuScreen : IUIScreen
 
     private void OnLaunchVsAi(ButtonContext ctx)
     {
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
-        if (services == null) return;
+        EngineServices services = ctx.Data.Services ?? _services;
 
         string[] pool = GetPlayablePool(services);
         string p1Id = _roster?.SelectedFighterId ?? services.SelectedLobbyFighterId;
@@ -517,8 +523,7 @@ public class MainMenuScreen : IUIScreen
 
     private void OnLaunchLocalPvp(ButtonContext ctx, bool is2v2)
     {
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
-        if (services == null) return;
+        EngineServices services = ctx.Data.Services ?? _services;
 
         string[] pool = GetPlayablePool(services);
         string p1Id = _roster?.SelectedFighterId ?? services.SelectedLobbyFighterId;
@@ -545,8 +550,7 @@ public class MainMenuScreen : IUIScreen
 
     private void OnLaunchQueuedPvp(ButtonContext ctx)
     {
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
-        if (services == null) return;
+        EngineServices services = ctx.Data.Services ?? _services;
 
         string[] pool = GetPlayablePool(services);
         string p1Id = _roster?.SelectedFighterId ?? services.SelectedLobbyFighterId;
@@ -568,10 +572,9 @@ public class MainMenuScreen : IUIScreen
         ctx.SetP2(services.Player2);
     }
 
-    private static void OnLaunchAiTraining(ButtonContext ctx)
+    private void OnLaunchAiTraining(ButtonContext ctx)
     {
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
-        if (services == null) return;
+        EngineServices services = ctx.Data.Services ?? _services;
 
         string[] pool = GetPlayablePool(services);
         var rng = Random.Shared;
@@ -593,18 +596,18 @@ public class MainMenuScreen : IUIScreen
 
     private void OnToggleGaRun(ButtonContext ctx)
     {
-        if (GeneticBalanceTrainer.IsRunning)
+        if (_services.GeneticBalanceTrainer.IsRunning)
         {
-            GeneticBalanceTrainer.Cancel();
+            _services.GeneticBalanceTrainer.Cancel();
             ShowToast("STOPPING GA AUTO-BALANCE...");
             return;
         }
 
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
+        EngineServices services = ctx.Data.Services ?? _services;
         string[] pool = GetPlayablePool(services);
-        if (GeneticBalanceTrainer.StartAsync(pool, GeneticBalanceTrainer.DefaultGenerations))
+        if (_services.GeneticBalanceTrainer.StartAsync(pool, GeneticBalanceTrainer.DefaultGenerations))
         {
-            _knownGaVersion = GeneticBalanceTrainer.CompletedVersion;
+            _knownGaVersion = _services.GeneticBalanceTrainer.CompletedVersion;
             _wasGaRunning = true;
             ShowToast("GA AUTO-BALANCE STARTED");
         }
@@ -619,9 +622,9 @@ public class MainMenuScreen : IUIScreen
 
     private void OnResetGaPatches(ButtonContext ctx)
     {
-        GeneticBalanceTrainer.StopAndWait(500);
+        _services.GeneticBalanceTrainer.StopAndWait(500);
         int cleared = BalanceOverrideStore.ClearAllGenomes();
-        GeneticBalanceTrainer.ResetStatus();
+        _services.GeneticBalanceTrainer.ResetStatus();
         RefreshActiveCharactersForBalance(ctx.Data);
         ShowToast(cleared > 0
             ? $"CLEARED {cleared} GA PATCHES — DEFAULT LUA RESTORED"
@@ -676,24 +679,24 @@ public class MainMenuScreen : IUIScreen
 
     private void OnReloadMods(ButtonContext ctx)
     {
-        ModManager.Initialize();
+        _services.ModManager.Initialize();
         ctx.Data.LuaEngine.ClearCharacterCache();
-        LuaMoveTranslator.InitializeCache(ctx.Data.LuaEngine);
+        LuaMoveTranslator.InitializeCache(ctx.Data.LuaEngine, _services.ModManager);
         _roster?.ReloadThumbnails();
 
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
+        EngineServices services = ctx.Data.Services ?? _services;
         string[] pool = GetPlayablePool(services);
         Player? p1 = ctx.Data.Player1;
         Player? p2 = ctx.Data.Player2;
 
         if (p1 != null)
         {
-            string p1Id = services?.SelectedLobbyFighterId ?? _roster?.SelectedFighterId ?? pool[0];
-            if (string.IsNullOrEmpty(ModManager.ResolveCharacterScript(p1Id)))
+            string p1Id = services.SelectedLobbyFighterId;
+            if (string.IsNullOrEmpty(_services.ModManager.ResolveCharacterScript(p1Id)))
                 p1Id = pool[0];
 
             p1.ChangeCharacter(ctx.Data.LuaEngine.CreateCharacter(p1Id, slot: 0));
-            if (services != null) services.SelectedLobbyFighterId = p1Id;
+            services.SelectedLobbyFighterId = p1Id;
             if (_roster != null) _roster.SelectedFighterId = p1Id;
         }
 
@@ -712,42 +715,41 @@ public class MainMenuScreen : IUIScreen
         ShowToast("MODS & SCRIPTS RELOADED!");
     }
 
-    private static string[] GetPlayablePool(EngineServices? services)
+    private string[] GetPlayablePool(EngineServices? services)
     {
-        if (services != null && services.FilteredFighters.Length > 0)
-            return services.FilteredFighters;
-        if (services != null && services.AvailableFighters.Length > 0)
-            return services.AvailableFighters;
-        return GUIEngine.RosterIds;
+        EngineServices target = services ?? _services;
+        if (target.FilteredFighters.Length > 0)
+            return target.FilteredFighters;
+        if (target.AvailableFighters.Length > 0)
+            return target.AvailableFighters;
+        return EngineServices.DefaultFighters;
     }
 
     private void RefreshRoster(GameData data)
     {
         if (_roster == null) return;
 
-        EngineServices? services = data.Services ?? EngineServices.Current;
-        string[] fighters = services?.FilteredFighters
-                         ?? ModManager.GetFilteredFighters(ModManager.ActiveModFilter);
+        EngineServices services = data.Services ?? _services;
+        string[] fighters = services.FilteredFighters;
 
-        string selectedId = services?.SelectedLobbyFighterId ?? _roster.SelectedFighterId ?? "brawler";
+        string selectedId = services.SelectedLobbyFighterId;
         _roster.SetFighters(fighters, OnSelectLobbyFighter, selectedId);
-        _knownCatalogVersion = ModManager.CatalogVersion;
+        _knownCatalogVersion = _services.ModManager.CatalogVersion;
     }
 
     private void OnSelectLobbyFighter(string fighterId, ButtonContext ctx)
     {
-        EngineServices? services = ctx.Data.Services ?? EngineServices.Current;
-        if (services != null)
-            services.SelectedLobbyFighterId = fighterId;
+        EngineServices services = ctx.Data.Services ?? _services;
+        services.SelectedLobbyFighterId = fighterId;
 
         Player? p1 = ctx.Data.Player1;
         if (p1 != null)
         {
             Character loaded = ctx.Data.LuaEngine.CreateCharacter(fighterId, slot: 0);
             p1.ChangeCharacter(loaded);
-            services?.PruneUnusedCharacterSpriteSheets();
+            services.PruneUnusedCharacterSpriteSheets();
             ctx.Data.SoundHandler?.ReloadCharacterBanks(p1, ctx.Data.Player2);
-            VFXManager.SpawnPreset(VFXPreset.Shockwave, p1.Position, p1.FacingRight);
+            _services.VFXManager.SpawnPreset(VFXPreset.Shockwave, p1.Position, p1.FacingRight);
         }
 
         _knownDescCharName = "";
@@ -758,8 +760,8 @@ public class MainMenuScreen : IUIScreen
     {
         if (_modFilterBtn != null)
         {
-            _modFilterBtn.SubLabel = GetFilterLabel(ModManager.ActiveModFilter);
-            _modFilterBtn.IsSelected = ModManager.ActiveModFilter != ModFilterMode.VanillaOnly;
+            _modFilterBtn.SubLabel = GetFilterLabel(_services.ModManager.ActiveModFilter);
+            _modFilterBtn.IsSelected = _services.ModManager.ActiveModFilter != ModFilterMode.VanillaOnly;
         }
 
         if (_queue1v1Btn != null)
@@ -796,10 +798,10 @@ public class MainMenuScreen : IUIScreen
 
         if (_gaRunBtn != null)
         {
-            bool running = GeneticBalanceTrainer.IsRunning;
+            bool running = _services.GeneticBalanceTrainer.IsRunning;
             _gaRunBtn.IsSelected = running;
             _gaRunBtn.SubLabel = running
-                ? $"GEN {GeneticBalanceTrainer.CurrentGeneration}/{GeneticBalanceTrainer.TotalGenerations}"
+                ? $"GEN {_services.GeneticBalanceTrainer.CurrentGeneration}/{_services.GeneticBalanceTrainer.TotalGenerations}"
                 : "EVOLVE ROSTER";
         }
 
@@ -855,11 +857,11 @@ public class MainMenuScreen : IUIScreen
         if (_toastTimer > 0f)
             _toastTimer = MathF.Max(0f, _toastTimer - dt);
 
-        if (_knownCatalogVersion != ModManager.CatalogVersion)
+        if (_knownCatalogVersion != _services.ModManager.CatalogVersion)
             RefreshRoster(context.Data);
 
-        bool gaRunningNow = GeneticBalanceTrainer.IsRunning;
-        int gaVersionNow = GeneticBalanceTrainer.CompletedVersion;
+        bool gaRunningNow = _services.GeneticBalanceTrainer.IsRunning;
+        int gaVersionNow = _services.GeneticBalanceTrainer.CompletedVersion;
         if (gaVersionNow != _knownGaVersion)
         {
             _knownGaVersion = gaVersionNow;
@@ -868,7 +870,7 @@ public class MainMenuScreen : IUIScreen
                 if (BalanceOverrideStore.IsEnabled)
                     RefreshActiveCharactersForBalance(context.Data);
 
-                string status = GeneticBalanceTrainer.StatusMessage;
+                string status = _services.GeneticBalanceTrainer.StatusMessage;
                 ShowToast(string.IsNullOrEmpty(status) ? "GA AUTO-BALANCE FINISHED" : status);
             }
         }
@@ -923,7 +925,7 @@ public class MainMenuScreen : IUIScreen
         {
             _worldButtons[i].DrawPanel(keepShaderBound: true);
         }
-        ShaderManager.EndShader();
+        _services.ShaderManager.EndShader();
 
         for (int i = 0; i < _worldButtons.Count; i++)
         {
@@ -983,7 +985,7 @@ public class MainMenuScreen : IUIScreen
         UIRenderer.DrawTextShadowed(hatchSub, (hatchLeft + hatchRight - hsw) * 0.5f, groundY + 18f, subFont, new Color(170, 235, 200, 210), shadowOffset: 1f);
     }
 
-    private static void DrawDeveloperAlcoveDecor(int sw, int sh, float groundY)
+    private void DrawDeveloperAlcoveDecor(int sw, int sh, float groundY)
     {
         float portalX = sw * 1.00f;
         float dividerTop = sh * 0.28f;
@@ -1016,7 +1018,7 @@ public class MainMenuScreen : IUIScreen
         int dhw = UIRenderer.MeasureText(devHint, hintSize);
         UIRenderer.DrawText(devHint, sw * 1.50f - dhw * 0.5f, sh * 0.250f, hintSize, Color.LIGHTGRAY);
 
-        string gaStatus = GeneticBalanceTrainer.StatusMessage;
+        string gaStatus = _services.GeneticBalanceTrainer.StatusMessage;
         if (!string.IsNullOrEmpty(gaStatus))
         {
             int statusFont = Math.Max(12, (int)(sh * 0.018f));
@@ -1026,7 +1028,7 @@ public class MainMenuScreen : IUIScreen
             int boxH = statusFont + 10;
             float bx = sw * 1.50f - boxW * 0.5f;
             float by = sh * 0.278f;
-            Color borderCol = GeneticBalanceTrainer.IsRunning
+            Color borderCol = _services.GeneticBalanceTrainer.IsRunning
                 ? new Color(55, 255, 165, 235)
                 : new Color(115, 220, 255, 220);
 
@@ -1105,14 +1107,14 @@ public class MainMenuScreen : IUIScreen
 
         DrawBottomLobbyBar(data);
 
-        if (GeneticBalanceTrainer.IsRunning &&
-            CameraManager.CurrentLobbyRoom != LobbyRoom.RightDev &&
-            !string.IsNullOrEmpty(GeneticBalanceTrainer.StatusMessage))
+        if (_services.GeneticBalanceTrainer.IsRunning &&
+            _services.CameraManager.CurrentLobbyRoom != LobbyRoom.RightDev &&
+            !string.IsNullOrEmpty(_services.GeneticBalanceTrainer.StatusMessage))
         {
             int sh = Raylib.GetScreenHeight();
             float screenGroundY = PhysicsEngine.GROUND_Y_PCT * sh;
             int font = Math.Max(11, (int)(sh * 0.016f));
-            string status = GeneticBalanceTrainer.StatusMessage;
+            string status = _services.GeneticBalanceTrainer.StatusMessage;
             int w = UIRenderer.MeasureText(status, font);
             int bx = (int)(Raylib.GetScreenWidth() * 0.015f);
             int by = (int)(screenGroundY - font - 18f);
@@ -1132,9 +1134,9 @@ public class MainMenuScreen : IUIScreen
         Raylib.DrawRectangleLinesEx(banner, 2f, bannerBorder);
 
         string modeText;
-        if (SteamManager.IsInitialized && !string.IsNullOrEmpty(SteamLobbyManager.StatusText))
+        if (_services.SteamWrapper.SteamManager.IsInitialized && !string.IsNullOrEmpty(_services.SteamWrapper.LobbyManager.StatusText))
         {
-            modeText = SteamLobbyManager.StatusText;
+            modeText = _services.SteamWrapper.LobbyManager.StatusText;
         }
         else
         {
@@ -1157,7 +1159,7 @@ public class MainMenuScreen : IUIScreen
         int sh = Raylib.GetScreenHeight();
         float groundY = PhysicsEngine.GROUND_Y_PCT * sh;
 
-        if (data.Player2 != null && CameraManager.CurrentLobbyRoom == LobbyRoom.BottomTraining)
+        if (data.Player2 != null && _services.CameraManager.CurrentLobbyRoom == LobbyRoom.BottomTraining)
         {
             Rectangle hpRect = UIRenderer.GetPctRect(0.02f, 0.885f, 0.24f, 0.032f);
             float hpPct = data.Player2.Health / (float)Player.MAX_HEALTH;
@@ -1184,7 +1186,7 @@ public class MainMenuScreen : IUIScreen
         }
 
         int hintFont = Math.Max(12, (int)(sh * 0.018f));
-        string hint = CameraManager.CurrentLobbyRoom switch
+        string hint = _services.CameraManager.CurrentLobbyRoom switch
         {
             LobbyRoom.LeftOffline    => "OFFLINE MODES: ATTACK OR CLICK   |   WALK RIGHT FOR ONLINE HUB",
             LobbyRoom.RightDev       => "DEV ALCOVE: JUMP PLATFORMS TO HIT TOOLS   |   WALK LEFT FOR ONLINE HUB",

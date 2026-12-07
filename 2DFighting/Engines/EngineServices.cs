@@ -9,14 +9,22 @@ public class EngineServices
         "brawler", "lancer", "pyromancer", "phantom", "titan", "chronomancer", "gravity", "priest"
     };
 
-    public static EngineServices? Current { get; private set; }
-
     public AppConfig Config { get; }
     public IPlayerIdentityProvider Identity { get; private set; }
     public Timer Timer { get; }
-    public LuaEngine Lua { get; }
+    public CameraManager CameraManager { get; }
+    public SteamWrapper SteamWrapper { get; }
+    public ModManager ModManager { get; }
+    public ShaderManager ShaderManager { get; }
+    public PostFXManager PostFXManager { get; }
+    public VFXManager VFXManager { get; }
+    public SceneManager SceneManager { get; }
+    public LeaderboardDatabase LeaderboardDatabase { get; }
+    public GeneticBalanceTrainer GeneticBalanceTrainer { get; }
     public PhysicsEngine Physics { get; }
-    public OnlineMatchSession OnlineSession { get; } = new();
+    public LuaEngine Lua { get; }
+    public OnlineMatchSession OnlineSession { get; }
+    public GUIEngine GUIEngine { get; }
 
     public MatchManager Match => Physics.Match;
     public ProjectileManager Projectiles => Physics.Projectiles;
@@ -48,10 +56,19 @@ public class EngineServices
         Config = config;
         Identity = new LocalIdentityProvider(config);
         Timer = new Timer();
-        Lua = new LuaEngine();
-        Physics = new PhysicsEngine();
-        Current = this;
-        
+        CameraManager = new CameraManager();
+        SteamWrapper = new SteamWrapper(this);
+        ModManager = new ModManager(SteamWrapper);
+        ShaderManager = new ShaderManager(ModManager, CameraManager);
+        PostFXManager = new PostFXManager(ShaderManager);
+        VFXManager = new VFXManager(ModManager, ShaderManager);
+        SceneManager = new SceneManager(ModManager, CameraManager, ShaderManager);
+        LeaderboardDatabase = new LeaderboardDatabase(ModManager, SteamWrapper.LeaderboardSync);
+        GeneticBalanceTrainer = new GeneticBalanceTrainer(ModManager, LeaderboardDatabase);
+        Physics = new PhysicsEngine(this);
+        Lua = new LuaEngine(this);
+        OnlineSession = new OnlineMatchSession(SteamWrapper.NetTransport);
+        GUIEngine = new GUIEngine(this);
     }
 
     public void InitializeAll()
@@ -59,20 +76,20 @@ public class EngineServices
         Physics.Initialize();
         Timer.Initialize();
         Lua.Initialize();
-
-        ModManager.Initialize();
-        SteamManager.Initialize();
-        if (SteamManager.IsInitialized)
+        SteamWrapper.Initialize();
+        if (SteamWrapper.SteamManager.IsInitialized)
         {
-            Identity = new SteamIdentityProvider(Config);
+            Identity = new SteamIdentityProvider(SteamWrapper, Config);
         }
+        ModManager.Initialize();
+        BalanceOverrideStore.Initialize(ModManager.CacheDir);
         LeaderboardDatabase.Initialize();
         ShaderManager.Initialize();
         PostFXManager.Initialize();
         SceneManager.Initialize();
         CameraManager.Initialize();
-        LuaMoveTranslator.InitializeCache(Lua);
-        UIRenderer.InitializeFont();
+        LuaMoveTranslator.InitializeCache(Lua, ModManager);
+        UIRenderer.InitializeFont(ModManager, ShaderManager);
         GUIEngine.Initialize();
     }
 
@@ -93,37 +110,39 @@ public class EngineServices
 
     public void SyncSessionForCurrentState()
     {
-        if (SteamLobbyManager.ShouldEnterCharacterSelect && GameState.CurrentState == State.MainMenu)
+        SteamLobbyManager lobby = SteamWrapper.LobbyManager;
+
+        if (lobby.ShouldEnterCharacterSelect && GameState.CurrentState == State.MainMenu)
         {
-            SteamLobbyManager.ConsumeEnterCharacterSelectFlag();
-            string mode = string.Equals(SteamLobbyManager.QueuedMode, "2v2", StringComparison.OrdinalIgnoreCase)
+            lobby.ConsumeEnterCharacterSelectFlag();
+            string mode = string.Equals(lobby.QueuedMode, "2v2", StringComparison.OrdinalIgnoreCase)
                 ? "2v2"
                 : "1v1_Online";
             EnterOnlineCharacterSelect(mode);
         }
 
-        if (SteamLobbyManager.PendingStart is PendingOnlineMatchStart pending &&
+        if (lobby.PendingStart is PendingOnlineMatchStart pending &&
             GameState.CurrentState == State.ChoiceMenu)
         {
-            SteamLobbyManager.ConsumePendingStart();
+            lobby.ConsumePendingStart();
             StartVerifiedOnlineMatch(pending.MatchSeed, pending.InputDelayFrames, pending.RollbackEnabled);
         }
 
         if (GameState.CurrentState == State.GameOver)
         {
             OnlineSession.Disconnect();
-            if (SteamLobbyManager.IsInMatchLobby)
-                SteamLobbyManager.LeaveLobby();
+            if (lobby.IsInMatchLobby)
+                lobby.LeaveLobby();
             DisposeMatchSession();
-            SteamRichPresence.UpdateForSession(this);
+            SteamWrapper.RichPresence.UpdateForSession(this);
             return;
         }
 
         if (GameState.CurrentState == State.MainMenu)
         {
             OnlineSession.Disconnect();
-            if (SteamLobbyManager.State == LobbySearchState.Playing)
-                SteamLobbyManager.LeaveLobby();
+            if (lobby.State == LobbySearchState.Playing)
+                lobby.LeaveLobby();
             if (!IsLobbySession && (Player1 != null || Player2 != null || Sound != null))
             {
                 DisposeMatchSession();
@@ -131,7 +150,7 @@ public class EngineServices
             EnsureLobbySession();
         }
 
-        SteamRichPresence.UpdateForSession(this);
+        SteamWrapper.RichPresence.UpdateForSession(this);
     }
 
     public void EnsureLobbySession()
@@ -162,8 +181,8 @@ public class EngineServices
         Player1?.Dispose();
         Player2?.Dispose();
 
-        Player p1 = Player.Create("Player 1", 0, spawnP1, Config, isAI: false);
-        Player p2 = Player.Create("Sparring Dummy", 1, spawnP2, Config, isAI: true);
+        Player p1 = Player.Create("Player 1", 0, spawnP1, Config, isAI: false, services: this);
+        Player p2 = Player.Create("Sparring Dummy", 1, spawnP2, Config, isAI: true, services: this);
         p2.IsPassiveDummy = true;
         p2.SetAIDifficulty(AIDifficulty.Hard);
         p1.SetOpponent(p2);
@@ -208,8 +227,8 @@ public class EngineServices
         Vector2 spawnP1 = new Vector2(sw * 0.15f, PhysicsEngine.GroundY * 0.9f);
         Vector2 spawnP2 = new Vector2(sw * 0.85f, PhysicsEngine.GroundY * 0.9f);
 
-        Player p1 = Player.Create("Player 1", 0, spawnP1, Config, isAI: p1AI);
-        Player p2 = Player.Create("Player 2", 1, spawnP2, Config, isAI: p2AI);
+        Player p1 = Player.Create("Player 1", 0, spawnP1, Config, isAI: p1AI, services: this);
+        Player p2 = Player.Create("Player 2", 1, spawnP2, Config, isAI: p2AI, services: this);
         p1.SetOpponent(p2);
         p2.SetOpponent(p1);
 
@@ -246,8 +265,8 @@ public class EngineServices
         Vector2 spawnP1 = new Vector2(sw * 0.15f, PhysicsEngine.GroundY * 0.9f);
         Vector2 spawnP2 = new Vector2(sw * 0.85f, PhysicsEngine.GroundY * 0.9f);
 
-        Player p1 = Player.Create("Player 1", 0, spawnP1, Config, isAI: false);
-        Player p2 = Player.Create("Player 2", 1, spawnP2, Config, isAI: false);
+        Player p1 = Player.Create("Player 1", 0, spawnP1, Config, isAI: false, services: this);
+        Player p2 = Player.Create("Player 2", 1, spawnP2, Config, isAI: false, services: this);
         p1.SetOpponent(p2);
         p2.SetOpponent(p1);
 
@@ -258,8 +277,9 @@ public class EngineServices
             initialId = FilteredFighters[0];
         }
 
-        Character localChar = Lua.CreateCharacter(initialId, slot: SteamLobbyManager.LocalSlot);
-        if (SteamLobbyManager.LocalSlot == 0)
+        SteamLobbyManager lobby = SteamWrapper.LobbyManager;
+        Character localChar = Lua.CreateCharacter(initialId, slot: lobby.LocalSlot);
+        if (lobby.LocalSlot == 0)
             p1.ChangeCharacter(localChar);
         else
             p2.ChangeCharacter(localChar);
@@ -268,7 +288,7 @@ public class EngineServices
         Player2 = p2;
         PruneUnusedCharacterSpriteSheets();
 
-        SteamLobbyManager.SetLocalSelection(
+        lobby.SetLocalSelection(
             localChar.CharacterId,
             localChar.ScriptHash,
             localChar.BaseScriptHash,
@@ -282,50 +302,51 @@ public class EngineServices
     {
         if (Player1 == null || Player2 == null) return;
 
-        int localSlot = SteamLobbyManager.LocalSlot;
-        int peerSlot = SteamLobbyManager.PeerSlot;
+        SteamLobbyManager lobby = SteamWrapper.LobbyManager;
+        int localSlot = lobby.LocalSlot;
+        int peerSlot = lobby.PeerSlot;
         Player localPlayer = localSlot == 0 ? Player1 : Player2;
         Player peerPlayer = peerSlot == 0 ? Player1 : Player2;
-        bool is2v2 = SteamLobbyManager.Is2v2Lobby;
+        bool is2v2 = lobby.Is2v2Lobby;
 
-        if (localPlayer.PrimaryCharacter == null && !string.IsNullOrEmpty(SteamLobbyManager.LocalCharId))
+        if (localPlayer.PrimaryCharacter == null && !string.IsNullOrEmpty(lobby.LocalCharId))
         {
-            localPlayer.ChangeCharacter(Lua.CreateCharacter(SteamLobbyManager.LocalCharId, slot: localSlot));
+            localPlayer.ChangeCharacter(Lua.CreateCharacter(lobby.LocalCharId, slot: localSlot));
         }
 
-        if (is2v2 && localPlayer.PartnerCharacter == null && !string.IsNullOrEmpty(SteamLobbyManager.LocalPartnerCharId))
+        if (is2v2 && localPlayer.PartnerCharacter == null && !string.IsNullOrEmpty(lobby.LocalPartnerCharId))
         {
-            localPlayer.SetPartnerCharacter(Lua.CreateCharacter(SteamLobbyManager.LocalPartnerCharId, slot: localSlot + 2));
+            localPlayer.SetPartnerCharacter(Lua.CreateCharacter(lobby.LocalPartnerCharId, slot: localSlot + 2));
         }
 
-        if (!string.IsNullOrEmpty(SteamLobbyManager.PeerCustomScriptPath) &&
-            File.Exists(SteamLobbyManager.PeerCustomScriptPath))
+        if (!string.IsNullOrEmpty(lobby.PeerCustomScriptPath) &&
+            File.Exists(lobby.PeerCustomScriptPath))
         {
-            bool applyStored = SteamLobbyManager.PeerCustomBalanceGenome == null && BalanceOverrideStore.IsEnabled;
-            Character peerChar = Lua.CreateCharacterFromPath(SteamLobbyManager.PeerCustomScriptPath, peerSlot, applyStoredBalance: applyStored);
-            if (SteamLobbyManager.PeerCustomBalanceGenome != null)
-                CharacterLoader.ApplyGenome(peerChar, SteamLobbyManager.PeerCustomBalanceGenome);
+            bool applyStored = lobby.PeerCustomBalanceGenome == null && BalanceOverrideStore.IsEnabled;
+            Character peerChar = Lua.CreateCharacterFromPath(lobby.PeerCustomScriptPath, peerSlot, applyStoredBalance: applyStored);
+            if (lobby.PeerCustomBalanceGenome != null)
+                CharacterLoader.ApplyGenome(peerChar, lobby.PeerCustomBalanceGenome);
             peerPlayer.ChangeCharacter(peerChar);
         }
-        else if (peerPlayer.PrimaryCharacter == null && !string.IsNullOrEmpty(SteamLobbyManager.PeerCharId))
+        else if (peerPlayer.PrimaryCharacter == null && !string.IsNullOrEmpty(lobby.PeerCharId))
         {
-            peerPlayer.ChangeCharacter(Lua.CreateCharacter(SteamLobbyManager.PeerCharId, slot: peerSlot));
+            peerPlayer.ChangeCharacter(Lua.CreateCharacter(lobby.PeerCharId, slot: peerSlot));
         }
 
         if (is2v2)
         {
-            if (!string.IsNullOrEmpty(SteamLobbyManager.PeerPartnerCustomScriptPath) &&
-                File.Exists(SteamLobbyManager.PeerPartnerCustomScriptPath))
+            if (!string.IsNullOrEmpty(lobby.PeerPartnerCustomScriptPath) &&
+                File.Exists(lobby.PeerPartnerCustomScriptPath))
             {
-                bool applyPartnerStored = SteamLobbyManager.PeerPartnerCustomBalanceGenome == null && BalanceOverrideStore.IsEnabled;
-                Character peerPartner = Lua.CreateCharacterFromPath(SteamLobbyManager.PeerPartnerCustomScriptPath, peerSlot + 2, applyStoredBalance: applyPartnerStored);
-                if (SteamLobbyManager.PeerPartnerCustomBalanceGenome != null)
-                    CharacterLoader.ApplyGenome(peerPartner, SteamLobbyManager.PeerPartnerCustomBalanceGenome);
+                bool applyPartnerStored = lobby.PeerPartnerCustomBalanceGenome == null && BalanceOverrideStore.IsEnabled;
+                Character peerPartner = Lua.CreateCharacterFromPath(lobby.PeerPartnerCustomScriptPath, peerSlot + 2, applyStoredBalance: applyPartnerStored);
+                if (lobby.PeerPartnerCustomBalanceGenome != null)
+                    CharacterLoader.ApplyGenome(peerPartner, lobby.PeerPartnerCustomBalanceGenome);
                 peerPlayer.SetPartnerCharacter(peerPartner);
             }
-            else if (peerPlayer.PartnerCharacter == null && !string.IsNullOrEmpty(SteamLobbyManager.PeerPartnerCharId))
+            else if (peerPlayer.PartnerCharacter == null && !string.IsNullOrEmpty(lobby.PeerPartnerCharId))
             {
-                peerPlayer.SetPartnerCharacter(Lua.CreateCharacter(SteamLobbyManager.PeerPartnerCharId, slot: peerSlot + 2));
+                peerPlayer.SetPartnerCharacter(Lua.CreateCharacter(lobby.PeerPartnerCharId, slot: peerSlot + 2));
             }
         }
 
@@ -338,10 +359,10 @@ public class EngineServices
         SceneManager.LoadMatchScene();
         Match.ResetMatch(Player1, Player2, Projectiles, Identity, matchSeed);
         Match.Telemetry.SetSlotIdentity(localSlot, Identity.SteamId, Identity.DisplayName);
-        Match.Telemetry.SetSlotIdentity(peerSlot, SteamLobbyManager.PeerSteamId, SteamLobbyManager.PeerPersonaName);
+        Match.Telemetry.SetSlotIdentity(peerSlot, lobby.PeerSteamId, lobby.PeerPersonaName);
         PruneUnusedCharacterSpriteSheets();
 
-        OnlineSession.Begin(SteamLobbyManager.PeerSteamId, localSlot, inputDelayFrames, rollbackEnabled);
+        OnlineSession.Begin(lobby.PeerSteamId, localSlot, inputDelayFrames, rollbackEnabled);
         GameState.SetState(State.Playing);
     }
 
@@ -392,7 +413,7 @@ public class EngineServices
     public void DisposeAll()
     {
         OnlineSession.Disconnect();
-        SteamManager.Shutdown();
+        SteamWrapper.Shutdown();
         GeneticBalanceTrainer.StopAndWait(1500);
         LeaderboardDatabase.Flush();
         MacroTacticalModel.SharedInstance.SaveWeights();
@@ -410,7 +431,5 @@ public class EngineServices
         Character.UnloadAllSpriteSheets();
         Sound?.Dispose();
         Sound = null;
-
-        if (Current == this) Current = null;
     }
 }

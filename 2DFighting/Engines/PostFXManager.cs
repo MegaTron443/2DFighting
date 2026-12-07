@@ -12,20 +12,22 @@ public class ActivePostFXPass
 }
 
 [MoonSharpUserData]
-public static class PostFXManager
+public class PostFXManager : IDisposable
 {
-    private static RenderTexture2D _sceneTarget;
-    private static RenderTexture2D _pingPongTarget;
-    private static RenderTexture2D _finalSourceTarget;
-    private static ActivePostFXPass? _finalPass;
-    private static int _targetWidth = 0;
-    private static int _targetHeight = 0;
-    private static bool _isCapturing = false;
-    private static bool _defaultPassExplicitlyEnabled = false;
-    private static int _customPassCount = 0;
-    private static bool _hasCapturedFrame = false;
+    private readonly ShaderManager _shaders;
 
-    public static bool HasActiveEffects =>
+    private RenderTexture2D _sceneTarget;
+    private RenderTexture2D _pingPongTarget;
+    private RenderTexture2D _finalSourceTarget;
+    private ActivePostFXPass? _finalPass;
+    private int _targetWidth = 0;
+    private int _targetHeight = 0;
+    private bool _isCapturing = false;
+    private bool _defaultPassExplicitlyEnabled = false;
+    private int _customPassCount = 0;
+    private bool _hasCapturedFrame = false;
+
+    public bool HasActiveEffects =>
         !PhysicsEngine.IsTrainingMode &&
         (GameState.IsLiveArena ||
          _impactFramesRemaining > 0 ||
@@ -35,32 +37,37 @@ public static class PostFXManager
          _defaultPassExplicitlyEnabled ||
          _customPassCount > 0);
 
-    private static readonly Dictionary<string, ActivePostFXPass> _activePasses = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly List<ActivePostFXPass> _sortedPasses = new();
+    private readonly Dictionary<string, ActivePostFXPass> _activePasses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<ActivePostFXPass> _sortedPasses = new();
 
-    private static int _impactFramesRemaining = 0;
-    private static float _impactMode = 0f;
+    private int _impactFramesRemaining = 0;
+    private float _impactMode = 0f;
 
-    private static int _shakeFramesRemaining = 0;
-    private static int _shakeTotalFrames = 1;
-    private static Vector2 _shakeAmplitudeUv = Vector2.Zero;
+    private int _shakeFramesRemaining = 0;
+    private int _shakeTotalFrames = 1;
+    private Vector2 _shakeAmplitudeUv = Vector2.Zero;
 
-    private static int _paletteHoldFrames = 0;
-    private static float _paletteMix = 0f;
-    private static float _paletteFadeSpeed = 2.0f;
-    private static Vector3 _paletteTint = new(0.55f, 0.15f, 0.95f);
+    private int _paletteHoldFrames = 0;
+    private float _paletteMix = 0f;
+    private float _paletteFadeSpeed = 2.0f;
+    private Vector3 _paletteTint = new(0.55f, 0.15f, 0.95f);
 
-    private static int _pinchHoldFrames = 0;
-    private static float _pinchAmount = 0f;
-    private static float _pinchFadeSpeed = 2.5f;
-    private static Vector2 _pinchCenter = new(0.5f, 0.5f);
+    private int _pinchHoldFrames = 0;
+    private float _pinchAmount = 0f;
+    private float _pinchFadeSpeed = 2.5f;
+    private Vector2 _pinchCenter = new(0.5f, 0.5f);
 
-    public static void Initialize()
+    public PostFXManager(ShaderManager shaders)
+    {
+        _shaders = shaders;
+    }
+
+    public void Initialize()
     {
         ResetAll();
     }
 
-    private static void EnsureRenderTargetSize()
+    private void EnsureRenderTargetSize()
     {
         int sw = Math.Max(1, Raylib.GetScreenWidth());
         int sh = Math.Max(1, Raylib.GetScreenHeight());
@@ -88,7 +95,7 @@ public static class PostFXManager
         }
     }
 
-    private static void EnsurePingPongTargetSize()
+    private void EnsurePingPongTargetSize()
     {
         if (_pingPongTarget.id == 0 || _pingPongTarget.texture.width != _targetWidth || _pingPongTarget.texture.height != _targetHeight)
         {
@@ -105,7 +112,7 @@ public static class PostFXManager
         }
     }
 
-    public static void ResetAll()
+    public void ResetAll()
     {
         _activePasses.Clear();
         _sortedPasses.Clear();
@@ -124,7 +131,7 @@ public static class PostFXManager
         GetOrCreateDefaultPass();
     }
 
-    public static void UpdateTick(float dt)
+    public void UpdateTick(float dt)
     {
         if (PhysicsEngine.IsTrainingMode) return;
         if (!HasActiveEffects && !_activePasses.ContainsKey(BuiltInShaders.PostFxCosmicId)) return;
@@ -183,7 +190,7 @@ public static class PostFXManager
         mat.SetVec2("u_PinchCenter", _pinchCenter.X, _pinchCenter.Y);
     }
 
-    private static ActivePostFXPass GetOrCreateDefaultPass()
+    private ActivePostFXPass GetOrCreateDefaultPass()
     {
         if (!_activePasses.TryGetValue("postfx_cosmic", out var pass))
         {
@@ -200,7 +207,7 @@ public static class PostFXManager
         return pass;
     }
 
-    public static void BeginSceneCapture()
+    public void BeginSceneCapture()
     {
         if (!HasActiveEffects)
         {
@@ -214,10 +221,10 @@ public static class PostFXManager
         _hasCapturedFrame = true;
     }
 
-    public static void EndSceneCapture()
+    public void EndSceneCapture()
     {
         if (!_isCapturing) return;
-        ShaderManager.EndShader();
+        _shaders.EndShader();
         Raylib.EndTextureMode();
         _isCapturing = false;
 
@@ -258,9 +265,9 @@ public static class PostFXManager
             Rectangle src = new Rectangle(0, 0, srcTarget.texture.width, -srcTarget.texture.height);
             Rectangle dst = new Rectangle(0, 0, dstTarget.texture.width, dstTarget.texture.height);
 
-            bool started = _sortedPasses[i].Material.Begin();
+            bool started = _sortedPasses[i].Material.Begin(_shaders);
             Raylib.DrawTexturePro(srcTarget.texture, src, dst, Vector2.Zero, 0f, Color.WHITE);
-            _sortedPasses[i].Material.End(started);
+            _sortedPasses[i].Material.End(_shaders, started);
 
             Raylib.EndTextureMode();
             (srcTarget, dstTarget) = (dstTarget, srcTarget);
@@ -270,7 +277,7 @@ public static class PostFXManager
         _finalPass = _sortedPasses[^1];
     }
 
-    public static void PresentScene()
+    public void PresentScene()
     {
         if (!_hasCapturedFrame) return;
         RenderTexture2D source = _finalSourceTarget.id > 0 ? _finalSourceTarget : _sceneTarget;
@@ -279,14 +286,14 @@ public static class PostFXManager
         Rectangle src = new Rectangle(0, 0, source.texture.width, -source.texture.height);
         Rectangle dst = new Rectangle(0, 0, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
 
-        bool shaderStarted = _finalPass != null && _finalPass.Material.Begin();
+        bool shaderStarted = _finalPass != null && _finalPass.Material.Begin(_shaders);
         Raylib.DrawTexturePro(source.texture, src, dst, Vector2.Zero, 0f, Color.WHITE);
-        _finalPass?.Material.End(shaderStarted);
+        _finalPass?.Material.End(_shaders, shaderStarted);
     }
 
-    public static void EnablePassFromLua(string shaderId, int priority = 0)
+    public void EnablePassFromLua(string shaderId, int priority = 0)
     {
-        ShaderManager.LoadOrGet(shaderId);
+        _shaders.LoadOrGet(shaderId);
         if (shaderId.Equals(BuiltInShaders.PostFxCosmicId, StringComparison.OrdinalIgnoreCase))
         {
             _defaultPassExplicitlyEnabled = true;
@@ -300,7 +307,7 @@ public static class PostFXManager
         _activePasses[shaderId] = pass;
     }
 
-    public static void DisablePassFromLua(string shaderId)
+    public void DisablePassFromLua(string shaderId)
     {
         if (_activePasses.Remove(shaderId))
         {
@@ -311,7 +318,7 @@ public static class PostFXManager
         }
     }
 
-    public static void SetUniformFloatFromLua(string shaderId, string uniformName, float value)
+    public void SetUniformFloatFromLua(string shaderId, string uniformName, float value)
     {
         if (!_activePasses.TryGetValue(shaderId, out var pass))
         {
@@ -321,7 +328,7 @@ public static class PostFXManager
         pass.Material.SetFloat(uniformName, value);
     }
 
-    public static void SetUniformVec2FromLua(string shaderId, string uniformName, float x, float y)
+    public void SetUniformVec2FromLua(string shaderId, string uniformName, float x, float y)
     {
         if (!_activePasses.TryGetValue(shaderId, out var pass))
         {
@@ -331,7 +338,7 @@ public static class PostFXManager
         pass.Material.SetVec2(uniformName, x, y);
     }
 
-    public static void SetUniformColorFromLua(string shaderId, string uniformName, float r, float g, float b)
+    public void SetUniformColorFromLua(string shaderId, string uniformName, float r, float g, float b)
     {
         if (!_activePasses.TryGetValue(shaderId, out var pass))
         {
@@ -341,7 +348,7 @@ public static class PostFXManager
         pass.Material.SetColor(uniformName, r, g, b);
     }
 
-    public static void TriggerScreenShakeFromLua(float xPixels, float yPixels, int durationFrames = 10)
+    public void TriggerScreenShakeFromLua(float xPixels, float yPixels, int durationFrames = 10)
     {
         if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
         GetOrCreateDefaultPass();
@@ -353,7 +360,7 @@ public static class PostFXManager
         _shakeFramesRemaining = _shakeTotalFrames;
     }
 
-    public static void TriggerImpactFrameFromLua(int frameCount = 5, int mode = 1)
+    public void TriggerImpactFrameFromLua(int frameCount = 5, int mode = 1)
     {
         if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
         GetOrCreateDefaultPass();
@@ -361,7 +368,7 @@ public static class PostFXManager
         _impactMode = mode; // 1 = Monochrome Black/White, 2 = Inverted Void
     }
 
-    public static void TriggerPaletteShiftFromLua(float r, float g, float b, float intensity = 0.85f, int holdFrames = 10, float fadeOutSeconds = 0.45f)
+    public void TriggerPaletteShiftFromLua(float r, float g, float b, float intensity = 0.85f, int holdFrames = 10, float fadeOutSeconds = 0.45f)
     {
         if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
         GetOrCreateDefaultPass();
@@ -375,7 +382,7 @@ public static class PostFXManager
         _paletteFadeSpeed = fadeOutSeconds > 0.01f ? _paletteMix / fadeOutSeconds : 10f;
     }
 
-    public static void TriggerGravityPinchFromLua(float pinchAmount = 0.45f, int holdFrames = 8, float fadeOutSeconds = 0.35f, float centerX = 0.5f, float centerY = 0.5f)
+    public void TriggerGravityPinchFromLua(float pinchAmount = 0.45f, int holdFrames = 8, float fadeOutSeconds = 0.35f, float centerX = 0.5f, float centerY = 0.5f)
     {
         if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
         GetOrCreateDefaultPass();
@@ -385,7 +392,7 @@ public static class PostFXManager
         _pinchCenter = new Vector2(centerX, centerY);
     }
 
-    public static void Dispose()
+    public void Dispose()
     {
         if (_sceneTarget.id > 0)
         {

@@ -20,14 +20,16 @@ public static class UIRenderer
 {
     private static Font _uiFont;
     private static bool _ownsCustomFont;
+    private static ShaderManager? _shaders;
 
     public static Font ActiveFont => _uiFont.texture.id > 0 ? _uiFont : Raylib.GetFontDefault();
 
-    public static void InitializeFont()
+    public static void InitializeFont(ModManager modManager, ShaderManager shaderManager)
     {
         DisposeFont();
+        _shaders = shaderManager;
 
-        string? fontPath = FindUiFontPath();
+        string? fontPath = FindUiFontPath(modManager);
         if (fontPath != null && File.Exists(fontPath))
         {
             Font loaded = Raylib.LoadFontEx(fontPath, 64, null!, 0);
@@ -45,15 +47,15 @@ public static class UIRenderer
         _ownsCustomFont = false;
     }
 
-    private static string? FindUiFontPath()
+    private static string? FindUiFontPath(ModManager modManager)
     {
-        string? resolved = ModManager.ResolveFile("Assets", "Fonts", "ui_font.ttf")
-                        ?? ModManager.ResolveFile("Assets", "Fonts", "ui_font.otf")
-                        ?? ModManager.ResolveFile("Assets", "Fonts", "font.ttf")
-                        ?? ModManager.ResolveFile("Assets", "UI", "font.ttf");
+        string? resolved = modManager.ResolveFile("Assets", "Fonts", "ui_font.ttf")
+                        ?? modManager.ResolveFile("Assets", "Fonts", "ui_font.otf")
+                        ?? modManager.ResolveFile("Assets", "Fonts", "font.ttf")
+                        ?? modManager.ResolveFile("Assets", "UI", "font.ttf");
         if (resolved != null) return resolved;
 
-        var fontDirs = ModManager.ResolveDirectories("Assets", "Fonts");
+        var fontDirs = modManager.ResolveDirectories("Assets", "Fonts");
         for (int i = 0; i < fontDirs.Count; i++)
         {
             foreach (string ext in new[] { "*.ttf", "*.otf" })
@@ -92,6 +94,7 @@ public static class UIRenderer
         }
         _uiFont = default;
         _ownsCustomFont = false;
+        _shaders = null;
     }
 
     public static float GetFontSpacing(float fontSize) =>
@@ -136,17 +139,17 @@ public static class UIRenderer
                             style.FillTexture is { id: > 0 } ||
                             style.FrameTexture is { id: > 0 };
 
-        if (!hasCustomTex && ShaderManager.BeginShader(BuiltInShaders.HudBarId, out Shader barShader))
+        if (!hasCustomTex && _shaders != null && _shaders.BeginShader(BuiltInShaders.HudBarId, out Shader barShader))
         {
-            ShaderManager.SetVec2(barShader, "u_Size", new Vector2(bounds.width, bounds.height));
-            ShaderManager.SetFloat(barShader, "u_FillPct", fillPct);
-            ShaderManager.SetFloat(barShader, "u_TrailPct", trailPct >= 0f ? Math.Clamp(trailPct, 0f, 1f) : -1f);
-            ShaderManager.SetFloat(barShader, "u_RightToLeft", style.RightToLeft ? 1f : 0f);
-            ShaderManager.SetFloat(barShader, "u_SkewDir", style.RightToLeft ? -1f : 1f);
-            ShaderManager.SetVec4(barShader, "u_BgColor", ColorToVec4(style.BackgroundColor));
-            ShaderManager.SetVec4(barShader, "u_FillColor", ColorToVec4(style.FillColor));
-            ShaderManager.SetVec4(barShader, "u_BorderColor", ColorToVec4(style.BorderColor));
-            ShaderManager.SetFloat(barShader, "u_BorderThickness", style.BorderThickness);
+            _shaders.SetVec2(barShader, "u_Size", new Vector2(bounds.width, bounds.height));
+            _shaders.SetFloat(barShader, "u_FillPct", fillPct);
+            _shaders.SetFloat(barShader, "u_TrailPct", trailPct >= 0f ? Math.Clamp(trailPct, 0f, 1f) : -1f);
+            _shaders.SetFloat(barShader, "u_RightToLeft", style.RightToLeft ? 1f : 0f);
+            _shaders.SetFloat(barShader, "u_SkewDir", style.RightToLeft ? -1f : 1f);
+            _shaders.SetVec4(barShader, "u_BgColor", ColorToVec4(style.BackgroundColor));
+            _shaders.SetVec4(barShader, "u_FillColor", ColorToVec4(style.FillColor));
+            _shaders.SetVec4(barShader, "u_BorderColor", ColorToVec4(style.BorderColor));
+            _shaders.SetFloat(barShader, "u_BorderThickness", style.BorderThickness);
 
             Raylib.DrawTexturePro(
                 SharedTextures.WhitePixel,
@@ -156,7 +159,7 @@ public static class UIRenderer
                 0f,
                 Color.WHITE
             );
-            ShaderManager.EndShader();
+            _shaders.EndShader();
             return;
         }
 
@@ -225,15 +228,15 @@ public static class UIRenderer
         material.SetColor("u_AccentColor", accentColor.X, accentColor.Y, accentColor.Z);
 
         bool isBuiltInUi = string.Equals(material.ShaderId, BuiltInShaders.UiButtonId, StringComparison.OrdinalIgnoreCase);
-        bool shaderStarted = material.Begin();
+        bool shaderStarted = _shaders != null && material.Begin(_shaders);
 
-        if (shaderStarted)
+        if (shaderStarted && _shaders != null)
         {
             Texture2D quadTex = (!isBuiltInUi && texture is { id: > 0 } customTex) ? customTex : SharedTextures.WhitePixel;
             Raylib.DrawTexturePro(quadTex, new Rectangle(0, 0, quadTex.width, quadTex.height), bounds, Vector2.Zero, 0f, Color.WHITE);
 
             bool hasInset = isBuiltInUi && texture is { id: > 0 };
-            material.End(true, keepShaderBound && !hasInset);
+            material.End(_shaders, true, keepShaderBound && !hasInset);
 
             if (hasInset && texture is { id: > 0 } insetTex)
             {
@@ -243,7 +246,7 @@ public static class UIRenderer
             return;
         }
 
-        ShaderManager.EndShader();
+        _shaders?.EndShader();
 
         if (texture is { id: > 0 } fallbackTex)
         {
@@ -254,7 +257,8 @@ public static class UIRenderer
             Raylib.DrawRectangleRec(bounds, fallbackBg);
         }
 
-        material.End(false, keepShaderBound: false);
+        if (_shaders != null)
+            material.End(_shaders, false, keepShaderBound: false);
         float borderWidth = isSelected ? 3f : (hover > 0.25f ? 2f : 1f);
         Raylib.DrawRectangleLinesEx(bounds, borderWidth, fallbackBorder);
     }

@@ -1,18 +1,29 @@
 using System.Numerics;
 using Raylib_cs;
 
-public static class SceneManager
+public class SceneManager : IDisposable
 {
-    public static Scene? CurrentScene { get; private set; }
+    private readonly ModManager _modManager;
+    private readonly CameraManager _cameraManager;
+    private readonly ShaderManager _shaders;
 
-    public static void Initialize()
+    public Scene? CurrentScene { get; private set; }
+
+    public SceneManager(ModManager modManager, CameraManager cameraManager, ShaderManager shaders)
+    {
+        _modManager = modManager;
+        _cameraManager = cameraManager;
+        _shaders = shaders;
+    }
+
+    public void Initialize()
     {
         LoadMatchScene();
     }
 
-    public static void LoadMatchScene()
+    public void LoadMatchScene()
     {
-        var defaultScene = new Scene("default");
+        var defaultScene = new Scene("default", _modManager, _cameraManager, _shaders);
 
         var bg = defaultScene.AddLayer(
             "background",
@@ -44,9 +55,9 @@ public static class SceneManager
         LoadScene(defaultScene);
     }
 
-    public static void LoadLobbyScene()
+    public void LoadLobbyScene()
     {
-        var lobbyScene = new Scene("lobby")
+        var lobbyScene = new Scene("lobby", _modManager, _cameraManager, _shaders)
         {
             ExtraLeftScreens = 1.0f,
             ExtraRightScreens = 1.0f,
@@ -66,21 +77,21 @@ public static class SceneManager
         bg.Parallax = Vector2.One;
         bg.Material.SetFloat("u_GroundYPct", PhysicsEngine.GROUND_Y_PCT);
 
-        string? lobbyTex = ModManager.ResolveFile("Assets", "Scenes", "lobby_bg.png");
+        string? lobbyTex = _modManager.ResolveFile("Assets", "Scenes", "lobby_bg.png");
         if (lobbyTex != null)
         {
             var artLayer = lobbyScene.AddLayer("lobby_backdrop", lobbyTex, "none", isForeground: false);
             artLayer.Parallax = new Vector2(0.85f, 1.0f);
         }
 
-        string? floorTex = ModManager.ResolveFile("Assets", "Scenes", "lobby_floor.png");
+        string? floorTex = _modManager.ResolveFile("Assets", "Scenes", "lobby_floor.png");
         if (floorTex != null)
         {
             var floorLayer = lobbyScene.AddLayer("lobby_floor", floorTex, "none", isForeground: false);
             floorLayer.Parallax = Vector2.One;
         }
 
-        string? platformTex = ModManager.ResolveFile("Assets", "Scenes", "lobby_platform.png");
+        string? platformTex = _modManager.ResolveFile("Assets", "Scenes", "lobby_platform.png");
         Vector3 offlineAccent = new Vector3(1.0f, 0.62f, 0.28f);
         Vector3 mainAccent = new Vector3(0.45f, 0.78f, 1.0f);
         Vector3 hatchAccent = new Vector3(0.35f, 1.0f, 0.65f);
@@ -117,17 +128,17 @@ public static class SceneManager
         LoadScene(lobbyScene);
     }
 
-    public static void LoadScene(Scene scene)
+    public void LoadScene(Scene scene)
     {
         CurrentScene?.Dispose();
         CurrentScene = scene;
     }
 
-    public static void DrawBackground(Vector2 cameraTarget) => CurrentScene?.DrawBackground(cameraTarget);
-    public static void DrawPlatforms() => CurrentScene?.DrawPlatforms();
-    public static void DrawForeground(Vector2 cameraTarget) => CurrentScene?.DrawForeground(cameraTarget);
+    public void DrawBackground(Vector2 cameraTarget) => CurrentScene?.DrawBackground(cameraTarget);
+    public void DrawPlatforms() => CurrentScene?.DrawPlatforms();
+    public void DrawForeground(Vector2 cameraTarget) => CurrentScene?.DrawForeground(cameraTarget);
 
-    public static void Dispose()
+    public void Dispose()
     {
         CurrentScene?.Dispose();
         CurrentScene = null;
@@ -135,41 +146,41 @@ public static class SceneManager
     }
 
 
-    public static SceneLayer? AddLayerFromLua(string name, string? texturePath = null, string? shaderId = null, bool isForeground = false)
+    public SceneLayer? AddLayerFromLua(string name, string? texturePath = null, string? shaderId = null, bool isForeground = false)
     {
         return CurrentScene?.AddLayer(name, texturePath, shaderId ?? "none", isForeground);
     }
 
-    public static SceneLayer? GetLayerFromLua(string name) => CurrentScene?.GetLayer(name);
+    public SceneLayer? GetLayerFromLua(string name) => CurrentScene?.GetLayer(name);
 
-    public static void SetLayerTextureFromLua(string layerName, string texturePath)
+    public void SetLayerTextureFromLua(string layerName, string texturePath)
     {
         CurrentScene?.GetLayer(layerName)?.LoadTexture(texturePath);
     }
 
-    public static void SetLayerShaderFromLua(string layerName, string shaderId)
+    public void SetLayerShaderFromLua(string layerName, string shaderId)
     {
         var layer = CurrentScene?.GetLayer(layerName);
         if (layer != null)
             layer.Material.ShaderId = string.IsNullOrEmpty(shaderId) ? "none" : shaderId;
     }
 
-    public static void SetLayerFloatFromLua(string layerName, string uniform, float value)
+    public void SetLayerFloatFromLua(string layerName, string uniform, float value)
     {
         CurrentScene?.GetLayer(layerName)?.Material.SetFloat(uniform, value);
     }
 
-    public static void SetLayerVec2FromLua(string layerName, string uniform, float x, float y)
+    public void SetLayerVec2FromLua(string layerName, string uniform, float x, float y)
     {
         CurrentScene?.GetLayer(layerName)?.Material.SetVec2(uniform, x, y);
     }
 
-    public static void SetLayerColorFromLua(string layerName, string uniform, float r, float g, float b)
+    public void SetLayerColorFromLua(string layerName, string uniform, float r, float g, float b)
     {
         CurrentScene?.GetLayer(layerName)?.Material.SetColor(uniform, r, g, b);
     }
 
-    public static void SetLayerTintFromLua(string layerName, int r, int g, int b, int a)
+    public void SetLayerTintFromLua(string layerName, int r, int g, int b, int a)
     {
         var layer = CurrentScene?.GetLayer(layerName);
         if (layer != null)

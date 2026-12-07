@@ -3,11 +3,13 @@ using Steamworks;
 
 public sealed class SteamIdentityProvider : IPlayerIdentityProvider
 {
+    private SteamManager SteamManager;
     private readonly AppConfig? _fallbackConfig;
 
-    public SteamIdentityProvider(AppConfig? fallbackConfig = null)
+    public SteamIdentityProvider(SteamWrapper steamWrapper, AppConfig? fallbackConfig = null)
     {
         _fallbackConfig = fallbackConfig;
+        SteamManager = steamWrapper.SteamManager;
     }
 
     public ulong SteamId
@@ -42,14 +44,21 @@ public sealed class SteamIdentityProvider : IPlayerIdentityProvider
     }
 }
 
-public static class SteamManager
+public class SteamManager
 {
-    public static bool IsInitialized { get; private set; }
-    public static ulong LocalSteamId { get; private set; }
-    public static string LocalPersonaName { get; private set; } = Environment.UserName;
-    public static string StatusMessage { get; private set; } = "STEAM OFFLINE (LOCAL MODE)";
+    public bool IsInitialized { get; private set; }
+    public ulong LocalSteamId { get; private set; }
+    public string LocalPersonaName { get; private set; } = Environment.UserName;
+    public string StatusMessage { get; private set; } = "STEAM OFFLINE (LOCAL MODE)";
+    private readonly SteamWrapper SteamWrapper;
+    
 
-    public static void Initialize()
+    public SteamManager(SteamWrapper steamWrapper)
+    {
+        SteamWrapper = steamWrapper;
+    }
+
+    public void Initialize()
     {
         if (IsInitialized) return;
 
@@ -69,11 +78,11 @@ public static class SteamManager
             StatusMessage = $"STEAM CONNECTED ({LocalPersonaName})";
 
             SteamNetworkingUtils.InitRelayNetworkAccess();
-            SteamNetTransport.Initialize();
-            SteamLobbyManager.Initialize();
-            SteamWorkshopManager.Initialize();
-            SteamLeaderboardSync.Initialize();
-            SteamRichPresence.Initialize();
+            SteamWrapper.NetTransport.Initialize();
+            SteamWrapper.LobbyManager.Initialize();
+            SteamWrapper.SteamWorkshopManager.Initialize();
+            SteamWrapper.LeaderboardSync.Initialize();
+            SteamWrapper.RichPresence.Initialize();
 
             Console.WriteLine($"[SteamManager] Initialized Steamworks for '{LocalPersonaName}' ({LocalSteamId}).");
         }
@@ -91,26 +100,26 @@ public static class SteamManager
         }
     }
 
-    public static void RunCallbacks()
+    public void RunCallbacks()
     {
         if (!IsInitialized) return;
 
         SteamAPI.RunCallbacks();
-        SteamLeaderboardSync.Pump();
-        SteamLobbyManager.Tick();
+        SteamWrapper.LeaderboardSync.Pump();
+        SteamWrapper.LobbyManager.Tick();
     }
 
-    public static void Shutdown()
+    public void Shutdown()
     {
         if (!IsInitialized) return;
 
         try
         {
-            SteamRichPresence.Clear();
-            SteamLobbyManager.Shutdown();
-            SteamWorkshopManager.Shutdown();
-            SteamNetTransport.Shutdown();
-            SteamLeaderboardSync.Shutdown();
+            SteamWrapper.RichPresence.Clear();
+            SteamWrapper.LobbyManager.Shutdown();
+            SteamWrapper.SteamWorkshopManager.Shutdown();
+            SteamWrapper.NetTransport.Shutdown();
+            SteamWrapper.LeaderboardSync.Shutdown();
             SteamAPI.Shutdown();
         }
         catch (Exception ex)

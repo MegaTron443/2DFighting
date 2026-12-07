@@ -5,6 +5,9 @@ using Raylib_cs;
 
 public class CharacterSelectScreen : IUIScreen
 {
+    private readonly EngineServices _services;
+    private SteamLobbyManager LobbyManager => _services.SteamWrapper.LobbyManager;
+
     private readonly List<Button> _buttons = new();
     private PaginatedRosterWidget? _p1Roster;
     private PaginatedRosterWidget? _p2Roster;
@@ -23,9 +26,14 @@ public class CharacterSelectScreen : IUIScreen
     private string _knownP1Key = "";
     private string _knownP2Key = "";
 
-    private static bool Is2v2Mode =>
-        string.Equals(EngineServices.Current?.Match.CurrentMatchMode, "2v2", StringComparison.OrdinalIgnoreCase) ||
-        (SteamLobbyManager.IsInMatchLobby && SteamLobbyManager.Is2v2Lobby);
+    public CharacterSelectScreen(EngineServices services)
+    {
+        _services = services;
+    }
+
+    private bool Is2v2Mode =>
+        string.Equals(_services.Match.CurrentMatchMode, "2v2", StringComparison.OrdinalIgnoreCase) ||
+        (LobbyManager.IsInMatchLobby && LobbyManager.Is2v2Lobby);
 
     public void Initialize()
     {
@@ -60,11 +68,11 @@ public class CharacterSelectScreen : IUIScreen
             AccentColor = new Vector3(0.75f, 0.45f, 1.0f)
         };
 
-        _p1Roster = new PaginatedRosterWidget(0.03f, 0.14f, 0.44f, 0.34f, columns: 4, rows: 2)
+        _p1Roster = new PaginatedRosterWidget(_services, 0.03f, 0.14f, 0.44f, 0.34f, columns: 4, rows: 2)
         {
             AccentColor = new Vector3(0.30f, 0.72f, 1.0f)
         };
-        _p2Roster = new PaginatedRosterWidget(0.53f, 0.14f, 0.44f, 0.34f, columns: 4, rows: 2)
+        _p2Roster = new PaginatedRosterWidget(_services, 0.53f, 0.14f, 0.44f, 0.34f, columns: 4, rows: 2)
         {
             AccentColor = new Vector3(1.0f, 0.35f, 0.35f)
         };
@@ -89,14 +97,14 @@ public class CharacterSelectScreen : IUIScreen
                 .Action(ctx =>
                 {
                     bool is2v2 = Is2v2Mode;
-                    if (SteamLobbyManager.IsInMatchLobby)
+                    if (LobbyManager.IsInMatchLobby)
                     {
-                        Player? localPlayer = SteamLobbyManager.LocalSlot == 0 ? ctx.Data.Player1 : ctx.Data.Player2;
+                        Player? localPlayer = LobbyManager.LocalSlot == 0 ? ctx.Data.Player1 : ctx.Data.Player2;
                         Character? localChar = localPlayer?.PrimaryCharacter;
                         Character? localPartner = localPlayer?.PartnerCharacter;
                         if (localChar == null || (is2v2 && localPartner == null)) return;
 
-                        SteamLobbyManager.SetLocalSelection(
+                        LobbyManager.SetLocalSelection(
                             localChar.CharacterId,
                             localChar.ScriptHash,
                             localChar.BaseScriptHash,
@@ -107,11 +115,11 @@ public class CharacterSelectScreen : IUIScreen
                             partnerBaseScriptHash: is2v2 ? localPartner!.BaseScriptHash : "",
                             partnerWorkshopId: is2v2 ? localPartner!.WorkshopId : 0UL);
 
-                        if (SteamLobbyManager.HandshakeState == ModHandshakeState.Verified &&
-                            SteamLobbyManager.PeerReady &&
-                            SteamLobbyManager.IsHost)
+                        if (LobbyManager.HandshakeState == ModHandshakeState.Verified &&
+                            LobbyManager.PeerReady &&
+                            LobbyManager.IsHost)
                         {
-                            SteamLobbyManager.TryRequestMatchStart();
+                            LobbyManager.TryRequestMatchStart();
                         }
                         return;
                     }
@@ -122,12 +130,9 @@ public class CharacterSelectScreen : IUIScreen
                     {
                         _p1PickSlot = 0;
                         _p2PickSlot = 0;
-                        SceneManager.LoadMatchScene();
-                        if (ctx.Data.Services != null)
-                            ctx.Data.Services.Match.ResetMatch(ctx.Data.Player1!, ctx.Data.Player2!, ctx.Data.Services.Projectiles);
-                        else
-                            PhysicsEngine.ResetMatch(ctx.Data.Player1!, ctx.Data.Player2!);
-                        ctx.Data.Services?.PruneUnusedCharacterSpriteSheets();
+                        _services.SceneManager.LoadMatchScene();
+                        _services.Match.ResetMatch(ctx.Data.Player1!, ctx.Data.Player2!, _services.Projectiles);
+                        _services.PruneUnusedCharacterSpriteSheets();
                         GameState.SetState(State.Playing);
                     }
                 })
@@ -142,8 +147,8 @@ public class CharacterSelectScreen : IUIScreen
                 {
                     _p1PickSlot = 0;
                     _p2PickSlot = 0;
-                    if (SteamLobbyManager.IsInMatchLobby)
-                        SteamLobbyManager.LeaveLobby();
+                    if (LobbyManager.IsInMatchLobby)
+                        LobbyManager.LeaveLobby();
                     GameState.SetState(State.MainMenu);
                 })
         );
@@ -151,29 +156,29 @@ public class CharacterSelectScreen : IUIScreen
 
     private void RefreshRosters()
     {
-        string[] fighters = EngineServices.Current?.FilteredFighters
-                         ?? EngineServices.Current?.AvailableFighters
-                         ?? GUIEngine.RosterIds;
+        string[] fighters = _services.FilteredFighters.Length > 0
+                         ? _services.FilteredFighters
+                         : _services.AvailableFighters;
 
-        bool isOnline = SteamLobbyManager.IsInMatchLobby;
-        if (!isOnline || SteamLobbyManager.LocalSlot == 0)
+        bool isOnline = LobbyManager.IsInMatchLobby;
+        if (!isOnline || LobbyManager.LocalSlot == 0)
             _p1Roster?.SetFighters(fighters, (id, ctx) => AssignFighter(ctx, slot: 0, id));
         else
             _p1Roster?.SetFighters(fighters, (_, _) => { });
 
-        if (!isOnline || SteamLobbyManager.LocalSlot == 1)
+        if (!isOnline || LobbyManager.LocalSlot == 1)
             _p2Roster?.SetFighters(fighters, (id, ctx) => AssignFighter(ctx, slot: 1, id));
         else
             _p2Roster?.SetFighters(fighters, (_, _) => { });
 
-        _knownCatalogVersion = ModManager.CatalogVersion;
+        _knownCatalogVersion = _services.ModManager.CatalogVersion;
         _knownIsOnline = isOnline;
-        _knownLocalSlot = SteamLobbyManager.LocalSlot;
+        _knownLocalSlot = LobbyManager.LocalSlot;
     }
 
     private void AssignFighter(ButtonContext ctx, int slot, string fighterId)
     {
-        if (SteamLobbyManager.IsInMatchLobby && slot != SteamLobbyManager.LocalSlot)
+        if (LobbyManager.IsInMatchLobby && slot != LobbyManager.LocalSlot)
             return;
 
         Player? target = slot == 0 ? ctx.Data.Player1 : ctx.Data.Player2;
@@ -200,11 +205,11 @@ public class CharacterSelectScreen : IUIScreen
                 target.SetPartnerCharacter(partner);
             }
 
-            if (SteamLobbyManager.IsInMatchLobby && target.PrimaryCharacter != null)
+            if (LobbyManager.IsInMatchLobby && target.PrimaryCharacter != null)
             {
                 Character pChar = target.PrimaryCharacter;
                 Character? partChar = target.PartnerCharacter;
-                SteamLobbyManager.SetLocalSelection(
+                LobbyManager.SetLocalSelection(
                     pChar.CharacterId,
                     pChar.ScriptHash,
                     pChar.BaseScriptHash,
@@ -221,9 +226,9 @@ public class CharacterSelectScreen : IUIScreen
         Character character = ctx.Data.LuaEngine.CreateCharacter(fighterId, slot: slot);
         target.ChangeCharacter(character);
 
-        if (SteamLobbyManager.IsInMatchLobby)
+        if (LobbyManager.IsInMatchLobby)
         {
-            SteamLobbyManager.SetLocalSelection(
+            LobbyManager.SetLocalSelection(
                 character.CharacterId,
                 character.ScriptHash,
                 character.BaseScriptHash,
@@ -309,9 +314,9 @@ public class CharacterSelectScreen : IUIScreen
 
     public void Update(ButtonContext context)
     {
-        if (_knownCatalogVersion != ModManager.CatalogVersion ||
-            _knownIsOnline != SteamLobbyManager.IsInMatchLobby ||
-            _knownLocalSlot != SteamLobbyManager.LocalSlot)
+        if (_knownCatalogVersion != _services.ModManager.CatalogVersion ||
+            _knownIsOnline != LobbyManager.IsInMatchLobby ||
+            _knownLocalSlot != LobbyManager.LocalSlot)
         {
             RefreshRosters();
         }
@@ -342,9 +347,9 @@ public class CharacterSelectScreen : IUIScreen
             }
         }
 
-        if (SteamLobbyManager.IsInMatchLobby)
+        if (LobbyManager.IsInMatchLobby)
         {
-            if (SteamLobbyManager.LocalSlot == 0)
+            if (LobbyManager.LocalSlot == 0)
             {
                 if (is2v2)
                 {
@@ -364,12 +369,12 @@ public class CharacterSelectScreen : IUIScreen
             }
 
             // Auto-launch once host & guest are both ready and mod hash is verified
-            if (SteamLobbyManager.IsHost &&
-                SteamLobbyManager.LocalReady &&
-                SteamLobbyManager.PeerReady &&
-                SteamLobbyManager.HandshakeState == ModHandshakeState.Verified)
+            if (LobbyManager.IsHost &&
+                LobbyManager.LocalReady &&
+                LobbyManager.PeerReady &&
+                LobbyManager.HandshakeState == ModHandshakeState.Verified)
             {
-                SteamLobbyManager.TryRequestMatchStart();
+                LobbyManager.TryRequestMatchStart();
             }
         }
         else
@@ -389,9 +394,9 @@ public class CharacterSelectScreen : IUIScreen
         _p2DescPanel?.Update(context);
         SyncDescriptionPanels(context.Data);
 
-        if (_buttons.Count > 0 && SteamLobbyManager.IsInMatchLobby)
+        if (_buttons.Count > 0 && LobbyManager.IsInMatchLobby)
         {
-            _buttons[0].Text = SteamLobbyManager.LocalReady ? "READY (WAITING...)" : "LOCK IN / READY";
+            _buttons[0].Text = LobbyManager.LocalReady ? "READY (WAITING...)" : "LOCK IN / READY";
         }
         else if (_buttons.Count > 0)
         {
@@ -415,27 +420,28 @@ public class CharacterSelectScreen : IUIScreen
         string p1Name;
         string p2Name;
 
-        if (SteamLobbyManager.IsInMatchLobby)
+        if (LobbyManager.IsInMatchLobby)
         {
+            string localPersona = _services.SteamWrapper.SteamManager.LocalPersonaName;
             if (is2v2)
             {
-                p1Name = SteamLobbyManager.LocalSlot == 0
-                    ? $"{SteamManager.LocalPersonaName}: {data.Player1?.PrimaryCharacter?.Name ?? "?"} + {data.Player1?.PartnerCharacter?.Name ?? "?"}"
-                    : $"{SteamLobbyManager.PeerPersonaName}: {FormatPeerPair(SteamLobbyManager.PeerCharId, SteamLobbyManager.PeerPartnerCharId)}";
+                p1Name = LobbyManager.LocalSlot == 0
+                    ? $"{localPersona}: {data.Player1?.PrimaryCharacter?.Name ?? "?"} + {data.Player1?.PartnerCharacter?.Name ?? "?"}"
+                    : $"{LobbyManager.PeerPersonaName}: {FormatPeerPair(LobbyManager.PeerCharId, LobbyManager.PeerPartnerCharId)}";
 
-                p2Name = SteamLobbyManager.LocalSlot == 1
-                    ? $"{SteamManager.LocalPersonaName}: {data.Player2?.PrimaryCharacter?.Name ?? "?"} + {data.Player2?.PartnerCharacter?.Name ?? "?"}"
-                    : $"{SteamLobbyManager.PeerPersonaName}: {FormatPeerPair(SteamLobbyManager.PeerCharId, SteamLobbyManager.PeerPartnerCharId)}";
+                p2Name = LobbyManager.LocalSlot == 1
+                    ? $"{localPersona}: {data.Player2?.PrimaryCharacter?.Name ?? "?"} + {data.Player2?.PartnerCharacter?.Name ?? "?"}"
+                    : $"{LobbyManager.PeerPersonaName}: {FormatPeerPair(LobbyManager.PeerCharId, LobbyManager.PeerPartnerCharId)}";
             }
             else
             {
-                p1Name = SteamLobbyManager.LocalSlot == 0
-                    ? $"{SteamManager.LocalPersonaName}: {data.Player1?.CurrentCharacter?.Name ?? "Selecting"}"
-                    : $"{SteamLobbyManager.PeerPersonaName}: {(!string.IsNullOrEmpty(SteamLobbyManager.PeerCharId) ? SteamLobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
+                p1Name = LobbyManager.LocalSlot == 0
+                    ? $"{localPersona}: {data.Player1?.CurrentCharacter?.Name ?? "Selecting"}"
+                    : $"{LobbyManager.PeerPersonaName}: {(!string.IsNullOrEmpty(LobbyManager.PeerCharId) ? LobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
 
-                p2Name = SteamLobbyManager.LocalSlot == 1
-                    ? $"{SteamManager.LocalPersonaName}: {data.Player2?.CurrentCharacter?.Name ?? "Selecting"}"
-                    : $"{SteamLobbyManager.PeerPersonaName}: {(!string.IsNullOrEmpty(SteamLobbyManager.PeerCharId) ? SteamLobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
+                p2Name = LobbyManager.LocalSlot == 1
+                    ? $"{localPersona}: {data.Player2?.CurrentCharacter?.Name ?? "Selecting"}"
+                    : $"{LobbyManager.PeerPersonaName}: {(!string.IsNullOrEmpty(LobbyManager.PeerCharId) ? LobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
             }
         }
         else if (is2v2)
@@ -449,8 +455,8 @@ public class CharacterSelectScreen : IUIScreen
             p2Name = data.Player2?.CurrentCharacter?.Name ?? "None";
         }
 
-        Raylib.DrawText(SteamLobbyManager.IsInMatchLobby ? $"P1 - {p1Name}" : $"P1: {p1Name}", (int)(sw * 0.03f), (int)(sh * 0.068f), infoSize, Color.DARKBLUE);
-        Raylib.DrawText(SteamLobbyManager.IsInMatchLobby ? $"P2 - {p2Name}" : $"P2: {p2Name}", (int)(sw * 0.53f), (int)(sh * 0.068f), infoSize, Color.MAROON);
+        Raylib.DrawText(LobbyManager.IsInMatchLobby ? $"P1 - {p1Name}" : $"P1: {p1Name}", (int)(sw * 0.03f), (int)(sh * 0.068f), infoSize, Color.DARKBLUE);
+        Raylib.DrawText(LobbyManager.IsInMatchLobby ? $"P2 - {p2Name}" : $"P2: {p2Name}", (int)(sw * 0.53f), (int)(sh * 0.068f), infoSize, Color.MAROON);
 
         if (is2v2)
         {
@@ -463,9 +469,9 @@ public class CharacterSelectScreen : IUIScreen
         _p1Roster?.Draw();
         _p2Roster?.Draw();
 
-        if (SteamLobbyManager.IsInMatchLobby)
+        if (LobbyManager.IsInMatchLobby)
         {
-            float oppXPct = SteamLobbyManager.LocalSlot == 0 ? 0.53f : 0.03f;
+            float oppXPct = LobbyManager.LocalSlot == 0 ? 0.53f : 0.03f;
             float lockYPct = is2v2 ? 0.104f : 0.14f;
             float lockHPct = 0.48f - lockYPct;
             Rectangle oppLockRect = UIRenderer.GetPctRect(oppXPct, lockYPct, 0.44f, lockHPct);
@@ -493,9 +499,9 @@ public class CharacterSelectScreen : IUIScreen
         bool p1Ready = data.Player1?.PrimaryCharacter != null && (!is2v2 || data.Player1?.PartnerCharacter != null);
         bool p2Ready = data.Player2?.PrimaryCharacter != null && (!is2v2 || data.Player2?.PartnerCharacter != null);
 
-        if (SteamLobbyManager.IsInMatchLobby)
+        if (LobbyManager.IsInMatchLobby)
         {
-            Color badgeCol = SteamLobbyManager.HandshakeState switch
+            Color badgeCol = LobbyManager.HandshakeState switch
             {
                 ModHandshakeState.Verified        => Color.DARKGREEN,
                 ModHandshakeState.MismatchBlocked => Color.RED,
@@ -503,15 +509,15 @@ public class CharacterSelectScreen : IUIScreen
                 _                                 => Color.DARKBLUE
             };
 
-            string handshakeLabel = SteamLobbyManager.HandshakeState.ToString().ToUpperInvariant();
-            ulong syncWsId = SteamLobbyManager.ActiveSyncWorkshopId;
-            if (SteamLobbyManager.HandshakeState == ModHandshakeState.SyncingMod && syncWsId != 0UL)
+            string handshakeLabel = LobbyManager.HandshakeState.ToString().ToUpperInvariant();
+            ulong syncWsId = LobbyManager.ActiveSyncWorkshopId;
+            if (LobbyManager.HandshakeState == ModHandshakeState.SyncingMod && syncWsId != 0UL)
             {
-                int pct = (int)Math.Round(SteamWorkshopManager.GetDownloadProgress(syncWsId) * 100f);
+                int pct = (int)Math.Round(_services.SteamWrapper.SteamWorkshopManager.GetDownloadProgress(syncWsId) * 100f);
                 handshakeLabel = $"SYNCING WORKSHOP MOD ({pct}%)";
             }
 
-            string statusMsg = $"STEAM HANDSHAKE: {handshakeLabel}  |  {SteamLobbyManager.StatusText}";
+            string statusMsg = $"STEAM HANDSHAKE: {handshakeLabel}  |  {LobbyManager.StatusText}";
             int fontPx = Math.Max(13, (int)(sh * 0.022f));
             int swText = Raylib.MeasureText(statusMsg, fontPx);
             Raylib.DrawText(statusMsg, (sw - swText) / 2, (int)(sh * 0.758f), fontPx, badgeCol);

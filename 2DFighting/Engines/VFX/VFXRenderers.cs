@@ -47,7 +47,7 @@ public sealed class ShaderQuadVFXRenderer : IVFXRenderer
 
     public void Draw(in VFXRenderContext ctx)
     {
-        if (!ShaderManager.BeginShader(_shaderId, out Shader shader))
+        if (!ctx.Shaders.BeginShader(_shaderId, out Shader shader))
             return;
 
         VFXInstance vfx = ctx.Instance;
@@ -57,17 +57,17 @@ public sealed class ShaderQuadVFXRenderer : IVFXRenderer
         Vector2 origin = new Vector2(size * 0.5f, size * 0.5f);
         float rot = vfx.FacingRight ? vfx.RotationDeg : -vfx.RotationDeg;
 
-        ShaderManager.SetFloat(shader, "u_Progress", ctx.Progress);
-        ShaderManager.SetFloat(shader, "u_FlipX", 0f);
-        ShaderManager.SetFloat(shader, "u_Reverse", 0f);
-        ShaderManager.SetVec3(shader, "u_AccentColor", new Vector3(
+        ctx.Shaders.SetFloat(shader, "u_Progress", ctx.Progress);
+        ctx.Shaders.SetFloat(shader, "u_FlipX", 0f);
+        ctx.Shaders.SetFloat(shader, "u_Reverse", 0f);
+        ctx.Shaders.SetVec3(shader, "u_AccentColor", new Vector3(
             vfx.PrimaryColor.r / 255f,
             vfx.PrimaryColor.g / 255f,
             vfx.PrimaryColor.b / 255f
         ));
 
         Raylib.DrawTexturePro(SharedTextures.WhitePixel, src, dst, origin, rot, Color.WHITE);
-        ShaderManager.EndShader();
+        ctx.Shaders.EndShader();
     }
 }
 

@@ -2,24 +2,32 @@ using System;
 using System.Collections.Generic;
 using Steamworks;
 
-public static class SteamLeaderboardSync
+public class SteamLeaderboardSync
 {
     private readonly record struct PendingUpload(
         string BoardName,
         int Score,
         ELeaderboardUploadScoreMethod UploadMethod);
 
-    private static readonly object _queueLock = new();
-    private static readonly Queue<PendingUpload> _pendingUploads = new();
-    private static readonly Dictionary<string, SteamLeaderboard_t> _boardHandles = new(StringComparer.Ordinal);
+    private readonly SteamWrapper _steamWrapper;
+    private SteamManager SteamManager => _steamWrapper.SteamManager;
 
-    private static CallResult<LeaderboardFindResult_t>? _findResult;
-    private static CallResult<LeaderboardScoreUploaded_t>? _uploadResult;
-    private static PendingUpload? _inFlight;
-    private static bool _waitingForFind;
-    private static bool _waitingForUpload;
+    private readonly object _queueLock = new();
+    private readonly Queue<PendingUpload> _pendingUploads = new();
+    private readonly Dictionary<string, SteamLeaderboard_t> _boardHandles = new(StringComparer.Ordinal);
 
-    public static void Initialize()
+    private CallResult<LeaderboardFindResult_t>? _findResult;
+    private CallResult<LeaderboardScoreUploaded_t>? _uploadResult;
+    private PendingUpload? _inFlight;
+    private bool _waitingForFind;
+    private bool _waitingForUpload;
+
+    public SteamLeaderboardSync(SteamWrapper steamWrapper)
+    {
+        _steamWrapper = steamWrapper;
+    }
+
+    public void Initialize()
     {
         if (!SteamManager.IsInitialized) return;
 
@@ -27,7 +35,7 @@ public static class SteamLeaderboardSync
         _uploadResult = CallResult<LeaderboardScoreUploaded_t>.Create(OnScoreUploaded);
     }
 
-    public static void Shutdown()
+    public void Shutdown()
     {
         lock (_queueLock)
         {
@@ -44,7 +52,7 @@ public static class SteamLeaderboardSync
         _uploadResult = null;
     }
 
-    public static void EnqueueIfLocalPlayer(LeaderboardEntry? entry)
+    public void EnqueueIfLocalPlayer(LeaderboardEntry? entry)
     {
         if (entry == null || !SteamManager.IsInitialized) return;
         if (entry.SteamId == 0UL || entry.SteamId != SteamManager.LocalSteamId) return;
@@ -69,7 +77,7 @@ public static class SteamLeaderboardSync
         }
     }
 
-    public static void Pump()
+    public void Pump()
     {
         if (!SteamManager.IsInitialized) return;
 
@@ -111,7 +119,7 @@ public static class SteamLeaderboardSync
         }
     }
 
-    private static void OnLeaderboardFound(LeaderboardFindResult_t callback, bool ioFailure)
+    private void OnLeaderboardFound(LeaderboardFindResult_t callback, bool ioFailure)
     {
         PendingUpload? current;
         lock (_queueLock)
@@ -137,7 +145,7 @@ public static class SteamLeaderboardSync
         _uploadResult?.Set(uploadCall);
     }
 
-    private static void OnScoreUploaded(LeaderboardScoreUploaded_t callback, bool ioFailure)
+    private void OnScoreUploaded(LeaderboardScoreUploaded_t callback, bool ioFailure)
     {
         lock (_queueLock)
         {

@@ -59,6 +59,8 @@ public class CharacterRenderer
 
     public void SortParts() => _sortedParts.Sort((a, b) => a.ZOrder.CompareTo(b.ZOrder));
 
+    internal ModManager? ModManager { get; set; }
+
     public void SetPartVisible(string partName, bool visible)
     {
         if (Parts.TryGetValue(partName, out var part))
@@ -83,7 +85,7 @@ public class CharacterRenderer
             return;
         }
 
-        string? resolved = ModManager.ResolveFile(relativePath);
+        string? resolved = ModManager?.ResolveFile(relativePath);
         if (resolved != null && System.IO.File.Exists(resolved))
         {
             part.TexturePath = resolved;
@@ -188,30 +190,30 @@ public class CharacterRenderer
         }
     }
 
-    public void Draw(Character character, Player p, AfterimageSystem afterimages, float alpha)
+    public void Draw(Character character, Player p, AfterimageSystem afterimages, float alpha, ShaderManager shaders)
     {
         Rectangle hurtbox = p.GetRenderHurtbox(alpha);
-        DrawGroundShadow(character, hurtbox);
+        DrawGroundShadow(character, hurtbox, shaders);
         afterimages.Draw(this, character);
 
         if (HasCompoundParts)
         {
-            DrawCompoundParts(character, p, hurtbox);
+            DrawCompoundParts(character, p, hurtbox, shaders);
         }
         else if (HasSpriteSheet)
         {
-            DrawBaseSprite(character, p, hurtbox);
+            DrawBaseSprite(character, p, hurtbox, shaders);
         }
 
         if (Character.ShowDebugBoxes || (!HasSpriteSheet && !HasCompoundParts))
         {
-            DrawDebugOrFallback(character, p, hurtbox, alpha);
+            DrawDebugOrFallback(character, p, hurtbox, alpha, shaders);
         }
     }
 
-    private static void DrawGroundShadow(Character character, Rectangle hurtbox)
+    private static void DrawGroundShadow(Character character, Rectangle hurtbox, ShaderManager shaders)
     {
-        ShaderManager.EndShader();
+        shaders.EndShader();
         float groundY = PhysicsEngine.GetEffectiveGroundY(new Vector2(hurtbox.CenterX(), hurtbox.CenterY()));
         float feetY = hurtbox.y + hurtbox.height;
         float heightAboveGround = MathF.Max(0f, feetY < groundY ? groundY - feetY : 0f);
@@ -237,7 +239,7 @@ public class CharacterRenderer
         );
     }
 
-    private void DrawCompoundParts(Character character, Player p, Rectangle hurtbox)
+    private void DrawCompoundParts(Character character, Player p, Rectangle hurtbox, ShaderManager shaders)
     {
         var kf = character.Animator.GetCurrentKeyframe(character.Animations);
         int atlasFrame = character.Animator.GetAtlasFrameIndex(character.Animations);
@@ -271,7 +273,7 @@ public class CharacterRenderer
                 partH
             );
 
-            bool shaderStarted = part.Material.Begin();
+            bool shaderStarted = part.Material.Begin(shaders);
 
             Texture2D? texToUse = part.Texture ?? (SpriteSheet.HasValue && !part.IsSocketProp ? SpriteSheet : null);
             if (texToUse is { id: > 0 } validTex)
@@ -286,10 +288,10 @@ public class CharacterRenderer
                 }
             }
 
-            part.Material.End(shaderStarted, keepShaderBound: true);
+            part.Material.End(shaders, shaderStarted, keepShaderBound: true);
         }
 
-        ShaderManager.EndShader();
+        shaders.EndShader();
     }
 
     private static void DrawSinglePartTexture(Character character, Texture2D tex, bool facingRight, Rectangle partDest, Color tint, float rotationDeg, bool isSocket)
@@ -329,15 +331,15 @@ public class CharacterRenderer
         Raylib.DrawTexturePro(tex, srcRect, destRect, origin, rotationDeg, tint);
     }
 
-    private void DrawBaseSprite(Character character, Player p, Rectangle hurtbox)
+    private void DrawBaseSprite(Character character, Player p, Rectangle hurtbox, ShaderManager shaders)
     {
-        bool shaderStarted = BaseMaterial.Begin();
+        bool shaderStarted = BaseMaterial.Begin(shaders);
         Color tint = p.IsInvulnerable ? Color.SKYBLUE : (p.IsInHitstun ? Color.ORANGE : Color.WHITE);
         DrawAtlasSprite(character, SpriteSheet!.Value, character.Animator.GetAtlasFrameIndex(character.Animations), p.FacingRight, hurtbox, tint);
-        BaseMaterial.End(shaderStarted);
+        BaseMaterial.End(shaders, shaderStarted);
     }
 
-    private void DrawDebugOrFallback(Character character, Player p, Rectangle hurtbox, float alpha)
+    private void DrawDebugOrFallback(Character character, Player p, Rectangle hurtbox, float alpha, ShaderManager shaders)
     {
         Color primary = character.PrimaryColor;
         Color tintBase = p.FacingRight
@@ -353,9 +355,9 @@ public class CharacterRenderer
             bodyColor.a = DebugOverlayAlpha;
         }
 
-        bool shaderStarted = !HasCompoundParts && BaseMaterial.Begin();
+        bool shaderStarted = !HasCompoundParts && BaseMaterial.Begin(shaders);
         Raylib.DrawRectangleRec(hurtbox, bodyColor);
-        BaseMaterial.End(shaderStarted);
+        BaseMaterial.End(shaders, shaderStarted);
 
         if (character.IsHyperArmorActive)
         {

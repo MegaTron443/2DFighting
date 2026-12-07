@@ -73,6 +73,7 @@ public sealed class LeaderboardOverlay : IDisposable
         LeaderboardSortMode.Diversity
     };
 
+    private readonly EngineServices _services;
     private readonly Button _vanillaTabButton;
     private readonly Button _vanillaAndModsTabButton;
     private readonly Button _modsOnlyTabButton;
@@ -107,8 +108,9 @@ public sealed class LeaderboardOverlay : IDisposable
     public bool IsOpen { get; private set; }
     public bool CapturesPointer => IsOpen;
 
-    public LeaderboardOverlay()
+    public LeaderboardOverlay(EngineServices services)
     {
+        _services = services;
         _vanillaTabButton = new Button(0.135f, 0.195f, 0.17f, 0.044f, "VANILLA ONLY", _ => SelectFilter(ModFilterMode.VanillaOnly))
         {
             FontSizePct = 0.016f,
@@ -386,8 +388,8 @@ public sealed class LeaderboardOverlay : IDisposable
 
     private void RefreshCacheIfNeeded(bool forcePills, bool forceRows)
     {
-        int dbVersion = LeaderboardDatabase.Version;
-        int catalogVersion = ModManager.CatalogVersion;
+        int dbVersion = _services.LeaderboardDatabase.Version;
+        int catalogVersion = _services.ModManager.CatalogVersion;
 
         bool pillsNeedRebuild = forcePills ||
                                 dbVersion != _cachedVersion ||
@@ -416,7 +418,7 @@ public sealed class LeaderboardOverlay : IDisposable
         _cachedSortMode = _sortMode;
         _rows.Clear();
 
-        List<LeaderboardEntry> entries = LeaderboardDatabase.GetTopEntries(
+        List<LeaderboardEntry> entries = _services.LeaderboardDatabase.GetTopEntries(
             _selectedFilter,
             _selectedCharacterId,
             _sortMode,
@@ -457,7 +459,7 @@ public sealed class LeaderboardOverlay : IDisposable
                 rowColor: e.SteamId != 0 ? Color.RAYWHITE : new Color(220, 232, 248, 255)));
         }
 
-        int recentCount = LeaderboardDatabase.GetRecentMatches(2000).Count;
+        int recentCount = _services.LeaderboardDatabase.GetRecentMatches(2000).Count;
         string entryWord = _rows.Count == 1 ? "RANKED ENTRY" : "RANKED ENTRIES";
         string charLabel = string.Equals(_selectedCharacterId, "ALL", StringComparison.OrdinalIgnoreCase)
             ? "ALL FIGHTERS"
@@ -471,9 +473,9 @@ public sealed class LeaderboardOverlay : IDisposable
         DisposeCharacterPills();
 
         _availableCharacters.Clear();
-        string[] modFighters = ModManager.GetFilteredFighters(_selectedFilter);
+        string[] modFighters = _services.ModManager.GetFilteredFighters(_selectedFilter);
         AddUniqueCharacters(_availableCharacters, modFighters);
-        List<string> dbFighters = LeaderboardDatabase.GetDistinctCharacterIds(_selectedFilter);
+        List<string> dbFighters = _services.LeaderboardDatabase.GetDistinctCharacterIds(_selectedFilter);
         AddUniqueCharacters(_availableCharacters, dbFighters);
 
         if (!string.Equals(_selectedCharacterId, "ALL", StringComparison.OrdinalIgnoreCase) &&

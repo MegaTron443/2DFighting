@@ -31,8 +31,15 @@ public readonly record struct PendingOnlineMatchStart(
     int InputDelayFrames,
     bool RollbackEnabled);
 
-public static class SteamLobbyManager
+public class SteamLobbyManager
 {
+    private readonly SteamWrapper _steamWrapper;
+    private readonly EngineServices _services;
+    private SteamManager SteamManager => _steamWrapper.SteamManager;
+    private SteamNetTransport NetTransport => _steamWrapper.NetTransport;
+    private SteamWorkshopManager WorkshopManager => _steamWrapper.SteamWorkshopManager;
+    private ModManager ModManager => _services.ModManager;
+
     private const string LobbyKeyGame = "game";
     private const string LobbyKeyMode = "mode";
     private const string LobbyKeyModFilter = "mod_filter";
@@ -61,74 +68,80 @@ public static class SteamLobbyManager
         public int ReceivedCount;
     }
 
-    private static CallResult<LobbyMatchList_t>? _lobbyMatchListCall;
-    private static CallResult<LobbyCreated_t>? _lobbyCreatedCall;
-    private static Callback<LobbyEnter_t>? _lobbyEnterCallback;
-    private static Callback<LobbyDataUpdate_t>? _lobbyDataUpdateCallback;
-    private static Callback<LobbyChatUpdate_t>? _lobbyChatUpdateCallback;
-    private static Callback<GameLobbyJoinRequested_t>? _joinRequestedCallback;
+    private CallResult<LobbyMatchList_t>? _lobbyMatchListCall;
+    private CallResult<LobbyCreated_t>? _lobbyCreatedCall;
+    private Callback<LobbyEnter_t>? _lobbyEnterCallback;
+    private Callback<LobbyDataUpdate_t>? _lobbyDataUpdateCallback;
+    private Callback<LobbyChatUpdate_t>? _lobbyChatUpdateCallback;
+    private Callback<GameLobbyJoinRequested_t>? _joinRequestedCallback;
 
-    private static CSteamID _currentLobby = CSteamID.Nil;
-    private static IncomingModTransfer? _activeModTransfer;
-    private static float _modRequestCooldown = 0f;
-    private static int _modRequestAttempts = 0;
-    private static float _hostSessionPingCooldown = 0f;
-    private static bool _joiningViaFriendInvite = false;
-    private static ulong _pendingWorkshopDownloadId = 0UL;
-    private static readonly HashSet<ulong> _completedWorkshopDownloadIds = new();
-    private static bool _activeModRequestIsPartner = false;
-    private static string _activeModRequestCharId = "";
-    private static string _activeModRequestHash = "";
+    private CSteamID _currentLobby = CSteamID.Nil;
+    private IncomingModTransfer? _activeModTransfer;
+    private float _modRequestCooldown = 0f;
+    private int _modRequestAttempts = 0;
+    private float _hostSessionPingCooldown = 0f;
+    private bool _joiningViaFriendInvite = false;
+    private ulong _pendingWorkshopDownloadId = 0UL;
+    private readonly HashSet<ulong> _completedWorkshopDownloadIds = new();
+    private bool _activeModRequestIsPartner = false;
+    private string _activeModRequestCharId = "";
+    private string _activeModRequestHash = "";
 
-    public static LobbySearchState State { get; private set; } = LobbySearchState.Idle;
-    public static ModHandshakeState HandshakeState { get; private set; } = ModHandshakeState.Pending;
-    public static string QueuedMode { get; private set; } = "1v1";
-    public static bool Is2v2Lobby => string.Equals(QueuedMode, "2v2", StringComparison.OrdinalIgnoreCase);
-    public static ModFilterMode LobbyModFilter { get; private set; } = ModFilterMode.VanillaAndMods;
-    public static bool LobbyGaEnabled { get; private set; } = true;
-    public static bool IsPrivateOrFriendsLobby { get; private set; }
-    public static string StatusText { get; private set; } = "";
+    public SteamLobbyManager(SteamWrapper steamWrapper, EngineServices services)
+    {
+        _steamWrapper = steamWrapper;
+        _services = services;
+    }
 
-    public static ulong CurrentLobbyId => _currentLobby.IsValid() ? _currentLobby.m_SteamID : 0UL;
-    public static bool IsInMatchLobby => SteamManager.IsInitialized && _currentLobby.IsValid() && CurrentLobbyId != 0UL;
-    public static bool IsHost { get; private set; }
-    public static int LocalSlot { get; private set; }
-    public static int PeerSlot => LocalSlot == 0 ? 1 : 0;
+    public LobbySearchState State { get; private set; } = LobbySearchState.Idle;
+    public ModHandshakeState HandshakeState { get; private set; } = ModHandshakeState.Pending;
+    public string QueuedMode { get; private set; } = "1v1";
+    public bool Is2v2Lobby => string.Equals(QueuedMode, "2v2", StringComparison.OrdinalIgnoreCase);
+    public ModFilterMode LobbyModFilter { get; private set; } = ModFilterMode.VanillaAndMods;
+    public bool LobbyGaEnabled { get; private set; } = true;
+    public bool IsPrivateOrFriendsLobby { get; private set; }
+    public string StatusText { get; private set; } = "";
 
-    public static ulong PeerSteamId { get; private set; }
-    public static string PeerPersonaName { get; private set; } = "Opponent";
+    public ulong CurrentLobbyId => _currentLobby.IsValid() ? _currentLobby.m_SteamID : 0UL;
+    public bool IsInMatchLobby => SteamManager.IsInitialized && _currentLobby.IsValid() && CurrentLobbyId != 0UL;
+    public bool IsHost { get; private set; }
+    public int LocalSlot { get; private set; }
+    public int PeerSlot => LocalSlot == 0 ? 1 : 0;
 
-    public static string LocalCharId { get; private set; } = "";
-    public static string LocalScriptHash { get; private set; } = "";
-    public static string LocalBaseScriptHash { get; private set; } = "";
-    public static bool LocalReady { get; private set; }
-    public static ulong LocalWorkshopId { get; private set; }
-    public static string LocalPartnerCharId { get; private set; } = "";
-    public static string LocalPartnerScriptHash { get; private set; } = "";
-    public static string LocalPartnerBaseScriptHash { get; private set; } = "";
-    public static ulong LocalPartnerWorkshopId { get; private set; }
+    public ulong PeerSteamId { get; private set; }
+    public string PeerPersonaName { get; private set; } = "Opponent";
 
-    public static string PeerCharId { get; private set; } = "";
-    public static string PeerScriptHash { get; private set; } = "";
-    public static string PeerBaseScriptHash { get; private set; } = "";
-    public static bool PeerReady { get; private set; }
-    public static bool PeerGaEnabled { get; private set; } = true;
-    public static ulong PeerWorkshopId { get; private set; }
-    public static string PeerPartnerCharId { get; private set; } = "";
-    public static string PeerPartnerScriptHash { get; private set; } = "";
-    public static string PeerPartnerBaseScriptHash { get; private set; } = "";
-    public static ulong PeerPartnerWorkshopId { get; private set; }
-    public static ulong ActiveSyncWorkshopId { get; private set; }
+    public string LocalCharId { get; private set; } = "";
+    public string LocalScriptHash { get; private set; } = "";
+    public string LocalBaseScriptHash { get; private set; } = "";
+    public bool LocalReady { get; private set; }
+    public ulong LocalWorkshopId { get; private set; }
+    public string LocalPartnerCharId { get; private set; } = "";
+    public string LocalPartnerScriptHash { get; private set; } = "";
+    public string LocalPartnerBaseScriptHash { get; private set; } = "";
+    public ulong LocalPartnerWorkshopId { get; private set; }
 
-    public static string? PeerCustomScriptPath { get; private set; }
-    public static CharacterBalanceGenome? PeerCustomBalanceGenome { get; private set; }
-    public static string? PeerPartnerCustomScriptPath { get; private set; }
-    public static CharacterBalanceGenome? PeerPartnerCustomBalanceGenome { get; private set; }
+    public string PeerCharId { get; private set; } = "";
+    public string PeerScriptHash { get; private set; } = "";
+    public string PeerBaseScriptHash { get; private set; } = "";
+    public bool PeerReady { get; private set; }
+    public bool PeerGaEnabled { get; private set; } = true;
+    public ulong PeerWorkshopId { get; private set; }
+    public string PeerPartnerCharId { get; private set; } = "";
+    public string PeerPartnerScriptHash { get; private set; } = "";
+    public string PeerPartnerBaseScriptHash { get; private set; } = "";
+    public ulong PeerPartnerWorkshopId { get; private set; }
+    public ulong ActiveSyncWorkshopId { get; private set; }
 
-    public static bool ShouldEnterCharacterSelect { get; private set; }
-    public static PendingOnlineMatchStart? PendingStart { get; private set; }
+    public string? PeerCustomScriptPath { get; private set; }
+    public CharacterBalanceGenome? PeerCustomBalanceGenome { get; private set; }
+    public string? PeerPartnerCustomScriptPath { get; private set; }
+    public CharacterBalanceGenome? PeerPartnerCustomBalanceGenome { get; private set; }
 
-    public static void Initialize()
+    public bool ShouldEnterCharacterSelect { get; private set; }
+    public PendingOnlineMatchStart? PendingStart { get; private set; }
+
+    public void Initialize()
     {
         if (!SteamManager.IsInitialized) return;
 
@@ -140,7 +153,7 @@ public static class SteamLobbyManager
         _joinRequestedCallback = Callback<GameLobbyJoinRequested_t>.Create(OnGameLobbyJoinRequested);
     }
 
-    public static void Shutdown()
+    public void Shutdown()
     {
         LeaveLobby();
         _lobbyMatchListCall?.Dispose();
@@ -157,10 +170,10 @@ public static class SteamLobbyManager
         _joinRequestedCallback = null;
     }
 
-    public static void ConsumeEnterCharacterSelectFlag() => ShouldEnterCharacterSelect = false;
-    public static void ConsumePendingStart() => PendingStart = null;
+    public void ConsumeEnterCharacterSelectFlag() => ShouldEnterCharacterSelect = false;
+    public void ConsumePendingStart() => PendingStart = null;
 
-    public static bool IsPeerAuthorized(ulong steamId)
+    public bool IsPeerAuthorized(ulong steamId)
     {
         if (!IsInMatchLobby || steamId == 0UL) return false;
         if (steamId == PeerSteamId) return true;
@@ -174,7 +187,7 @@ public static class SteamLobbyManager
         return false;
     }
 
-    public static void StartMatchmaking(string mode, ModFilterMode filter, bool gaEnabled)
+    public void StartMatchmaking(string mode, ModFilterMode filter, bool gaEnabled)
     {
         if (!SteamManager.IsInitialized)
         {
@@ -202,11 +215,11 @@ public static class SteamLobbyManager
         _lobbyMatchListCall?.Set(call);
     }
 
-    public static void LeaveLobby()
+    public void LeaveLobby()
     {
         if (PeerSteamId != 0UL)
         {
-            SteamNetTransport.CloseSessionWithPeer(PeerSteamId);
+            NetTransport.CloseSessionWithPeer(PeerSteamId);
         }
 
         if (SteamManager.IsInitialized && _currentLobby.IsValid())
@@ -238,14 +251,14 @@ public static class SteamLobbyManager
         StatusText = "";
     }
 
-    private static bool CanSendP2PToPeer()
+    private bool CanSendP2PToPeer()
     {
         return IsInMatchLobby &&
                PeerSteamId != 0UL &&
-               (IsHost || SteamNetTransport.IsPeerSessionActive(PeerSteamId));
+               (IsHost || NetTransport.IsPeerSessionActive(PeerSteamId));
     }
 
-    private static void ResetPeerHandshakeState()
+    private void ResetPeerHandshakeState()
     {
         PeerCharId = "";
         PeerScriptHash = "";
@@ -273,7 +286,7 @@ public static class SteamLobbyManager
         HandshakeState = PeerSteamId != 0UL ? ModHandshakeState.WaitingForPeer : ModHandshakeState.Pending;
     }
 
-    public static void SetLocalSelection(
+    public void SetLocalSelection(
         string charId,
         string scriptHash,
         string baseScriptHash,
@@ -309,7 +322,7 @@ public static class SteamLobbyManager
 
         if (!string.IsNullOrEmpty(LocalCharId) && CanSendP2PToPeer())
         {
-            SteamNetTransport.SendFighterSelection(
+            NetTransport.SendFighterSelection(
                 PeerSteamId,
                 LocalCharId,
                 LocalScriptHash,
@@ -326,13 +339,13 @@ public static class SteamLobbyManager
         EvaluateHandshake();
     }
 
-    public static void OnPeerSessionEstablished(ulong peerId)
+    public void OnPeerSessionEstablished(ulong peerId)
     {
         if (!IsInMatchLobby || peerId != PeerSteamId) return;
 
         if (!IsHost && !string.IsNullOrEmpty(LocalCharId))
         {
-            SteamNetTransport.SendFighterSelection(
+            NetTransport.SendFighterSelection(
                 PeerSteamId,
                 LocalCharId,
                 LocalScriptHash,
@@ -354,11 +367,11 @@ public static class SteamLobbyManager
         {
             _modRequestAttempts = 1;
             _modRequestCooldown = 2.0f;
-            SteamNetTransport.SendModScriptRequest(PeerSteamId, _activeModRequestCharId, _activeModRequestHash);
+            NetTransport.SendModScriptRequest(PeerSteamId, _activeModRequestCharId, _activeModRequestHash);
         }
     }
 
-    public static void OnPeerSessionFailed(ulong peerId)
+    public void OnPeerSessionFailed(ulong peerId)
     {
         if (!IsInMatchLobby || peerId != PeerSteamId) return;
 
@@ -368,7 +381,7 @@ public static class SteamLobbyManager
         }
     }
 
-    public static void Tick()
+    public void Tick()
     {
         if (!IsInMatchLobby || PeerSteamId == 0UL) return;
 
@@ -377,17 +390,17 @@ public static class SteamLobbyManager
             _hostSessionPingCooldown = MathF.Max(0f, _hostSessionPingCooldown - 0.016f);
             if (_hostSessionPingCooldown <= 0f)
             {
-                SteamNetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
-                _hostSessionPingCooldown = SteamNetTransport.IsPeerSessionActive(PeerSteamId) ? 2.5f : 1.5f;
+                NetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
+                _hostSessionPingCooldown = NetTransport.IsPeerSessionActive(PeerSteamId) ? 2.5f : 1.5f;
             }
         }
 
         if (HandshakeState == ModHandshakeState.SyncingMod && ActiveSyncWorkshopId != 0UL)
         {
-            int pct = (int)Math.Round(SteamWorkshopManager.GetDownloadProgress(ActiveSyncWorkshopId) * 100f);
+            int pct = (int)Math.Round(WorkshopManager.GetDownloadProgress(ActiveSyncWorkshopId) * 100f);
             StatusText = $"DOWNLOADING WORKSHOP MOD: {pct}%...";
-            if (!SteamWorkshopManager.IsItemDownloading(ActiveSyncWorkshopId) &&
-                SteamWorkshopManager.IsItemInstalled(ActiveSyncWorkshopId) &&
+            if (!WorkshopManager.IsItemDownloading(ActiveSyncWorkshopId) &&
+                WorkshopManager.IsItemInstalled(ActiveSyncWorkshopId) &&
                 !_completedWorkshopDownloadIds.Contains(ActiveSyncWorkshopId))
             {
                 OnWorkshopItemReady(ActiveSyncWorkshopId, succeeded: true);
@@ -405,7 +418,7 @@ public static class SteamLobbyManager
             {
                 _modRequestAttempts = 1;
                 _modRequestCooldown = 2.0f;
-                SteamNetTransport.SendModScriptRequest(PeerSteamId, _activeModRequestCharId, _activeModRequestHash);
+                NetTransport.SendModScriptRequest(PeerSteamId, _activeModRequestCharId, _activeModRequestHash);
             }
             else if (_modRequestCooldown > 0f)
             {
@@ -414,7 +427,7 @@ public static class SteamLobbyManager
                 {
                     _modRequestAttempts++;
                     _modRequestCooldown = 2.0f;
-                    SteamNetTransport.SendModScriptRequest(PeerSteamId, _activeModRequestCharId, _activeModRequestHash);
+                    NetTransport.SendModScriptRequest(PeerSteamId, _activeModRequestCharId, _activeModRequestHash);
                 }
                 else if (_modRequestCooldown <= 0f && _modRequestAttempts >= 3)
                 {
@@ -425,7 +438,7 @@ public static class SteamLobbyManager
         }
     }
 
-    public static bool TryRequestMatchStart()
+    public bool TryRequestMatchStart()
     {
         if (!IsInMatchLobby || PeerSteamId == 0UL) return false;
         if (!LocalReady || !PeerReady || HandshakeState != ModHandshakeState.Verified) return false;
@@ -450,14 +463,14 @@ public static class SteamLobbyManager
 
         SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "playing");
         SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyMatchSeed, seed.ToString());
-        SteamNetTransport.SendMatchStart(PeerSteamId, seed, OnlineMatchSession.DefaultInputDelayFrames, OnlineMatchSession.DefaultRollbackEnabled);
+        NetTransport.SendMatchStart(PeerSteamId, seed, OnlineMatchSession.DefaultInputDelayFrames, OnlineMatchSession.DefaultRollbackEnabled);
 
         State = LobbySearchState.Playing;
         PendingStart = new PendingOnlineMatchStart(seed, OnlineMatchSession.DefaultInputDelayFrames, OnlineMatchSession.DefaultRollbackEnabled);
         return true;
     }
 
-    private static void OnLobbyMatchList(LobbyMatchList_t callback, bool ioFailure)
+    private void OnLobbyMatchList(LobbyMatchList_t callback, bool ioFailure)
     {
         if (ioFailure)
         {
@@ -480,7 +493,7 @@ public static class SteamLobbyManager
         }
     }
 
-    private static void OnLobbyCreated(LobbyCreated_t callback, bool ioFailure)
+    private void OnLobbyCreated(LobbyCreated_t callback, bool ioFailure)
     {
         if (ioFailure || callback.m_eResult != EResult.k_EResultOK)
         {
@@ -504,7 +517,7 @@ public static class SteamLobbyManager
         StatusText = $"HOSTING {QueuedMode.ToUpperInvariant()} — WAITING FOR OPPONENT...";
     }
 
-    private static void OnLobbyEntered(LobbyEnter_t callback)
+    private void OnLobbyEntered(LobbyEnter_t callback)
     {
         if (callback.m_EChatRoomEnterResponse != (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
         {
@@ -570,7 +583,7 @@ public static class SteamLobbyManager
             }
             else if (IsHost)
             {
-                SteamNetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
+                NetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
                 _hostSessionPingCooldown = 1.5f;
             }
         }
@@ -581,7 +594,7 @@ public static class SteamLobbyManager
         }
     }
 
-    private static void OnLobbyDataUpdate(LobbyDataUpdate_t callback)
+    private void OnLobbyDataUpdate(LobbyDataUpdate_t callback)
     {
         if (!IsInMatchLobby || callback.m_ulSteamIDLobby != CurrentLobbyId || callback.m_bSuccess == 0)
             return;
@@ -592,7 +605,7 @@ public static class SteamLobbyManager
         }
     }
 
-    private static void OnLobbyChatUpdate(LobbyChatUpdate_t callback)
+    private void OnLobbyChatUpdate(LobbyChatUpdate_t callback)
     {
         if (!IsInMatchLobby || callback.m_ulSteamIDLobby != CurrentLobbyId)
             return;
@@ -624,7 +637,7 @@ public static class SteamLobbyManager
                     }
                     else
                     {
-                        SteamNetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
+                        NetTransport.SendPing(PeerSteamId, Stopwatch.GetTimestamp());
                     }
                     _hostSessionPingCooldown = 1.5f;
                 }
@@ -637,7 +650,7 @@ public static class SteamLobbyManager
         {
             if (callback.m_ulSteamIDUserChanged == PeerSteamId)
             {
-                SteamNetTransport.CloseSessionWithPeer(PeerSteamId);
+                NetTransport.CloseSessionWithPeer(PeerSteamId);
                 PeerSteamId = 0UL;
                 PeerPersonaName = "Opponent";
                 ResetPeerHandshakeState();
@@ -658,7 +671,7 @@ public static class SteamLobbyManager
         }
     }
 
-    private static void OnGameLobbyJoinRequested(GameLobbyJoinRequested_t callback)
+    private void OnGameLobbyJoinRequested(GameLobbyJoinRequested_t callback)
     {
         LeaveLobby();
         _joiningViaFriendInvite = true;
@@ -667,7 +680,7 @@ public static class SteamLobbyManager
         SteamMatchmaking.JoinLobby(callback.m_steamIDLobby);
     }
 
-    private static void RefreshPeerFromLobby()
+    private void RefreshPeerFromLobby()
     {
         if (!IsInMatchLobby) return;
 
@@ -685,7 +698,7 @@ public static class SteamLobbyManager
         }
     }
 
-    private static void PullPeerMemberData()
+    private void PullPeerMemberData()
     {
         if (!IsInMatchLobby || PeerSteamId == 0UL) return;
 
@@ -720,7 +733,7 @@ public static class SteamLobbyManager
         }
     }
 
-    public static void OnRemoteFighterSelection(
+    public void OnRemoteFighterSelection(
         ulong senderId,
         string charId,
         string scriptHash,
@@ -776,7 +789,7 @@ public static class SteamLobbyManager
         }
     }
 
-    private static bool TryMatchScriptHash(
+    private bool TryMatchScriptHash(
         string? scriptPath,
         string charId,
         string expectedEffectiveHash,
@@ -801,7 +814,7 @@ public static class SteamLobbyManager
         return string.Equals(localEffectiveHash, expectedEffectiveHash, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool EvaluateSingleFighterSync(
+    private bool EvaluateSingleFighterSync(
         string charId,
         string expectedHash,
         ulong workshopId,
@@ -809,7 +822,7 @@ public static class SteamLobbyManager
     {
         if (workshopId != 0UL)
         {
-            SteamWorkshopManager.TryEnsureInstalledItemRegistered(workshopId);
+            WorkshopManager.TryEnsureInstalledItemRegistered(workshopId);
 
             string? workshopScript = ModManager.ResolveCharacterScriptForWorkshop(workshopId, charId)
                                      ?? ModManager.ResolveCharacterScript(charId);
@@ -842,8 +855,8 @@ public static class SteamLobbyManager
             if (_pendingWorkshopDownloadId != workshopId)
             {
                 _pendingWorkshopDownloadId = workshopId;
-                bool started = SteamWorkshopManager.DownloadWorkshopItem(workshopId, subscribe: true);
-                if (!started && !SteamWorkshopManager.IsItemDownloading(workshopId))
+                bool started = WorkshopManager.DownloadWorkshopItem(workshopId, subscribe: true);
+                if (!started && !WorkshopManager.IsItemDownloading(workshopId))
                 {
                     HandshakeState = ModHandshakeState.MismatchBlocked;
                     StatusText = $"WORKSHOP DOWNLOAD FAILED ({workshopId})";
@@ -851,7 +864,7 @@ public static class SteamLobbyManager
                 }
             }
 
-            int pct = (int)Math.Round(SteamWorkshopManager.GetDownloadProgress(workshopId) * 100f);
+            int pct = (int)Math.Round(WorkshopManager.GetDownloadProgress(workshopId) * 100f);
             StatusText = $"DOWNLOADING WORKSHOP MOD: {pct}%...";
             return false;
         }
@@ -897,7 +910,7 @@ public static class SteamLobbyManager
         {
             _modRequestAttempts = 1;
             _modRequestCooldown = 2.0f;
-            SteamNetTransport.SendModScriptRequest(PeerSteamId, charId, expectedHash);
+            NetTransport.SendModScriptRequest(PeerSteamId, charId, expectedHash);
         }
         else
         {
@@ -908,7 +921,7 @@ public static class SteamLobbyManager
         return false;
     }
 
-    private static void EvaluateHandshake()
+    private void EvaluateHandshake()
     {
         ActiveSyncWorkshopId = 0UL;
         _activeModRequestIsPartner = false;
@@ -950,7 +963,7 @@ public static class SteamLobbyManager
             : $"{PeerCharId.ToUpperInvariant()} HASH VERIFIED";
     }
 
-    public static void OnWorkshopItemReady(ulong workshopId, bool succeeded)
+    public void OnWorkshopItemReady(ulong workshopId, bool succeeded)
     {
         bool relevant = workshopId == PeerWorkshopId ||
                         (Is2v2Lobby && workshopId == PeerPartnerWorkshopId) ||
@@ -971,14 +984,13 @@ public static class SteamLobbyManager
         EvaluateHandshake();
 
         if (HandshakeState == ModHandshakeState.Verified &&
-            EngineServices.Current != null &&
             GameState.CurrentState == global::State.ChoiceMenu)
         {
-            InstantiatePeerCharactersInSelect(EngineServices.Current);
+            InstantiatePeerCharactersInSelect(_services);
         }
     }
 
-    private static void InstantiatePeerCharactersInSelect(EngineServices services)
+    private void InstantiatePeerCharactersInSelect(EngineServices services)
     {
         services.Lua.ClearCharacterCache();
         Player? opp = PeerSlot == 0 ? services.Player1 : services.Player2;
@@ -1016,7 +1028,7 @@ public static class SteamLobbyManager
         opp.SetTeam(primaryLoaded, partnerLoaded);
     }
 
-    public static void OnModScriptRequestReceived(ulong senderId, string charId, string expectedHash)
+    public void OnModScriptRequestReceived(ulong senderId, string charId, string expectedHash)
     {
         if (senderId != PeerSteamId || string.IsNullOrWhiteSpace(charId)) return;
 
@@ -1042,10 +1054,10 @@ public static class SteamLobbyManager
             // Still send current version; receiver verifies
         }
 
-        SteamNetTransport.SendModScriptBundle(senderId, charId, effectiveHash, baseHash, rawLua, balanceJson);
+        NetTransport.SendModScriptBundle(senderId, charId, effectiveHash, baseHash, rawLua, balanceJson);
     }
 
-    public static void OnModScriptChunkReceived(
+    public void OnModScriptChunkReceived(
         ulong senderId,
         int transferId,
         string charId,
@@ -1125,7 +1137,7 @@ public static class SteamLobbyManager
             {
                 HandshakeState = ModHandshakeState.MismatchBlocked;
                 StatusText = $"MOD HASH MISMATCH ({rxCharId.ToUpperInvariant()})";
-                SteamNetTransport.SendModScriptAck(senderId, rxCharId, rxEffectiveHash, accepted: false);
+                NetTransport.SendModScriptAck(senderId, rxCharId, rxEffectiveHash, accepted: false);
                 return;
             }
 
@@ -1159,7 +1171,7 @@ public static class SteamLobbyManager
                 InstantiatePeerCharactersInSelect(services);
             }
 
-            SteamNetTransport.SendModScriptAck(senderId, rxCharId, rxEffectiveHash, accepted: true);
+            NetTransport.SendModScriptAck(senderId, rxCharId, rxEffectiveHash, accepted: true);
         }
         catch (Exception ex)
         {
@@ -1173,7 +1185,7 @@ public static class SteamLobbyManager
         }
     }
 
-    public static void OnModScriptAckReceived(ulong senderId, string charId, string scriptHash, bool accepted)
+    public void OnModScriptAckReceived(ulong senderId, string charId, string scriptHash, bool accepted)
     {
         if (senderId != PeerSteamId) return;
         if (!accepted)
@@ -1182,7 +1194,7 @@ public static class SteamLobbyManager
         }
     }
 
-    public static void OnMatchStartReceived(ulong senderId, uint matchSeed, int inputDelayFrames, bool rollbackEnabled)
+    public void OnMatchStartReceived(ulong senderId, uint matchSeed, int inputDelayFrames, bool rollbackEnabled)
     {
         if (senderId != PeerSteamId) return;
         if (HandshakeState != ModHandshakeState.Verified) return;

@@ -136,6 +136,8 @@ public static class LuaMoveTranslator
         new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, Dictionary<string, string>> _luaSkillBlocksCache =
         new(StringComparer.OrdinalIgnoreCase);
+    private static string _cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Cache");
+    private static ModManager? _modManager;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
@@ -156,16 +158,18 @@ public static class LuaMoveTranslator
     /// Scans all vanilla and modded characters at game startup.
     /// Verifies SHA-256 hashes against Cache/<Character>_Semantics.json and regenerates only if changed.
     /// </summary>
-    public static void InitializeCache(LuaEngine luaEngine)
+    public static void InitializeCache(LuaEngine luaEngine, ModManager modManager)
     {
-        Directory.CreateDirectory(ModManager.CacheDir);
+        _modManager = modManager;
+        _cacheDir = modManager.CacheDir;
+        Directory.CreateDirectory(_cacheDir);
         lock (_cacheLock)
         {
             _memoryCache.Clear();
             _luaSkillBlocksCache.Clear();
         }
 
-        foreach (var (charId, scriptPath) in ModManager.CharacterScripts)
+        foreach (var (charId, scriptPath) in modManager.CharacterScripts)
         {
             try
             {
@@ -286,7 +290,7 @@ public static class LuaMoveTranslator
     private static string GetCacheFilePath(string identifier)
     {
         string safeName = string.Join("_", identifier.Split(Path.GetInvalidFileNameChars()));
-        return Path.Combine(ModManager.CacheDir, $"{safeName}_Semantics.json");
+        return Path.Combine(_cacheDir, $"{safeName}_Semantics.json");
     }
 
     private static CharacterSemanticsCacheFile? TryLoadCacheFromDisk(string path)
@@ -586,9 +590,9 @@ public static class LuaMoveTranslator
         }
 
         string source = character.RawLuaCode;
-        if (string.IsNullOrEmpty(source) && !string.IsNullOrWhiteSpace(character.CharacterId))
+        if (string.IsNullOrEmpty(source) && !string.IsNullOrWhiteSpace(character.CharacterId) && _modManager != null)
         {
-            string? scriptPath = ModManager.ResolveCharacterScript(character.CharacterId);
+            string? scriptPath = _modManager.ResolveCharacterScript(character.CharacterId);
             if (!string.IsNullOrEmpty(scriptPath) && File.Exists(scriptPath))
             {
                 try { source = File.ReadAllText(scriptPath); } catch { }

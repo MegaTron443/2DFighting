@@ -132,7 +132,7 @@ public class Button : IDisposable
         return this;
     }
 
-    public bool LoadBackgroundTexture(string relativeOrFullPath)
+    public bool LoadBackgroundTexture(string relativeOrFullPath, ModManager modManager)
     {
         if (OwnsBackgroundTexture && BackgroundTexture is { id: > 0 } oldTex)
         {
@@ -141,8 +141,8 @@ public class Button : IDisposable
         BackgroundTexture = null;
         OwnsBackgroundTexture = false;
 
-        string? resolved = ModManager.ResolveFile(relativeOrFullPath)
-                        ?? ModManager.ResolveFile("Assets", "UI", relativeOrFullPath)
+        string? resolved = modManager.ResolveFile(relativeOrFullPath)
+                        ?? modManager.ResolveFile("Assets", "UI", relativeOrFullPath)
                         ?? (File.Exists(relativeOrFullPath) ? relativeOrFullPath : null);
 
         if (resolved == null || !File.Exists(resolved))

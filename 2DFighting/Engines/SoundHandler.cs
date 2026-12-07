@@ -6,9 +6,9 @@ using Raylib_cs;
 [MoonSharpUserData]
 public class SoundHandler : IDisposable
 {
-    public static SoundHandler? Current { get; private set; }
     private static readonly string[] SoundTypeNames = Enum.GetNames<SoundType>();
 
+    private readonly ModManager _modManager;
     private readonly List<Character_Sounds> _activeSoundBanks = new();
     private Character_Sounds? _sharedSoundBank;
     private readonly ProceduralSoundBank _proceduralBank = new();
@@ -23,39 +23,39 @@ public class SoundHandler : IDisposable
 
     public SoundHandler(GameData data)
     {
+        _modManager = data.Services!.ModManager;
         Mixer.MasterVolume = Math.Clamp(data.AppConfig.Sound.Volume / 100f, 0f, 1f);
         LoadSharedSoundBanks();
         _proceduralBank.GenerateDefaults();
         ReloadCharacterBanks(data.Player1, data.Player2);
-        Current = this;
     }
 
     public static bool IsSoundValid(Sound sound) => ProceduralSoundBank.IsSoundValid(sound);
 
     private void LoadSharedSoundBanks()
     {
-        _sharedSoundBank = Character_Sounds.CreateSharedBank();
+        _sharedSoundBank = Character_Sounds.CreateSharedBank(_modManager);
     }
 
     public void UpdateTick(float dt) => Mixer.UpdateTick(dt);
 
     public float GetBusEffectiveVolume(string busName) => Mixer.GetEffectiveVolume(busName);
 
-    public static void SetBusVolumeFromLua(string busName, float volume) =>
-        Current?.Mixer.SetBusVolume(busName, volume);
+    public void SetBusVolumeFromLua(string busName, float volume) =>
+        Mixer.SetBusVolume(busName, volume);
 
-    public static void SetBusLowPassFromLua(string busName, float cutoffHz) =>
-        Current?.Mixer.SetBusLowPass(busName, cutoffHz);
+    public void SetBusLowPassFromLua(string busName, float cutoffHz) =>
+        Mixer.SetBusLowPass(busName, cutoffHz);
 
-    public static void TriggerDuckFromLua(float targetGain = 0.05f, int holdFrames = 10, float recoverySeconds = 0.6f)
+    public void TriggerDuckFromLua(float targetGain = 0.05f, int holdFrames = 10, float recoverySeconds = 0.6f)
     {
-        if (Current == null || PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
-        Current.Mixer.TriggerDuck(targetGain, holdFrames, recoverySeconds);
+        if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
+        Mixer.TriggerDuck(targetGain, holdFrames, recoverySeconds);
     }
 
-    public static void PlayFromLua(Player? player, DynValue soundOrConfig)
+    public void PlayFromLua(Player? player, DynValue soundOrConfig)
     {
-        if (Current == null || PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation || soundOrConfig.IsNil())
+        if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation || soundOrConfig.IsNil())
             return;
 
         string soundName = "";
@@ -95,7 +95,7 @@ public class SoundHandler : IDisposable
             return;
         }
 
-        Current.PlayEx(player, soundName, bus, pitch, volumeMult);
+        PlayEx(player, soundName, bus, pitch, volumeMult);
     }
 
     public void PlayEx(Player? player, string soundNameOrType, string busName = "sfx_character", float pitch = 1.0f, float volumeMult = 1.0f)
@@ -287,7 +287,7 @@ public class SoundHandler : IDisposable
             if (ch == null || !loadedNames.Add(ch.Name))
                 continue;
 
-            _activeSoundBanks.Add(new Character_Sounds(ch));
+            _activeSoundBanks.Add(new Character_Sounds(ch, _modManager));
         }
     }
 
@@ -303,7 +303,5 @@ public class SoundHandler : IDisposable
         _sharedSoundBank = null;
 
         _proceduralBank.Dispose();
-
-        if (Current == this) Current = null;
     }
 }

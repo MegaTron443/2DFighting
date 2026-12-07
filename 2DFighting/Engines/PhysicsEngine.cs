@@ -18,7 +18,8 @@ public class PhysicsEngine
     private const float LOBBY_DUMMY_REGEN_DELAY_SEC = 3.0f;
     private const float LOBBY_FACING_MIN_SPEED_PX = 20f;
 
-    private static PhysicsEngine _mainInstance = new(setAsMainInstance: false);
+    private readonly EngineServices? _services;
+    private static PhysicsEngine _mainInstance = new(services: null, setAsMainInstance: false);
     [ThreadStatic] private static PhysicsEngine? _threadLocalInstance;
     [ThreadStatic] public static bool IsHeadlessThread;
     [ThreadStatic] public static bool SuppressPresentation;
@@ -36,15 +37,12 @@ public class PhysicsEngine
     public ProjectileManager Projectiles { get; }
     public CombatResolver Combat { get; }
 
-    public PhysicsEngine() : this(setAsMainInstance: true)
+    public PhysicsEngine(EngineServices? services = null, bool setAsMainInstance = true)
     {
-    }
-
-    public PhysicsEngine(bool setAsMainInstance)
-    {
-        Match = new MatchManager();
-        Projectiles = new ProjectileManager();
-        Combat = new CombatResolver(Match);
+        _services = services;
+        Match = new MatchManager(services);
+        Projectiles = new ProjectileManager(services?.VFXManager);
+        Combat = new CombatResolver(Match, services?.VFXManager);
         if (setAsMainInstance && !IsHeadlessThread)
         {
             _mainInstance = this;
@@ -89,10 +87,13 @@ public class PhysicsEngine
     public static float LeftBoundary => LEFT_BOUNDARY_PCT * ViewportWidth;
     public static float RightBoundary => RIGHT_BOUNDARY_PCT * ViewportWidth;
 
+    public static Rectangle? GetCurrentSceneBounds() =>
+        IsHeadlessThread ? null : ActiveInstance._services?.SceneManager.CurrentScene?.Bounds;
+
     public static float GetEffectiveGroundY(Vector2 position)
     {
         float sh = ViewportHeight;
-        if (!IsHeadlessThread && SceneManager.CurrentScene is { HasTrainingLab: true } && position.Y > sh)
+        if (!IsHeadlessThread && ActiveInstance._services?.SceneManager.CurrentScene is { HasTrainingLab: true } && position.Y > sh)
             return (1.0f + GROUND_Y_PCT) * sh;
 
         return GROUND_Y_PCT * sh;
@@ -112,7 +113,7 @@ public class PhysicsEngine
 
     public static void SpawnProjectile(Projectile p) => ActiveInstance.Projectiles.Spawn(p);
 
-    public static void DrawProjectiles(float alpha) => ActiveInstance.Projectiles.Draw(alpha);
+    public static void DrawProjectiles(float alpha, ShaderManager shaders) => ActiveInstance.Projectiles.Draw(alpha, shaders);
 
     public static uint NextRandomUInt() => ActiveInstance.Match.Rng.NextUInt();
     public static int NextRandomInt(int maxExclusive) => ActiveInstance.Match.Rng.NextInt(maxExclusive);
@@ -170,7 +171,7 @@ public class PhysicsEngine
             if (!suppressPresentation && !Match.IsTrainingMode)
             {
                 data.SoundHandler?.UpdateTick(dt);
-                PostFXManager.UpdateTick(dt);
+                _services?.PostFXManager.UpdateTick(dt);
             }
 
             if (Match.TickHitstop(p1, p2, dt))
@@ -204,7 +205,7 @@ public class PhysicsEngine
             Projectiles.Update(dt, Match);
             if (!suppressPresentation)
             {
-                VFXManager.Update(dt);
+                _services?.VFXManager.Update(dt);
             }
 
             if (!p1.IsInHitstun) p2.ComboCount = 0;
@@ -236,7 +237,7 @@ public class PhysicsEngine
         {
             data.SoundHandler?.UpdateTick(dt);
         }
-        PostFXManager.UpdateTick(dt);
+        _services?.PostFXManager.UpdateTick(dt);
 
         if (Match.TickHitstop(p1, p2, dt))
             return;
@@ -268,7 +269,7 @@ public class PhysicsEngine
         Combat.ResolveSimultaneousHits(data, p1, p2);
 
         Projectiles.Update(dt, Match);
-        VFXManager.Update(dt);
+        _services?.VFXManager.Update(dt);
 
         if (!p1.IsInHitstun) p2.ComboCount = 0;
         if (!p2.IsInHitstun) p1.ComboCount = 0;
@@ -308,7 +309,7 @@ public class PhysicsEngine
         }
     }
 
-    private static void UpdateLobbyAutoRegen(GameData data, Player p1, Player p2)
+    private void UpdateLobbyAutoRegen(GameData data, Player p1, Player p2)
     {
         if (p2.AutoHealEnabled)
         {
@@ -317,7 +318,7 @@ public class PhysicsEngine
             {
                 p2.Health = Player.MAX_HEALTH;
                 p2.TimeSinceHitstun = 0f;
-                VFXManager.SpawnPreset(VFXPreset.HealGlow, p2.Position, p2.FacingRight);
+                _services?.VFXManager.SpawnPreset(VFXPreset.HealGlow, p2.Position, p2.FacingRight);
                 data.SoundHandler?.PlaySound(SoundType.RoundStart);
             }
         }
@@ -326,7 +327,7 @@ public class PhysicsEngine
         {
             p1.Health = Player.MAX_HEALTH;
             p1.HitstunTimer = 0f;
-            VFXManager.SpawnPreset(VFXPreset.HealGlow, p1.Position, p1.FacingRight);
+            _services?.VFXManager.SpawnPreset(VFXPreset.HealGlow, p1.Position, p1.FacingRight);
             data.SoundHandler?.PlaySound(SoundType.RoundStart);
         }
     }
@@ -342,7 +343,7 @@ public class PhysicsEngine
         }
     }
 
-    private static void ClampPlayer(Player p, bool allowExtendedBounds)
+    private void ClampPlayer(Player p, bool allowExtendedBounds)
     {
         Character ch = p.CurrentCharacter!;
         float halfW = ch.Width / 2f;
@@ -350,7 +351,7 @@ public class PhysicsEngine
 
         float sw = ViewportWidth;
         float sh = ViewportHeight;
-        Scene? scene = IsHeadlessThread ? null : SceneManager.CurrentScene;
+        Scene? scene = IsHeadlessThread ? null : _services?.SceneManager.CurrentScene;
         bool inBottomRoom = scene is { HasTrainingLab: true } && p.Position.Y > sh;
 
         float prevFeetY = p.PreviousPosition.Y + halfH;

@@ -46,6 +46,7 @@ public class Player : IDisposable
     private readonly int _playerIndex;
     private readonly KeyHandler _keyHandler;
     private readonly PlayerAI? _aiController;
+    private readonly EngineServices? _services;
     private readonly TagTeamMember[] _team = { new(), new() };
     private float _benchRegenAccum = 0f;
 
@@ -164,12 +165,13 @@ public class Player : IDisposable
 
     public bool CanTech => !IsGrounded && IsInHitstun && HitstunTimer < AIR_TECH_WINDOW_SECONDS;
 
-    public Player(string name, bool isAI, int playerIndex, Vector2 spawnPos, AppConfig appConfig, Player? opponent = null)
+    public Player(string name, bool isAI, int playerIndex, Vector2 spawnPos, AppConfig appConfig, Player? opponent = null, EngineServices? services = null)
     {
         _name = name;
         _isAI = isAI;
         _playerIndex = playerIndex;
         _keyHandler = new KeyHandler(appConfig);
+        _services = services;
         SpawnPosition = spawnPos;
         Position = spawnPos;
         PreviousPosition = spawnPos;
@@ -185,9 +187,9 @@ public class Player : IDisposable
         }
     }
 
-    public static Player Create(string name, int playerIndex, Vector2 spawnPos, AppConfig appConfig, bool isAI = false)
+    public static Player Create(string name, int playerIndex, Vector2 spawnPos, AppConfig appConfig, bool isAI = false, EngineServices? services = null)
     {
-        return new Player(name, isAI, playerIndex, spawnPos, appConfig);
+        return new Player(name, isAI, playerIndex, spawnPos, appConfig, services: services);
     }
 
     public Player WithOpponent(Player opponent)
@@ -368,10 +370,10 @@ public class Player : IDisposable
             TagCooldownTimer = TAG_SWITCH_COOLDOWN;
         }
 
-        VFXManager.SpawnPreset(VFXPreset.Shockwave, Position, FacingRight);
+        _services?.VFXManager.SpawnPreset(VFXPreset.Shockwave, Position, FacingRight);
         if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation)
         {
-            SoundHandler.Current?.PlaySound(this, SoundType.RoundStart);
+            _services?.Sound?.PlaySound(this, SoundType.RoundStart);
         }
 
         return true;
@@ -426,7 +428,7 @@ public class Player : IDisposable
             partner.Character.Animator.SetState(AnimationState.Attacking, chosen.AnimationClipName);
         }
 
-        VFXManager.SpawnPreset(VFXPreset.Dust, AssistPosition, AssistFacingRight);
+        _services?.VFXManager.SpawnPreset(VFXPreset.Dust, AssistPosition, AssistFacingRight);
         return true;
     }
 
@@ -434,7 +436,7 @@ public class Player : IDisposable
     {
         if (spawnVfx && IsAssistActive)
         {
-            VFXManager.SpawnPreset(VFXPreset.Dust, AssistPosition, AssistFacingRight);
+            _services?.VFXManager.SpawnPreset(VFXPreset.Dust, AssistPosition, AssistFacingRight);
         }
         IsAssistActive = false;
         AssistActionFrame = 0;
@@ -792,15 +794,15 @@ public class Player : IDisposable
         }
     }
 
-    public void Draw(float alpha)
+    public void Draw(float alpha, ShaderManager shaders)
     {
         if (IsAssistActive && ActivePartnerCharacter != null)
         {
-            DrawAssistPartner(alpha);
+            DrawAssistPartner(alpha, shaders);
         }
 
         if (CurrentCharacter == null) return;
-        CurrentCharacter.Draw(this, alpha);
+        CurrentCharacter.Draw(this, alpha, shaders);
 
         if (TechPopupTimer > 0f)
         {
@@ -824,7 +826,7 @@ public class Player : IDisposable
         }
     }
 
-    private void DrawAssistPartner(float alpha)
+    private void DrawAssistPartner(float alpha, ShaderManager shaders)
     {
         Character? partner = ActivePartnerCharacter;
         if (partner == null) return;
@@ -841,7 +843,7 @@ public class Player : IDisposable
             PreviousPosition = AssistPreviousPosition;
             FacingRight = AssistFacingRight;
             IsCrouching = false;
-            partner.Draw(this, alpha);
+            partner.Draw(this, alpha, shaders);
         }
         finally
         {

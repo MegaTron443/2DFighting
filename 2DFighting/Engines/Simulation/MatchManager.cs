@@ -7,6 +7,13 @@ public class MatchManager
     private const float RoundTransitionDuration = 2.0f;
     private const float TrainingTransitionDuration = 0.05f;
 
+    private readonly EngineServices? _services;
+
+    public MatchManager(EngineServices? services = null)
+    {
+        _services = services;
+    }
+
     public bool IsTrainingMode { get; set; } = false;
     public string CurrentMatchMode { get; set; } = "1v1_Local";
     public MatchTelemetryTracker Telemetry { get; } = new();
@@ -56,12 +63,12 @@ public class MatchManager
             {
                 if (!Telemetry.HasRecordedCurrentMatch && !PhysicsEngine.SuppressPresentation)
                 {
-                    LeaderboardDatabase.RecordMatch(Telemetry.FinalizeMatch(p1, p2));
+                    _services?.LeaderboardDatabase.RecordMatch(Telemetry.FinalizeMatch(p1, p2));
                 }
 
                 if (IsTrainingMode)
                 {
-                    string[] roster = data.Services?.AvailableFighters ?? GUIEngine.RosterIds;
+                    string[] roster = data.Services?.AvailableFighters ?? _services?.AvailableFighters ?? EngineServices.DefaultFighters;
                     p1.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 0));
                     p2.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 1));
                     ResetMatch(p1, p2, projectiles);
@@ -171,7 +178,7 @@ public class MatchManager
         p1.RoundsWon = 0;
         p2.RoundsWon = 0;
         MatchWinnerText = "";
-        Telemetry.BeginMatch(p1, p2, CurrentMatchMode, ModManager.ActiveModFilter, identity ?? EngineServices.Current?.Identity);
+        Telemetry.BeginMatch(p1, p2, CurrentMatchMode, _services?.ModManager.ActiveModFilter ?? ModFilterMode.VanillaAndMods, identity ?? _services?.Identity);
         StartNextRound(p1, p2, projectiles);
     }
 
@@ -184,11 +191,11 @@ public class MatchManager
         RoundAnnouncement = "";
         p1.ResetState(faceRight: true);
         p2.ResetState(faceRight: false);
-        if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation)
+        if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation && _services != null)
         {
-            PostFXManager.ResetAll();
-            VFXManager.Clear();
-            CameraManager.SnapTo(p1.Position, p2.Position, SceneManager.CurrentScene?.Bounds);
+            _services.PostFXManager.ResetAll();
+            _services.VFXManager.Clear();
+            _services.CameraManager.SnapTo(p1.Position, p2.Position, _services.SceneManager.CurrentScene?.Bounds);
         }
     }
 }

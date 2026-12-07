@@ -17,18 +17,22 @@ public class SceneLayer : IDisposable
     public bool Visible { get; set; } = true;
 
     private static Texture2D _fallbackWhite;
+    private readonly ModManager? _modManager;
+    private readonly ShaderManager? _shaders;
 
-    public SceneLayer(string name)
+    public SceneLayer(string name, ModManager? modManager = null, ShaderManager? shaders = null)
     {
         Name = name;
+        _modManager = modManager;
+        _shaders = shaders;
     }
 
     public bool LoadTexture(string relativeOrFullPath)
     {
         UnloadTexture();
 
-        string? resolved = ModManager.ResolveFile(relativeOrFullPath)
-                        ?? ModManager.ResolveFile("Assets", "Scenes", relativeOrFullPath)
+        string? resolved = _modManager?.ResolveFile(relativeOrFullPath)
+                        ?? _modManager?.ResolveFile("Assets", "Scenes", relativeOrFullPath)
                         ?? (File.Exists(relativeOrFullPath) ? relativeOrFullPath : null);
 
         if (resolved == null || !File.Exists(resolved))
@@ -67,7 +71,7 @@ public class SceneLayer : IDisposable
         if (!hasTexture && !Material.HasShader) return;
 
         Texture2D tex = hasTexture ? Texture : GetFallbackWhite();
-        bool shaderStarted = Material.Begin();
+        bool shaderStarted = _shaders != null && Material.Begin(_shaders);
 
         Vector2 center = new(
             arenaBounds.x + arenaBounds.width * 0.5f,
@@ -85,7 +89,8 @@ public class SceneLayer : IDisposable
 
         Raylib.DrawTexturePro(tex, src, dst, Vector2.Zero, 0f, Tint);
 
-        Material.End(shaderStarted);
+        if (_shaders != null)
+            Material.End(_shaders, shaderStarted);
     }
 
     private static Texture2D GetFallbackWhite()

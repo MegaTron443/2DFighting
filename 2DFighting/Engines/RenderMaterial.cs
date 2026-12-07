@@ -39,41 +39,41 @@ public class RenderMaterial
             Vec3Uniforms[name] = new Vector3(r, g, b);
     }
 
-    public bool Begin()
+    public bool Begin(ShaderManager shaders)
     {
         if (BlendMode != BlendMode.BLEND_ALPHA)
         {
-            ShaderManager.EndShader();
+            shaders.EndShader();
             Raylib.BeginBlendMode(BlendMode);
         }
 
-        if (!HasShader || !ShaderManager.BeginShader(ShaderId, out Shader shader))
+        if (!HasShader || !shaders.BeginShader(ShaderId, out Shader shader))
         {
-            ShaderManager.EndShader();
+            shaders.EndShader();
             return false;
         }
 
-        ShaderManager.SetFloat(shader, "u_HasPotion", 0f);
+        shaders.SetFloat(shader, "u_HasPotion", 0f);
 
         if (ShaderId.Equals(BuiltInShaders.SpriteLutId, StringComparison.OrdinalIgnoreCase))
         {
-            ShaderManager.SetFloat(shader, "u_PortalMode", 0f);
-            ShaderManager.SetVec3(shader, "u_PrimaryColor", Vector3.Zero);
-            ShaderManager.SetVec3(shader, "u_SecondaryColor", Vector3.Zero);
-            ShaderManager.SetVec3(shader, "u_GlowColor", Vector3.Zero);
+            shaders.SetFloat(shader, "u_PortalMode", 0f);
+            shaders.SetVec3(shader, "u_PrimaryColor", Vector3.Zero);
+            shaders.SetVec3(shader, "u_SecondaryColor", Vector3.Zero);
+            shaders.SetVec3(shader, "u_GlowColor", Vector3.Zero);
         }
 
-        foreach (var (k, v) in FloatUniforms) ShaderManager.SetFloat(shader, k, v);
-        foreach (var (k, v) in Vec2Uniforms) ShaderManager.SetVec2(shader, k, v);
-        foreach (var (k, v) in Vec3Uniforms) ShaderManager.SetVec3(shader, k, v);
+        foreach (var (k, v) in FloatUniforms) shaders.SetFloat(shader, k, v);
+        foreach (var (k, v) in Vec2Uniforms) shaders.SetVec2(shader, k, v);
+        foreach (var (k, v) in Vec3Uniforms) shaders.SetVec3(shader, k, v);
 
         return true;
     }
 
-    public void End(bool shaderWasStarted, bool keepShaderBound = false)
+    public void End(ShaderManager shaders, bool shaderWasStarted, bool keepShaderBound = false)
     {
         if (shaderWasStarted && (!keepShaderBound || BlendMode != BlendMode.BLEND_ALPHA))
-            ShaderManager.EndShader();
+            shaders.EndShader();
 
         if (BlendMode != BlendMode.BLEND_ALPHA)
             Raylib.EndBlendMode();

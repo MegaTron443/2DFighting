@@ -13,7 +13,7 @@ public enum LeaderboardSortMode
     Diversity
 }
 
-public static class LeaderboardDatabase
+public class LeaderboardDatabase
 {
     private const int MaxRecentMatches = 2000;
     private const double EloKFactor = 32.0;
@@ -27,9 +27,12 @@ public static class LeaderboardDatabase
         public List<MatchTelemetryRecord> RecentMatches { get; set; } = new();
     }
 
-    private static readonly object _sync = new();
-    private static readonly Dictionary<LeaderboardKey, LeaderboardEntry> _entries = new();
-    private static readonly List<MatchTelemetryRecord> _recentMatches = new();
+    private readonly ModManager _modManager;
+    private readonly SteamLeaderboardSync _leaderboardSync;
+
+    private readonly object _sync = new();
+    private readonly Dictionary<LeaderboardKey, LeaderboardEntry> _entries = new();
+    private readonly List<MatchTelemetryRecord> _recentMatches = new();
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -38,12 +41,18 @@ public static class LeaderboardDatabase
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static bool _initialized = false;
-    private static bool _dirty = false;
-    private static int _unsavedEvalMatches = 0;
-    private static int _version = 0;
+    private bool _initialized = false;
+    private bool _dirty = false;
+    private int _unsavedEvalMatches = 0;
+    private int _version = 0;
 
-    public static int Version
+    public LeaderboardDatabase(ModManager modManager, SteamLeaderboardSync leaderboardSync)
+    {
+        _modManager = modManager;
+        _leaderboardSync = leaderboardSync;
+    }
+
+    public int Version
     {
         get
         {
@@ -54,9 +63,9 @@ public static class LeaderboardDatabase
         }
     }
 
-    private static string DatabasePath => Path.Combine(ModManager.CacheDir, "leaderboard_db.json");
+    private string DatabasePath => Path.Combine(_modManager.CacheDir, "leaderboard_db.json");
 
-    public static void Initialize()
+    public void Initialize()
     {
         lock (_sync)
         {
@@ -64,7 +73,7 @@ public static class LeaderboardDatabase
         }
     }
 
-    private static void InitializeLocked()
+    private void InitializeLocked()
     {
         _entries.Clear();
         _recentMatches.Clear();
@@ -114,7 +123,7 @@ public static class LeaderboardDatabase
         _version++;
     }
 
-    public static void RecordMatch(MatchTelemetryRecord? record)
+    public void RecordMatch(MatchTelemetryRecord? record)
     {
         if (record == null) return;
 
@@ -175,14 +184,14 @@ public static class LeaderboardDatabase
 
             if (!isGaEval)
             {
-                SteamLeaderboardSync.EnqueueIfLocalPlayer(entry1);
+                _leaderboardSync.EnqueueIfLocalPlayer(entry1);
                 if (!ReferenceEquals(entry1, entry2))
-                    SteamLeaderboardSync.EnqueueIfLocalPlayer(entry2);
+                    _leaderboardSync.EnqueueIfLocalPlayer(entry2);
             }
         }
     }
 
-    public static List<string> GetDistinctCharacterIds(ModFilterMode filter)
+    public List<string> GetDistinctCharacterIds(ModFilterMode filter)
     {
         lock (_sync)
         {
@@ -200,7 +209,7 @@ public static class LeaderboardDatabase
         }
     }
 
-    public static List<LeaderboardEntry> GetTopEntries(
+    public List<LeaderboardEntry> GetTopEntries(
         ModFilterMode filter,
         string? characterFilter = null,
         LeaderboardSortMode sortBy = LeaderboardSortMode.Rating,
@@ -255,7 +264,7 @@ public static class LeaderboardDatabase
         return totalGames > 0 ? (double)entry.Wins / totalGames : 0.0;
     }
 
-    public static List<MatchTelemetryRecord> GetRecentMatches(int maxCount = 100)
+    public List<MatchTelemetryRecord> GetRecentMatches(int maxCount = 100)
     {
         lock (_sync)
         {
@@ -270,7 +279,7 @@ public static class LeaderboardDatabase
         }
     }
 
-    public static void Flush()
+    public void Flush()
     {
         lock (_sync)
         {
@@ -280,7 +289,7 @@ public static class LeaderboardDatabase
         }
     }
 
-    private static LeaderboardEntry GetOrCreateEntryLocked(FighterMatchStats stats, ModFilterMode filter)
+    private LeaderboardEntry GetOrCreateEntryLocked(FighterMatchStats stats, ModFilterMode filter)
     {
         string charId = NormalizeCharacterId(stats.CharacterId);
         var key = new LeaderboardKey(stats.SteamId, charId, filter);
@@ -363,7 +372,7 @@ public static class LeaderboardDatabase
             : characterId.Trim().ToLowerInvariant();
     }
 
-    private static void SaveLocked()
+    private void SaveLocked()
     {
         string path = DatabasePath;
         try

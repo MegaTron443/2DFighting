@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Steamworks;
 
-public static class SteamNetTransport
+public class SteamNetTransport
 {
     private const int ChannelInputs = 0;
     private const int ChannelControl = 1;
@@ -15,20 +15,29 @@ public static class SteamNetTransport
     private const int ModChunkSizeBytes = 40 * 1024;
     private const int SendBufferSizeBytes = 1024 * 1024;
 
-    private static readonly IntPtr[] _msgPtrs = new IntPtr[MaxMessagesPerPoll];
-    private static readonly HashSet<ulong> _acceptedPeers = new();
-    private static byte[] _rxScratch = new byte[64 * 1024];
-    private static readonly byte[] _inputSendBuf = new byte[64];
+    private readonly SteamWrapper _steamWrapper;
+    private SteamManager SteamManager => _steamWrapper.SteamManager;
+    private SteamLobbyManager LobbyManager => _steamWrapper.LobbyManager;
 
-    private static Callback<SteamNetworkingMessagesSessionRequest_t>? _sessionRequestCallback;
-    private static Callback<SteamNetworkingMessagesSessionFailed_t>? _sessionFailedCallback;
-    private static int _nextTransferId = 1;
-    private static long _lastInputSendErrorLogTimestamp = 0;
+    private readonly IntPtr[] _msgPtrs = new IntPtr[MaxMessagesPerPoll];
+    private readonly HashSet<ulong> _acceptedPeers = new();
+    private byte[] _rxScratch = new byte[64 * 1024];
+    private readonly byte[] _inputSendBuf = new byte[64];
 
-    public static bool IsPeerSessionActive(ulong peerSteamId) =>
+    private Callback<SteamNetworkingMessagesSessionRequest_t>? _sessionRequestCallback;
+    private Callback<SteamNetworkingMessagesSessionFailed_t>? _sessionFailedCallback;
+    private int _nextTransferId = 1;
+    private long _lastInputSendErrorLogTimestamp = 0;
+
+    public SteamNetTransport(SteamWrapper steamWrapper)
+    {
+        _steamWrapper = steamWrapper;
+    }
+
+    public bool IsPeerSessionActive(ulong peerSteamId) =>
         peerSteamId != 0UL && _acceptedPeers.Contains(peerSteamId);
 
-    public static void Initialize()
+    public void Initialize()
     {
         if (!SteamManager.IsInitialized) return;
 
@@ -39,7 +48,7 @@ public static class SteamNetTransport
         _sessionFailedCallback = Callback<SteamNetworkingMessagesSessionFailed_t>.Create(OnSessionFailed);
     }
 
-    public static void Shutdown()
+    public void Shutdown()
     {
         if (SteamManager.IsInitialized && _acceptedPeers.Count > 0)
         {
@@ -58,7 +67,7 @@ public static class SteamNetTransport
         _sessionFailedCallback = null;
     }
 
-    public static void CloseSessionWithPeer(ulong peerSteamId)
+    public void CloseSessionWithPeer(ulong peerSteamId)
     {
         if (peerSteamId == 0UL) return;
 
@@ -80,17 +89,17 @@ public static class SteamNetTransport
             (IntPtr)(&val));
     }
 
-    private static void OnSessionRequest(SteamNetworkingMessagesSessionRequest_t callback)
+    private void OnSessionRequest(SteamNetworkingMessagesSessionRequest_t callback)
     {
         ulong senderId = callback.m_identityRemote.GetSteamID().m_SteamID;
-        if (SteamLobbyManager.IsPeerAuthorized(senderId))
+        if (LobbyManager.IsPeerAuthorized(senderId))
         {
             bool accepted = SteamNetworkingMessages.AcceptSessionWithUser(ref callback.m_identityRemote);
             if (accepted)
             {
                 _acceptedPeers.Add(senderId);
                 Console.WriteLine($"[SteamNetTransport] Accepted P2P session with peer {senderId}.");
-                SteamLobbyManager.OnPeerSessionEstablished(senderId);
+                LobbyManager.OnPeerSessionEstablished(senderId);
             }
             else
             {
@@ -99,7 +108,7 @@ public static class SteamNetTransport
         }
     }
 
-    private static void OnSessionFailed(SteamNetworkingMessagesSessionFailed_t callback)
+    private void OnSessionFailed(SteamNetworkingMessagesSessionFailed_t callback)
     {
         ulong peerId = callback.m_info.m_identityRemote.GetSteamID().m_SteamID;
         string debugInfo = callback.m_info.m_szEndDebug ?? string.Empty;
@@ -107,10 +116,10 @@ public static class SteamNetTransport
 
         SteamNetworkingMessages.CloseSessionWithUser(ref callback.m_info.m_identityRemote);
         _acceptedPeers.Remove(peerId);
-        SteamLobbyManager.OnPeerSessionFailed(peerId);
+        LobbyManager.OnPeerSessionFailed(peerId);
     }
 
-    public static unsafe void SendInputBundle(
+    public unsafe void SendInputBundle(
         ulong peerSteamId,
         int latestTick,
         int ackTick,
@@ -160,7 +169,7 @@ public static class SteamNetTransport
         }
     }
 
-    public static void SendFighterSelection(
+    public void SendFighterSelection(
         ulong peerSteamId,
         string charId,
         string scriptHash,
@@ -190,7 +199,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    public static void SendModScriptRequest(ulong peerSteamId, string charId, string expectedHash)
+    public void SendModScriptRequest(ulong peerSteamId, string charId, string expectedHash)
     {
         using var ms = new MemoryStream(96);
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
@@ -201,7 +210,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    public static void SendModScriptBundle(
+    public void SendModScriptBundle(
         ulong peerSteamId,
         string charId,
         string scriptHash,
@@ -248,7 +257,7 @@ public static class SteamNetTransport
         }
     }
 
-    public static void SendModScriptAck(ulong peerSteamId, string charId, string scriptHash, bool accepted)
+    public void SendModScriptAck(ulong peerSteamId, string charId, string scriptHash, bool accepted)
     {
         using var ms = new MemoryStream(96);
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
@@ -260,7 +269,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    public static void SendMatchStart(ulong peerSteamId, uint matchSeed, int inputDelayFrames, bool rollbackEnabled)
+    public void SendMatchStart(ulong peerSteamId, uint matchSeed, int inputDelayFrames, bool rollbackEnabled)
     {
         using var ms = new MemoryStream(16);
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
@@ -272,7 +281,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    public static void SendPing(ulong peerSteamId, long timestampMs)
+    public void SendPing(ulong peerSteamId, long timestampMs)
     {
         using var ms = new MemoryStream(16);
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
@@ -282,7 +291,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    public static void SendPong(ulong peerSteamId, long echoTimestampMs)
+    public void SendPong(ulong peerSteamId, long echoTimestampMs)
     {
         using var ms = new MemoryStream(16);
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
@@ -292,7 +301,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    public static void SendDesyncNotice(ulong peerSteamId, int tick, uint localChecksum, uint remoteChecksum)
+    public void SendDesyncNotice(ulong peerSteamId, int tick, uint localChecksum, uint remoteChecksum)
     {
         using var ms = new MemoryStream(16);
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
@@ -304,7 +313,7 @@ public static class SteamNetTransport
         SendReliable(peerSteamId, ms.GetBuffer().AsSpan(0, (int)ms.Length));
     }
 
-    private static unsafe void SendReliable(ulong peerSteamId, ReadOnlySpan<byte> payload)
+    private unsafe void SendReliable(ulong peerSteamId, ReadOnlySpan<byte> payload)
     {
         if (!SteamManager.IsInitialized || peerSteamId == 0UL || payload.IsEmpty) return;
 
@@ -331,7 +340,7 @@ public static class SteamNetTransport
         }
     }
 
-    public static void PollAll(OnlineMatchSession? onlineSession, EngineServices? services)
+    public void PollAll(OnlineMatchSession? onlineSession, EngineServices? services)
     {
         if (!SteamManager.IsInitialized) return;
 
@@ -339,7 +348,7 @@ public static class SteamNetTransport
         PollChannel(ChannelControl, (sender, data, len) => DispatchMessage(sender, data, len, onlineSession, services));
     }
 
-    private static void PollChannel(int channel, Action<ulong, byte[], int> handler)
+    private void PollChannel(int channel, Action<ulong, byte[], int> handler)
     {
         int count = SteamNetworkingMessages.ReceiveMessagesOnChannel(channel, _msgPtrs, _msgPtrs.Length);
         for (int i = 0; i < count; i++)
@@ -354,11 +363,11 @@ public static class SteamNetTransport
                 int size = msg.m_cbSize;
                 if (size > 0 && msg.m_pData != IntPtr.Zero)
                 {
-                    if (senderId != 0UL && SteamLobbyManager.IsPeerAuthorized(senderId))
+                    if (senderId != 0UL && LobbyManager.IsPeerAuthorized(senderId))
                     {
                         if (_acceptedPeers.Add(senderId))
                         {
-                            SteamLobbyManager.OnPeerSessionEstablished(senderId);
+                            LobbyManager.OnPeerSessionEstablished(senderId);
                         }
                     }
 
@@ -376,7 +385,7 @@ public static class SteamNetTransport
         }
     }
 
-    private static void DispatchMessage(
+    private void DispatchMessage(
         ulong senderId,
         byte[] buffer,
         int length,
@@ -427,7 +436,7 @@ public static class SteamNetTransport
                 string partnerScriptHash = ms.Position < ms.Length ? br.ReadString() : "";
                 string partnerBaseHash = ms.Position < ms.Length ? br.ReadString() : "";
                 ulong partnerWorkshopId = (ms.Position + 8 <= ms.Length) ? br.ReadUInt64() : 0UL;
-                SteamLobbyManager.OnRemoteFighterSelection(
+                LobbyManager.OnRemoteFighterSelection(
                     senderId,
                     charId,
                     scriptHash,
@@ -446,7 +455,7 @@ public static class SteamNetTransport
             {
                 string charId = br.ReadString();
                 string expectedHash = br.ReadString();
-                SteamLobbyManager.OnModScriptRequestReceived(senderId, charId, expectedHash);
+                LobbyManager.OnModScriptRequestReceived(senderId, charId, expectedHash);
                 break;
             }
 
@@ -460,7 +469,7 @@ public static class SteamNetTransport
                 if (chunkLen >= 0 && ms.Position + chunkLen <= ms.Length)
                 {
                     byte[] bytes = br.ReadBytes(chunkLen);
-                    SteamLobbyManager.OnModScriptChunkReceived(senderId, transferId, charId, chunkIdx, totalChunks, bytes, services);
+                    LobbyManager.OnModScriptChunkReceived(senderId, transferId, charId, chunkIdx, totalChunks, bytes, services);
                 }
                 break;
             }
@@ -470,7 +479,7 @@ public static class SteamNetTransport
                 string charId = br.ReadString();
                 string scriptHash = br.ReadString();
                 bool accepted = br.ReadBoolean();
-                SteamLobbyManager.OnModScriptAckReceived(senderId, charId, scriptHash, accepted);
+                LobbyManager.OnModScriptAckReceived(senderId, charId, scriptHash, accepted);
                 break;
             }
 
@@ -479,7 +488,7 @@ public static class SteamNetTransport
                 uint seed = br.ReadUInt32();
                 int inputDelay = br.ReadInt32();
                 bool rollback = br.ReadBoolean();
-                SteamLobbyManager.OnMatchStartReceived(senderId, seed, inputDelay, rollback);
+                LobbyManager.OnMatchStartReceived(senderId, seed, inputDelay, rollback);
                 break;
             }
 
