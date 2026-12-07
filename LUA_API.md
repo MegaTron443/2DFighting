@@ -1,621 +1,429 @@
-# 2D Fighting Game — Lua API & Character Scripting Reference
+# Lua Character Scripting Guide & API Reference
 
-This document is the authoritative technical reference for authoring characters, compound animated rigs, custom shaders, procedural audio triggers, post-processing effects, projectiles, and combat skills in `2DFighting` via MoonSharp Lua.
+Welcome to the Lua character scripting guide for **2DFighting**. Characters live as self-contained `.lua` scripts inside `Scripts/characters/` (or inside a mod's `characters/` folder) and return a single `Character` table defining physics, visuals, animations, skills, and custom logic.
 
 ---
 
 ## Table of Contents
-1. [Architecture & MoonSharp Conventions](#architecture--moonsharp-conventions)
-2. [Global Helper Functions](#global-helper-functions)
-   - [Core Math, Physics & Combat](#core-math-physics--combat)
-   - [Projectiles](#projectiles)
-   - [Audio & Bus Mixing](#audio--bus-mixing)
-   - [Post-Processing & Camera FX](#post-processing--camera-fx)
-   - [Visual Effects (`SpawnVFX`)](#visual-effects-spawnvfx)
-3. [Input Triggers (`Keys`)](#input-triggers-keys)
-4. [Player Object API](#player-object-api)
-5. [Character Object API](#character-object-api)
-   - [Physics & Stance-Mutable Viewport Ratios](#physics--stance-mutable-viewport-ratios)
-   - [Combat State, Cooldowns & Custom Data](#combat-state-cooldowns--custom-data)
-   - [Compound Sprite Parts, Shaders & Afterimages](#compound-sprite-parts-shaders--afterimages)
-6. [SkillData Object API](#skilldata-object-api)
-7. [Projectile System](#projectile-system)
-8. [Character Lua Table Schema](#character-lua-table-schema)
-9. [Real Character Implementation Examples](#real-character-implementation-examples)
+
+1. [Quick Start: Minimal Character](#1-quick-start-minimal-character)
+2. [Core Concepts: Coordinates, Timing & Sandbox](#2-core-concepts-coordinates-timing--sandbox)
+3. [Character Definition Schema](#3-character-definition-schema)
+4. [Player, Character & SkillData Objects](#4-player-character--skilldata-objects)
+5. [Combat, Math & `PhysicsEngine` Globals](#5-combat-math--physicsengine-globals)
+6. [Projectiles & `Trajectories`](#6-projectiles--trajectories)
+7. [VFX, Afterimages & Shaders](#7-vfx-afterimages--shaders)
+8. [Audio](#8-audio)
+9. [Camera, PostFX & Scene Layers](#9-camera-postfx--scene-layers)
+10. [Practical Recipes](#10-practical-recipes)
 
 ---
 
-## Architecture & MoonSharp Conventions
+## 1. Quick Start: Minimal Character
 
-- **Script Discovery & Modding**:
-  - Vanilla character scripts live in `Scripts/characters/<id>.lua` (and legacy `Scripts/lua/`).
-  - Mods placed under `Mods/<ModName>/` or `Mods/<ModName>.zip` override scripts, textures, shaders, and `.wav` assets automatically via `ModManager` (in order of mod priority over `BaseDir`).
-  - Each script executes in an isolated Lua environment (`__index` linked to `Script.Globals`), so local helper functions and variables inside one character file never collide with another fighter.
-- **Dot vs. Colon Syntax**:
-  - Read or assign properties with `.` (`player.Health`, `character.WalkSpeedPct = 0.33`).
-  - Call C# instance methods with `:` (`player:SetVelocity(0, -600)`, `character:SetPartVisible("sword_heavy", false)`).
-- **Coordinate System & Resolution Independence**:
-  - Origin `(0, 0)` is top-left; $+X$ is right, $+Y$ is down.
-  - Negative $Y$ velocities move or launch entities upward.
-  - Physics, hitboxes, UI, and projectiles use viewport percentage ratios (`_pct`, where `1.0` equals 100% of screen width or height) so characters scale cleanly across all resolutions (`800x600` up to `1920x1080`).
-- **Fixed Simulation Tick**:
-  - Simulation runs deterministically at 60 Hz (`Timer.FixedDeltaTime = 1 / 60`).
-  - `character.CurrentActionFrame` increments by `1` per physics tick while a skill is active.
-  - During hitstop (`SetHitstop`), `PhysicsEngine` freezes entity ticks and plays camera shake / impact frames.
-
----
-
-## Global Helper Functions
-
-### Core Math, Physics & Combat
-
-#### `NewVec2(x, y)`
-Creates and returns a C# `System.Numerics.Vector2` in pixel coordinates (or ratio vectors for shorthand projectile helpers).
-```lua
-player.Position = NewVec2(attacker.PosX - 110, attacker.PosY)
-```
-
-#### `ApplyHitForce(attacker, defender, damage, hitStunSeconds, groundKnockbackPct)`
-Applies combo-scaled damage (`MinComboScaling = 0.40`, `-12%` per combo hit), cancels non-armored active skills, sets `defender.HitstunTimer`, increments `attacker.ComboCount`, and applies horizontal velocity (`groundKnockbackPct` of screen width/sec).
-- Positive `groundKnockbackPct` knocks away from `attacker`; negative values pull `defender` toward `attacker`.
-- If `defender` has active Hyper Armor (`IsHyperArmorActive`), damage still applies, while skill interruption and knockback are ignored.
-- If `defender` is airborne (`IsGrounded == false`), `defender` enters air stall (`IsAirStalled = true`, velocity zeroed).
-```lua
--- Vacuum pull toward attacker:
-ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, -0.18)
-```
-
-#### `ApplyLaunchForce(attacker, defender, damage, hitStunSeconds, launchXPct, launchYPct)`
-Applies combo-scaled damage, cancels non-armored skills, sets `IsGrounded = false` and `IsAirStalled = false`, and launches `defender` with velocity `(dir * launchXPct * screenWidth, launchYPct * screenHeight)`. Use negative `launchYPct` to launch upward.
-```lua
-ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, 0.08, -0.82)
-```
-
-#### `SetHitstop(frames)`
-Extends global combat hitstop (`PhysicsEngine.HitstopTimer`) to at least `frames` simulation frames (`frames * Timer.FixedDeltaTime`).
-```lua
-SetHitstop(8) -- Freezes simulation impact for 8 frames (approx. 133 ms)
-```
-
-#### `Log(value)`
-Logs an informational message through `DiagnosticsLogger` (unique per call in debug builds).
-
----
-
-### Projectiles
-
-#### `CreateProjectile(owner, configTable)`
-Spawns and registers a configurable `Projectile` into `ProjectileManager` and returns the `Projectile` instance. See [Projectile Table Keys](#configuration-table-createprojectile).
-
-#### `create_projectile(owner, offsetPctVec2, velocityPctVec2[, onHitFunc, trajectoryFunc])`
-Shorthand projectile spawner taking percentage `NewVec2` offset and velocity vectors with optional callbacks:
-```lua
-create_projectile(
-    player,
-    NewVec2(0.06, -0.02),
-    NewVec2(0.58, 0.0),
-    function(owner, target, proj)
-        ApplyHitForce(owner, target, 14, 0.45, 0.12)
-    end,
-    Trajectories.Linear()
-)
-```
-
----
-
-### Audio & Bus Mixing
-
-Audio calls are automatically muted/skipped when `PhysicsEngine.IsTrainingMode` is `true` so turbo RL training runs silently at full speed.
-
-#### `PlaySound(playerOrNil, soundNameOrConfig)`
-Plays a sound from (in lookup priority):
-1. **Built-in Procedural Synth Bank**: `"default"`, `"cosmic_sub_drop"`, `"cosmic_heavy_slash"`, `"cosmic_light_slash"`, `"cosmic_recall"`, `"prism_chime"`.
-2. **General `SoundType` Enum**: `"Hurt"`, `"Block"`, `"BlockBreak"`, `"OnCounter"`, `"Death"`, `"RoundStart"`, `"CustomOnHit"`.
-3. **Character / Shared Skill Audio**: `Assets/Sounds/<CharacterName>/Skill_<skillName>.wav` (or `<skillName>.wav`, plus `_*.wav` variants and `Shared/` fallbacks).
-
-Accepts either a plain string or a configuration table:
-```lua
--- Simple string:
-PlaySound(player, "cosmic_recall")
-
--- Full config table with pitch, volume, bus routing, and automatic audio ducking:
-PlaySound(player, {
-    sound         = "cosmic_sub_drop", -- or key "name"
-    bus           = "sfx_character",   -- "bgm", "sfx_world", or "sfx_character" (default)
-    pitch         = 0.80,              -- clamped to [0.2, 3.0]
-    volume        = 1.0,               -- multiplier on bus effective volume
-    duck_world    = 0.04,              -- optional: triggers TriggerAudioDuck
-    duck_frames   = 14,                -- hold frames for ducking (default 10)
-    duck_recovery = 0.65               -- recovery fade duration in seconds (default 0.6)
-})
-```
-
-#### `TriggerAudioDuck(targetGain, holdFrames, recoverySeconds)`
-Ducks `"bgm"` and `"sfx_world"` buses down to `targetGain` (`0.0..1.0`) for `holdFrames` frames, then recovers smoothly over `recoverySeconds`.
-
-#### `SetAudioBusVolume(busName, volume)`
-Sets base volume (`0.0..1.0`) for `"bgm"`, `"sfx_world"`, or `"sfx_character"`.
-
-#### `SetAudioBusLowPass(busName, cutoffHz)`
-Approximates a low-pass muffle on the given bus (`60..20000` Hz).
-
----
-
-### Post-Processing & Camera FX
-
-Post-processing passes automatically skip in `IsTrainingMode`. Built-in post-process shader ID: `"postfx_cosmic"`.
-
-| Function | Parameters | Description |
-| :--- | :--- | :--- |
-| `TriggerScreenShake(xPx, yPx, frames)` | `xPixels`, `yPixels`, `durationFrames = 10` | Directional camera shake + proportional RGB chromatic aberration split. |
-| `TriggerImpactFrame(frames, mode)` | `frameCount = 5`, `mode = 1` | `mode = 1`: high-contrast 2-tone monochrome flash; `mode = 2`: inverted cosmic void. |
-| `TriggerPaletteShift(r, g, b, intensity, holdFrames, fadeSec)` | RGB (`0..255` or `0..1`), `intensity = 0.85`, `holdFrames = 10`, `fadeOutSeconds = 0.45` | Shifts screen luminance toward the specified tint palette and fades out. |
-| `TriggerGravityPinch(amount, holdFrames, fadeSec, cx, cy)` | `pinchAmount = 0.45` (`-0.8..0.85`), `holdFrames = 8`, `fadeOutSeconds = 0.35`, `centerX = 0.5`, `centerY = 0.5` | Radial gravitational lens warp centered at normalized UV `(cx, cy)`. |
-| `EnablePostFX(shaderId, priority)` | `shaderId`, `priority = 0` | Enables a custom fragment shader pass (`Assets/Shaders/<id>.fs` or built-in). |
-| `DisablePostFX(shaderId)` | `shaderId` | Removes an active post-processing pass. |
-| `SetPostFXFloat(shaderId, uniform, val)` | `shaderId`, `uniformName`, `float` | Sets a float uniform on an active pass (auto-enables pass if inactive). |
-| `SetPostFXVec2(shaderId, uniform, x, y)` | `shaderId`, `uniformName`, `x`, `y` | Sets a `vec2` uniform on an active pass. |
-| `SetPostFXColor(shaderId, uniform, r, g, b)` | `shaderId`, `uniformName`, `r`, `g`, `b` | Sets a `vec3` RGB color uniform (accepts `0..255` or `0..1`). |
-
----
-
-### Visual Effects (`SpawnVFX`)
-
-#### `SpawnVFX(owner, configTable)`
-Spawns a transient sprite-sheet or procedural vector effect.
-- **Presets**: `"HitSpark"`, `"HeavyHitSpark"`, `"BlockSpark"`, `"BlockBreak"`, `"CounterFlash"`, `"Shockwave"`, `"Explosion"`, `"Dust"`, `"HealGlow"`, `"Afterimage"`.
-- **Config Keys**:
-  - `preset` (or `type`) *(string)*: Preset name (default `"Shockwave"`).
-  - `spawn_at_target` *(bool)*: If `true`, anchors at `owner.TargetOpponent` instead of `owner`.
-  - `x_offset_pct`, `y_offset_pct` *(float)*: Offset from anchor in screen ratios (X flipped by facing).
-  - `scale` *(float)*: Radius scale multiplier (default `1.0`).
-  - `lifetime` *(float)*: Custom duration in seconds (`> 0` overrides preset default).
-  - `color` *(table)*: `{ R, G, B }` (`0..255`).
-  - `sprite` *(string)*: Optional override name under `Assets/VFX/<name>.png`, with `frame_width` and `frame_height` (default `128`).
-
-```lua
-SpawnVFX(player, {
-    preset = "Explosion",
-    spawn_at_target = true,
-    scale = 1.4,
-    color = { 160, 60, 255 }
-})
-```
-
----
-
-## Input Triggers (`Keys`)
-
-| Constant | Bitmask | Value | Description |
-| :--- | :--- | :--- | :--- |
-| `Keys.KeyTop` | `1 << 0` | `1` | Top action key |
-| `Keys.KeyBottom` | `1 << 1` | `2` | Bottom action key |
-| `Keys.KeyLeft` | `1 << 2` | `4` | Left action key |
-| `Keys.KeyRight` | `1 << 3` | `8` | Right action key |
-
-Combine with `+` for multi-button chords (e.g. `Keys.KeyTop + Keys.KeyBottom`, or 3-button ultimates `Keys.KeyTop + Keys.KeyBottom + Keys.KeyRight`). The input buffer resolves multi-button chords within a 3–5 frame plink window, prioritizing the highest bit-count match.
-
----
-
-## Player Object API
-
-Passed to callbacks as `player`, `owner`, `attacker`, `defender`, or `hit_player`.
-
-### Position Handling
-- **Read-Only Scalars**: Use `player.PosX` and `player.PosY` (pixel center coordinates).
-- **Mutating Position**: MoonSharp copies C# structs by value, so assign a full `Vector2`:
-  ```lua
-  player.Position = NewVec2(attacker.PosX - 110, attacker.PosY)
-  player:SavePreviousState() -- Prevents interpolation streaks on teleport
-  ```
-
-### Properties
-
-| Property | Type | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `player.Name` | `string` | Read | Display name (`"Player 1"`, `"Player 2"`). |
-| `player.Health` | `int` | R/W | Current HP (`0` to `player.MAX_HEALTH` = `350`). |
-| `player.MAX_HEALTH` | `int` | Read | Constant `350`. |
-| `player.HitstunTimer` | `float` | R/W | Remaining hitstun in seconds (*lowercase `s`*). |
-| `player.InvulnerableTimer` | `float` | R/W | Remaining i-frames in seconds. |
-| `player.TechPopupTimer` | `float` | R/W | Remaining `"TECH!"` indicator timer. |
-| `player.IsGrounded` | `bool` | R/W | `true` when standing on `PhysicsEngine.GroundY`. |
-| `player.IsCrouching` | `bool` | R/W | `true` when crouching (shrinks hurtbox to `65%` height). |
-| `player.IsAirStalled` | `bool` | R/W | `true` when suspended mid-air in hitstun with zero gravity. |
-| `player.HasUsedAirStall` | `bool` | R/W | `true` once the single aerial hitbox Y-freeze per jump has been consumed; resets when grounded. |
-| `player.IsHoldingBack` | `bool` | R/W | `true` when holding away from facing direction. |
-| `player.ScreenWidth` | `float` | Read | Current viewport width in pixels (`Raylib.GetScreenWidth()`). |
-| `player.ScreenHeight` | `float` | Read | Current viewport height in pixels (`Raylib.GetScreenHeight()`). |
-| `player.FacingRight` | `bool` | R/W | Facing direction (`true` = right). |
-| `player.IsInHitstun` | `bool` | Read | `HitstunTimer > 0`. |
-| `player.IsStunned` | `bool` | Read | Alias for `IsInHitstun`. |
-| `player.IsInvulnerable` | `bool` | Read | `InvulnerableTimer > 0`. |
-| `player.IsNeutralBlocking` | `bool` | Read | Eligible to block (`IsGrounded`, idle/back/crouch, no active skill, not stunned). |
-| `player.IsAttacking` | `bool` | Read | `CurrentCharacter.ActiveSkill ~= nil`. |
-| `player.IsAttackingLow` | `bool` | Read | Active skill has `attack_height = "low"`. |
-| `player.InRecoveryFrames` | `bool` | Read | `CurrentActionFrame >= StartupFrames + ActiveFrames`. |
-| `player.CanTech` | `bool` | Read | Airborne in hitstun with `< 0.15s` remaining. |
-| `player.ComboCount` | `int` | R/W | Current consecutive hit count. |
-| `player.RoundsWon` | `int` | R/W | Match rounds won. |
-| `player.TargetOpponent` | `Player` | Read | Reference to the opposing `Player`. |
-| `player.CurrentCharacter` | `Character` | Read | Reference to the equipped `Character`. |
-
-### Methods (`:`)
-- `player:Translate(dxPx, dyPx)` — Moves `Position` by pixel delta.
-- `player:TranslatePct(dxPct, dyPct)` — Moves `Position` by screen-percentage delta (`dxPct * ScreenWidth`, `dyPct * ScreenHeight`).
-- `player:SetVelocity(vxPxPerSec, vyPxPerSec)` — Sets `Velocity` in pixels/sec.
-- `player:SetVelocityPct(vxPct, vyPct)` — Sets `Velocity` scaled by screen dimensions (`vxPct * ScreenWidth`, `vyPct * ScreenHeight`).
-- `player:SavePreviousState()` — Sets `PreviousPosition = Position` (call after teleports).
-
----
-
-## Character Object API
-
-Passed as `character` in `on_passive` and `on_customlogic`, or accessed via `player.CurrentCharacter`.
-
-### Physics & Stance-Mutable Viewport Ratios
-
-| Property | Type | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `character.Name` | `string` | Read | Character name from Lua table. |
-| `character.Width` / `Height` | `float` | Read | Computed dimensions in pixels (`screen * Pct`). |
-| `character.WalkSpeed` | `float` | Read | Computed horizontal walk speed in pixels/sec. |
-| `character.JumpForce` | `float` | Read | Computed upward jump velocity in pixels/sec (negative). |
-| `character.Gravity` | `float` | Read | Computed gravity in pixels/sec². |
-| `character.WidthPct` | `float` | R/W | Hurtbox width ratio (`0.0..1.0`). |
-| `character.HeightPct` | `float` | R/W | Hurtbox height ratio (`0.0..1.0`). |
-| `character.WalkSpeedPct` | `float` | R/W | Walk speed ratio (mutable at runtime for stance switching!). |
-| `character.JumpForcePct` | `float` | R/W | Jump impulse ratio. |
-| `character.GravityPct` | `float` | R/W | Gravity ratio (mutable at runtime for weight/stance shifts!). |
-| `character.Friction` | `float` | R/W | Ground friction damping multiplier. |
-
-> **Screen Resolution Derivation:**
-> ```lua
-> local screen_w = character.Width / character.WidthPct
-> local screen_h = character.Height / character.HeightPct
-> ```
-
-### Combat State, Cooldowns & Custom Data
-
-| Property | Type | Description |
-| :--- | :--- | :--- |
-| `character.ActiveSkill` | `SkillData` or `nil` | Currently executing `SkillData`, or `nil` when idle. |
-| `character.CurrentActionFrame` | `int` | Tick counter (`0, 1, 2...`) while `ActiveSkill` is active. |
-| `character.HasHit` | `bool` | `true` once the current skill connects. |
-| `character.IsHitboxActive` | `bool` | `true` during `[StartupFrames, StartupFrames + ActiveFrames)`. |
-| `character.IsHyperArmorActive` | `bool` | `true` during `[HyperStartFrame, HyperStartFrame + HyperFrames)`. |
-| `character.Skills` | `Dictionary<string, SkillData>` | All parsed skills keyed by skill table name. |
-| `character.SkillCooldowns["name"]` | `LuaFloatStore` | Persistent case-insensitive cooldown dictionary (remaining seconds per skill; write `0` to reset immediately). |
-| `character.CustomData["key"]` | `LuaFloatStore` | Persistent case-insensitive per-character `float` storage (stances, aura IDs, stacks, timers; survives across ticks and resets on `ResetCombatState`). |
-
-### Compound Sprite Parts, Shaders & Afterimages
-
-- `character:SetPartVisible(partName, visible)` — Toggles visibility of a named part in `rendering.parts`.
-- `character:IsPartVisible(partName)` *(bool)* — Returns whether a part is visible.
-- `character:SetPartOffset(partName, offsetXPct, offsetYPct, rotationDeg = 0)` — Dynamically offsets and rotates a `SpritePart` relative to character `Width`/`Height`.
-- `character:SetPartShaderFloat(partName, uniform, val)` — Sets a float uniform on a single part's `RenderMaterial`.
-- `character:SetPartShaderColor(partName, uniform, r, g, b)` — Sets a color (`vec3`) uniform (`0..255` or `0..1`) on a part (e.g. `"u_PrimaryColor"`, `"u_SecondaryColor"`, `"u_GlowColor"`).
-- `character:SetShaderColor(uniform, r, g, b)` — Sets a color uniform on `BaseMaterial` and all parts.
-- `character:SetShaderFloat(uniform, val)` — Sets a float uniform on `BaseMaterial` and all parts.
-- `character:SpawnAfterimage(r = 165, g = 50, b = 255)` — Emits a tinted ghost snapshot into the 6-slot afterimage ring buffer.
-
-**Built-in Sprite Shader (`"sprite_lut"`) Uniforms**:
-- `u_PrimaryColor` *(vec3)*: Mid-tone / primary color tint.
-- `u_SecondaryColor` *(vec3)*: Shadow / dark band tint.
-- `u_GlowColor` *(vec3)*: Bright energy highlight tint (`luma >= 0.88`).
-- `u_PortalMode` *(float)*: When `> 0.5`, renders a screen-space scrolling cosmic starfield inside bright pixels.
-- `u_Time` *(float)* & `u_Resolution` *(vec2)*: Bound automatically every draw call by `RenderMaterial`.
-
----
-
-## SkillData Object API
-
-Passed as `skill` to `on_hit(attacker, defender, skill)`.
-
-| Property | Type | Description |
-| :--- | :--- | :--- |
-| `skill.Name` | `string` | Skill key name from `skills = { ... }`. |
-| `skill.AnimationClipName` | `string?` | Animation clip name (`animation` field or defaults to `Name`). |
-| `skill.TriggerMask` | `int` | Resolved integer bitmask from `input_trigger`. |
-| `skill.Damage` | `int` | Base damage. |
-| `skill.Height` | `AttackHeight` | `AttackHeight.Mid`, `AttackHeight.Low`, or `AttackHeight.Overhead`. |
-| `skill.StartupFrames` | `int` | Startup ticks before hitbox activates. |
-| `skill.ActiveFrames` | `int` | Active hitbox ticks. |
-| `skill.RecoveryFrames` | `int` | Recovery ticks after active frames. |
-| `skill.HitStun` | `float` | Hitstun duration in seconds. |
-| `skill.CooldownTime` | `float` | Cooldown in seconds. |
-| `skill.IsBlockBreak` | `bool` | Unblockable flag. |
-| `skill.IsCounter` | `bool` | Counter/parry stance flag. |
-| `skill.IsHyperFrames` | `bool` | Hyper armor enabled flag. |
-| `skill.HyperStartFrame` | `int` | Frame hyper armor begins. |
-| `skill.HyperFrames` | `int` | Duration of hyper armor in frames. |
-
----
-
-## Projectile System
-
-### Configuration Table (`CreateProjectile`)
-
-| Key | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `x_offset_pct` | `float` | `0.06` | Spawn horizontal offset from owner (% screen width; flipped by facing). |
-| `y_offset_pct` | `float` | `0.0` | Spawn vertical offset from owner (% screen height). |
-| `speed_x_pct` | `float` | `0.45` | Initial horizontal speed (% screen width/sec; flipped by facing). |
-| `speed_y_pct` | `float` | `0.0` | Initial vertical speed (% screen height/sec). |
-| `width_pct` | `float` | `0.035` | Hitbox width (% screen width). |
-| `height_pct` | `float` | `0.055` | Hitbox height (% screen height). |
-| `damage` | `int` | `12` | Base damage. |
-| `hitStun` | `float` | `0.30` | Hitstun seconds on impact. |
-| `knockback_pct` | `float` | `0.14` | Ground knockback ratio on impact. |
-| `lifetime` | `float` | `3.0` | Max duration in seconds before expiration. |
-| `attack_height` | `string` | `"mid"` | `"mid"`, `"low"`, or `"overhead"`. |
-| `is_blockbreak` | `bool` | `false` | If `true`, breaks neutral guard. |
-| `destroy_on_hit` | `bool` | `true` | If `false`, pierces targets and remains active. |
-| `color` | `table` | `{ 255, 140, 0 }` | Fill color `{ R, G, B }`. |
-| `trajectory` | `function` | Linear | `function(proj, dt)` per-tick movement callback. |
-| `on_hit` | `function` | `nil` | `function(owner, hit_player, proj)` custom hit callback (overrides default `ApplyHitForce`). |
-
-### Built-In `Trajectories`
-
-- `Trajectories.Linear()` — Constant velocity.
-- `Trajectories.SineWave(amplitudePx, frequency)` — Vertical cosine oscillation around horizontal path.
-- `Trajectories.Gravity(gravityPxPerSec, bounceFactor)` — Downward gravity; bounces if `bounceFactor > 0`, otherwise destroys on ground contact.
-- `Trajectories.Boomerang(turnAroundTime, accelPx)` — Reverses horizontally and calls `proj:ResetHit()` after `turnAroundTime` seconds.
-- `Trajectories.Homing(turnRate)` — Steers vertical velocity toward `proj.Target.PosY`.
-
-### Projectile Instance Properties & Methods (`proj`)
-
-- **Properties**: `PosX`, `PosY`, `VelX`, `VelY`, `GroundY`, `Width`, `Height`, `Damage`, `HitStun`, `KnockbackPct`, `ElapsedTime`, `Lifetime`, `DestroyOnHit`, `IsActive`, `HasHit`, `FacingRight`, `IsBlockBreak`, `Owner` (`Player`), `Target` (`Player`), `Position` (writable via `NewVec2`).
-- **Methods**: `proj:SetVelocity(vx, vy)`, `proj:Translate(dx, dy)`, `proj:ResetHit()`, `proj:Destroy()`, `proj:SavePreviousState()`.
-
----
-
-## Character Lua Table Schema
+A minimal playable character needs only `name`, `physics`, `rendering`, `skills`, and `return Character`.
 
 ```lua
 local Character = {
-    name = "FighterName",
+    name = "Striker",
+    description = "Balanced rushdown fighter with a quick jab and sliding sweep.",
 
     physics = {
-        width_pct      = 0.05,
-        height_pct     = 0.20,
-        walk_speed_pct = 0.25,
-        jump_force_pct = -0.65,
-        gravity_pct    = 1.40,
-        friction       = 0.85
+        width_pct      = 0.055, -- 5.5% of screen width (~105 px)
+        height_pct     = 0.21,  -- 21% of screen height (~227 px)
+        walk_speed_pct = 0.28,
+        jump_force_pct = -0.68, -- Negative Y moves upward
+        gravity_pct    = 1.45,
+        friction       = 0.84,
     },
 
     rendering = {
-        sprite_sheet      = "Assets/Characters/my_sheet.png", -- Optional; supports fallback boxes + compound parts
-        frame_width       = 128,
-        frame_height      = 128,
-        draw_offset_x_pct = 0.0,
-        draw_offset_y_pct = 0.0,
-        body_color        = { 45, 38, 65 },
-        shader            = "sprite_lut", -- Optional base shader
-
-        -- Optional Z-ordered compound layers & socketed props:
-        parts = {
-            body = {
-                z_order      = 1,
-                shader       = "sprite_lut",
-                width_pct    = 1.0,
-                height_pct   = 0.78,
-                y_offset_pct = 0.11,
-                color        = { 55, 48, 80 }
-            },
-            weapon = {
-                z_order      = 2,
-                shader       = "sprite_lut",
-                is_socket    = true,  -- Follows weapon_x / weapon_y / weapon_angle keyframes
-                additive     = true,  -- Additive blending
-                visible      = true,
-                x_offset_pct = 0.65,
-                y_offset_pct = -0.05,
-                width_pct    = 0.25,
-                height_pct   = 1.05,
-                rotation     = -25,
-                color        = { 175, 60, 255 }
-            }
-        }
+        body_color = { 60, 140, 240 },
     },
-
-    animations = {
-        -- Standard strip clips:
-        idle = { start_frame = 0, frame_count = 4, speed = 8.0 },
-        walk = { start_frame = 4, frame_count = 6, speed = 10.0 },
-
-        -- Tick-accurate keyframe clips with weapon socket poses & afterimages:
-        Heavy_Slash = {
-            keyframes = {
-                { frame = 10, duration = 8, afterimage = false, weapon_x = -0.35, weapon_y = -0.25, weapon_angle = -75 },
-                { frame = 11, duration = 2, afterimage = true,  weapon_x = 0.90,  weapon_y = -0.05, weapon_angle = 45  }
-            }
-        }
-    },
-
-    on_passive = function(player, character, dt)
-        -- Runs every fixed physics tick
-    end,
 
     skills = {
-        my_skill = {
-            input_trigger     = Keys.KeyTop,
-            animation         = "Heavy_Slash", -- Defaults to skill key name if omitted
-            damage            = 18,
-            attack_height     = "mid",         -- "mid", "low", or "overhead"
-            startup_frames    = 6,
-            active_frames     = 4,
-            recovery_frames   = 10,
-            hitbox            = { x_offset_pct = 0.70, y_offset_pct = 0.10, width_pct = 1.10, height_pct = 0.45 },
-            hitStun           = 0.35,
-            cooldown_time     = 1.2,
-            is_hyperframes    = false,
-            hyper_start_frame = 0,
-            hyper_frames      = 0,
-            is_blockbreak     = false,
-            on_blockbreak     = function(attacker, defender) end,
-            is_counter        = false,
-            on_counter        = function(defender, attacker) end,
-            is_customlogic    = false,
-            on_customlogic    = function(player, character, dt) end,
-            on_hit            = function(attacker, defender, skill) end
-        }
-    }
+        jab = {
+            input_trigger   = Keys.KeyLeft,
+            damage          = 14,
+            attack_height   = "mid",
+            startup_frames  = 5,
+            active_frames   = 4,
+            recovery_frames = 8,
+            hitStun         = 0.24,
+            cooldown_time   = 0.25,
+            hitbox = { x_offset_pct = 0.65, y_offset_pct = 0.15, width_pct = 1.0, height_pct = 0.35 },
+        },
+
+        sweep = {
+            input_trigger   = Keys.KeyLeft + Keys.KeyBottom,
+            damage          = 22,
+            attack_height   = "low",
+            startup_frames  = 9,
+            active_frames   = 6,
+            recovery_frames = 14,
+            hitStun         = 0.36,
+            cooldown_time   = 0.60,
+            hitbox = { x_offset_pct = 0.55, y_offset_pct = 0.72, width_pct = 1.25, height_pct = 0.28 },
+        },
+    },
 }
 
 return Character
 ```
 
+Save this as `Scripts/characters/striker.lua`. If you don't specify a `sprite_sheet`, the engine draws clean colored hitboxes/silhouettes automatically—great for prototyping frame data before adding art.
+
 ---
 
-## Real Character Implementation Examples
+## 2. Core Concepts: Coordinates, Timing & Sandbox
 
-The snippets below come directly from the roster scripts in `Scripts/characters/`.
+### Fixed Logical Screen (`1920 x 1080`)
+Every simulation calculation runs in a fixed `1920 x 1080` logical coordinate space regardless of window size:
+- **Origin `(0, 0)`** is the **top-left** corner of the screen.
+- **`+X`** points right; **`-X`** points left.
+- **`+Y`** points **down**; **`-Y`** points **up** (so jump forces and launch velocities are negative).
+- **`GroundY`** is `918` (`0.85 * 1080`). `player.Position` is the **center** of the fighter's box.
 
-### 1. Compound Parts, Stance Switching & Cinematic Execution (`gravity.lua`)
-Demonstrates dynamic `CustomData` stance toggling, mutable `WalkSpeedPct`/`GravityPct`, `SetPartVisible`, `SetPartShaderColor`, audio ducking, hitstop, impact frames, palette shifts, and gravity pinch warps:
+### Two Different Percentage Bases
+Be careful which percentage base each API uses:
+
+| Context | Percentage Base | Example |
+| :--- | :--- | :--- |
+| `physics`, `TranslatePct`, `SetVelocityPct`, `CreateProjectile`, `SpawnVFX` | **Screen (`1920 x 1080`)** | `width_pct = 0.05` = `96 px` |
+| Skill `hitbox` (`x_offset_pct`, `y_offset_pct`, `width_pct`, `height_pct`), `SetHitbox(...)` | **Character (`Width x Height`)** | `width_pct = 1.2` = `1.2 * character.Width` |
+
+### Automatic vs. Manual Facing Flips
+- **Automatically flipped** based on `player.FacingRight`: skill `hitbox.x_offset_pct`, `CreateProjectile` (`x_offset_pct`, `speed_x_pct`), `SpawnVFX` (`x_offset_pct`, `rotation`), and `character:SetPartOffset` (`offsetXPct`, `rotationDeg`).
+- **NOT automatically flipped** (multiply X by `local dir = player.FacingRight and 1 or -1`): `player:SetVelocity`, `player:SetVelocityPct`, `player:Translate`, `player:TranslatePct`, and direct `player.Position` assignments.
+
+### Fixed 60 Hz Simulation & Rollback Safety
+- Combat updates at a strict fixed **60 ticks per second** (`dt = 1 / 60`).
+- Online matches use **rollback netcode**: the engine may rewind and replay ticks using saved snapshots.
+- **Never store mutable match state** (stances, charge timers, stack counts, combo trackers) in top-level Lua `local` variables—they are not rolled back and are shared across mirror matches. Store numeric state in `character.CustomData["my_key"]`, which is snapshotted, rolled back, and cleared cleanly each round.
+
+### Lua Sandbox & Determinism
+Scripts run inside a strict MoonSharp sandbox so custom characters and Workshop mods are safe online:
+- **Allowed modules:** `Basic`, `Table`, `TableIterators`, `String`, `Math`, `Bit32`, `Metatables`, `ErrorHandling`.
+- **Blocked:** `os`, `io`, `debug`, `require`, `dofile`, `loadfile`, `loadstring`, `coroutine`.
+- **Instruction limits:** `500,000` instructions max when loading a script; `50,000` instructions max per tick callback (`on_passive`, `on_customlogic`, `on_hit`, `on_counter`, `on_blockbreak`, projectile `trajectory` / `on_hit`). Exceeding the limit raises a runtime error instead of freezing the game.
+- **Deterministic RNG:** `math.random` and `math.randomseed` automatically route through the match's deterministic RNG so both clients roll identical numbers.
+- **Safe asset paths:** Asset paths (sprites, sounds, shaders) are resolved relative to the game or mod folder and must not contain `..`, drive letters (`C:`), or leading slashes.
+
+---
+
+## 3. Character Definition Schema
+
+Your script returns a `Character` table with these top-level fields:
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `name` | `string` | Display name shown in menus and HUD. |
+| `description` | `string` | Short fighter summary shown on character select. |
+| `physics` | `table` | Fighter size, movement speed, jump, gravity, and friction. |
+| `rendering` | `table` | Base sprite sheet, fallback color, shader, and layered parts. |
+| `animations` | `table` | Named animation clips (`idle`, `walk`, `jump`, `hurt`, `death`, or skill clip names). |
+| `on_passive` | `function` | Optional `function(player, character, dt)` called every tick. |
+| `skills` | `table` | Dictionary of named moves (`skills.jab`, `skills.assist`, etc.). |
+
+### `physics`
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `width_pct` | `0.05` | Hurtbox width as a fraction of screen width (`1920`). |
+| `height_pct` | `0.20` | Hurtbox height as a fraction of screen height (`1080`). |
+| `walk_speed_pct` | `0.25` | Horizontal walk speed (screen width / sec). |
+| `jump_force_pct` | `-0.65` | Vertical jump impulse (screen height / sec; negative = up). |
+| `gravity_pct` | `1.40` | Downward acceleration (screen height / sec^2). |
+| `friction` | `0.85` | Ground horizontal velocity damping applied per tick when idle. |
+
+### `rendering` & `rendering.parts`
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `sprite_sheet` | `nil` | Relative path to sprite sheet image (e.g. `"Assets/Characters/brawler.png"`). |
+| `frame_width` | `128` | Frame width in pixels. |
+| `frame_height` | `128` | Frame height in pixels. |
+| `draw_offset_x_pct` | `0.0` | Horizontal draw offset as a fraction of character `Width`. |
+| `draw_offset_y_pct` | `0.0` | Vertical draw offset as a fraction of character `Height`. |
+| `body_color` | `{30,80,180}` | `{ R, G, B }` (`0..255`) primary color / fallback box color. |
+| `shader` | `nil` | Built-in or custom shader ID (e.g. `"sprite_lut"`). |
+| `parts` | `nil` | Table of named visual layers drawn relative to the fighter. |
+
+Each entry inside `rendering.parts.<part_name>` accepts:
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `sprite_sheet` | `nil` | Relative path to part texture/atlas. |
+| `shader` | base shader | Optional shader override for this part. |
+| `z_order` | `0` | Draw order (higher draws in front). |
+| `visible` | `true` | Initial visibility. |
+| `x_offset_pct`, `y_offset_pct` | `0.0` | Offset relative to character `Width` / `Height` (X auto-flips). |
+| `width_pct`, `height_pct` | `1.0` | Part size relative to character `Width` / `Height`. |
+| `rotation` | `0.0` | Rotation in degrees (auto-flips with facing). |
+| `is_socket` | `false` | Attaches part offset/angle to animation keyframe `weapon_*` sockets. |
+| `is_atlas` | `false` | Uses sprite atlas frames rather than single texture. |
+| `additive` | `false` | Draws part with additive blending. |
+| `portal_mode` | `false` | Sets `u_PortalMode = 1.0` uniform on the part's material. |
+| `color` | `{255,255,255}` | `{ R, G, B }` (`0..255`) primary tint (`u_PrimaryColor`). |
+| `secondary_color` | `nil` | `{ R, G, B }` (`0..255`) secondary shader color (`u_SecondaryColor`). |
+| `glow_color` | `nil` | `{ R, G, B }` (`0..255`) glow shader color (`u_GlowColor`). |
+
+### `animations`
+
+Each entry inside `animations.<clip_name>` accepts:
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `start_frame` | `0` | First frame index in the sprite sheet. |
+| `frame_count` | `1` | Number of frames in this clip. |
+| `speed` | `8.0` | Playback frames per second (when not using keyframes). |
+| `keyframes` | `nil` | Array of `{ frame, duration, afterimage, weapon_x, weapon_y, weapon_angle }` steps (`duration` in 60 Hz ticks). |
+
+### `skills.<skill_name>`
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `input_trigger` | `0` | `Keys` combination (`Keys.KeyLeft + Keys.KeyTop`). Use `0` for non-input moves like `assist`. |
+| `animation` | skill name | Animation clip name inside `animations`. |
+| `damage` | `10` | Base health damage on clean hit. |
+| `attack_height` | `"mid"` | `"mid"`, `"low"` (must crouch-block), or `"overhead"` (must stand-block). |
+| `startup_frames` | `0` | Ticks before the hitbox activates. |
+| `active_frames` | `0` | Ticks the hitbox stays active. |
+| `recovery_frames` | `0` | Endlag ticks after active frames finish. |
+| `hitStun` | `0.25` | Hitstun duration in seconds on hit. |
+| `cooldown_time` | `0.0` | Cooldown in seconds before the skill can be used again. |
+| `hitbox` | `{0,0,0.2,0.2}` | `{ x_offset_pct, y_offset_pct, width_pct, height_pct }` relative to **character `Width`/`Height`**. |
+| `is_blockbreak` | `false` | Shatters guard and triggers `on_blockbreak` on blocked hit. |
+| `is_counter` | `false` | Marks move as a counter/parry stance; triggers `on_counter` when struck. |
+| `is_hyperframes` | `false` | Enables super/hyper armor window during this skill. |
+| `hyper_start_frame` | `0` | Action frame when armor starts. |
+| `hyper_frames` | `0` | Duration of armor in ticks. |
+| `on_customlogic` | `nil` | `function(player, character, dt)` called **every tick** while skill is active (`is_customlogic = true` optional; callback also fires automatically when provided). Note: setting `is_customlogic = true` skips default auto-air-stall and signals custom movement/hitbox control. |
+| `on_hit` | `nil` | `function(attacker, defender, skill)` — **replaces** default damage/knockback/VFX on hit. |
+| `on_counter` | `nil` | `function(defender, attacker, incomingSkill)` — runs when a counter move absorbs a hit. |
+| `on_blockbreak` | `nil` | `function(attacker, defender, skill)` — runs when a block-breaking hit breaks guard. |
+
+> **2v2 Assist Support:** Adding `skills.assist` with `input_trigger = 0` lets the engine pick that exact move whenever this fighter is called in as a 2v2 tag assist. Without `skills.assist`, the engine picks the simplest non-counter skill automatically.
+
+---
+
+## 4. Player, Character & SkillData Objects
+
+Remember Lua's syntax rule: read or write **properties** with a dot (`.`), and call **methods** with a colon (`:`).
+
+### `Player` Properties & Methods
+
+| Group | Members |
+| :--- | :--- |
+| **Position & Physics** | `Position` (`Vector2`, replace whole value with `NewVec2(x, y)`), `PosX`, `PosY`, `Velocity` (`Vector2`), `ScreenWidth` (`1920`), `ScreenHeight` (`1080`), `FacingRight`, `IsGrounded`, `IsOnPlatform`, `IsCrouching`, `PlatformDropTimer`, `IsAirStalled`, `HasUsedAirStall` |
+| **Movement Methods** | `player:Translate(dx, dy)`, `player:TranslatePct(dxPct, dyPct)`, `player:SetVelocity(vx, vy)`, `player:SetVelocityPct(vxPct, vyPct)`, `player:RequestPlatformDrop()`, `player:SavePreviousState()` *(call after teleports so rendering snaps cleanly instead of interpolating)* |
+| **Health & Combat** | `Health`, `MAX_HEALTH` (`350`), `IsAlive`, `HitstunTimer`, `TimeSinceHitstun`, `InvulnerableTimer`, `TechPopupTimer`, `IsInHitstun`, `IsInvulnerable`, `IsNeutralBlocking`, `IsHoldingBack`, `ComboCount`, `RoundsWon`, `LastExecutedSkillName`, `TargetOpponent` |
+| **Identity & Team** | `PlayerIndex`, `Name`, `IsAI`, `CurrentCharacter`, `PrimaryCharacter`, `PartnerCharacter`, `ActivePartnerCharacter`, `ActiveMemberIndex` (`0` or `1`), `HasPartner`, `IsTagTeam`, `IsTeamAlive`, `TotalTeamHealth`, `TagCooldownTimer`, `AssistCooldownTimer`, `IsAssistActive`, `AssistFacingRight`, `AssistActionFrame` |
+| **Tag & Assist Methods** | `player:TryTagSwitch(forced)`, `player:TryCallAssist()` |
+
+### `Character` Properties & Methods
+
+| Group | Members |
+| :--- | :--- |
+| **Identity & State** | `CharacterId`, `WorkshopId`, `Name`, `Description`, `ScriptHash`, `BaseScriptHash`, `CustomData` (`character.CustomData["key"]` float map), `Skills`, `SkillCooldowns` (`character.SkillCooldowns["name"]`), `ActiveSkill`, `CurrentActionFrame` (`0` on first tick), `HasHit`, `IsHitboxActive`, `IsHyperArmorActive` |
+| **Stats (Pixels & Ratios)** | `Width`, `Height`, `WalkSpeed`, `JumpForce`, `Gravity`, `WidthPct`, `HeightPct`, `WalkSpeedPct`, `JumpForcePct`, `GravityPct`, `Friction`, `HitStun`, `DrawOffsetXPct`, `DrawOffsetYPct`, `FrameWidth`, `FrameHeight` |
+| **Movement & Skills** | `character:Move(player, dir)`, `character:Jump(player)`, `character:ExecuteSkill(player, skillName)` |
+| **Parts & Shaders** | `BaseMaterial`, `Parts`, `character:SetPartVisible(part, visible)`, `character:IsPartVisible(part)`, `character:SetPartTexture(part, relPath)`, `character:SetPartScale(part, wPct, hPct)`, `character:SetPartOffset(part, xPct, yPct[, rotDeg])`, `character:SetPartShaderFloat(part, uniform, val)`, `character:SetPartShaderVec2(part, uniform, x, y)`, `character:SetPartShaderColor(part, uniform, r, g, b)`, `character:SetShaderFloat(uniform, val)`, `character:SetShaderVec2(uniform, x, y)`, `character:SetShaderColor(uniform, r, g, b)` |
+| **Afterimages** | `EmitAfterimages` (`bool`), `AfterimageTint` (`Vector3`), `character:SpawnAfterimage([r, g, b])` |
+
+### `SkillData` Properties & Methods
+
+- **Properties:** `Name`, `AnimationClipName`, `ShortLabel`, `TriggerMask`, `Damage`, `Height`, `StartupFrames`, `ActiveFrames`, `RecoveryFrames`, `HitStun`, `CooldownTime`, `CurrentCooldown`, `IsBlockBreak`, `IsCounter`, `IsHyperFrames`, `HyperStartFrame`, `HyperFrames`.
+- **Method:** `skill:SetHitbox(xOffPct, yOffPct, widthPct, heightPct)` (character-relative percentages; same as global `SetHitbox(skill, ...)`).
+
+---
+
+## 5. Combat, Math & `PhysicsEngine` Globals
+
+### Global Functions
+
+| Function | Description |
+| :--- | :--- |
+| `NewVec2(x, y)` | Creates a `Vector2` (use when assigning `player.Position = NewVec2(x, y)`). |
+| `ApplyHitForce(attacker, defender, dmg, hitStunSec, groundKnockbackPct)` | Deals damage, applies hitstun, pushes defender along the ground (`groundKnockbackPct` is screen-width %), respects block/counter/armor. |
+| `ApplyLaunchForce(attacker, defender, dmg, hitStunSec, launchXPct, launchYPct)` | Deals damage and launches defender into the air (`launchYPct` should be negative to launch up). |
+| `SetHitbox(skill, xOffPct, yOffPct, wPct, hPct)` | Updates a `SkillData` hitbox dynamically (percentages of character `Width`/`Height`). |
+| `SetHitstop(frames)` | Pauses hitstop simulation for `frames` ticks (takes the max of current and requested hitstop). |
+| `Log(value)` | Logs a debug message to diagnostics. |
+
+### `Keys` Constants
+
+Combine buttons with `+` for `input_trigger`:
+
+| Constant | Bit Value | Meaning |
+| :--- | :--- | :--- |
+| `Keys.KeyTop` | `1` | Light / Top attack |
+| `Keys.KeyBottom` | `2` | Heavy / Bottom attack |
+| `Keys.KeyLeft` | `4` | Back / Special 1 |
+| `Keys.KeyRight` | `8` | Forward / Special 2 |
+
+### `PhysicsEngine` Global
+
+- **Arena & Timing:** `PhysicsEngine.LogicalWidth` (`1920`), `PhysicsEngine.LogicalHeight` (`1080`), `PhysicsEngine.GroundY` (`918.0`), `PhysicsEngine.LeftBoundary`, `PhysicsEngine.RightBoundary`, `PhysicsEngine.GetEffectiveGroundY(posVec2)`, `PhysicsEngine.CurrentRound`, `PhysicsEngine.RoundTimer`, `PhysicsEngine.HitstopTimer`, `PhysicsEngine.IsTrainingMode`.
+- **Deterministic RNG:** `PhysicsEngine.NextRandomUInt()`, `PhysicsEngine.NextRandomInt(max)`, `PhysicsEngine.NextRandomRange(min, max)`, `PhysicsEngine.NextRandomDouble()`, `PhysicsEngine.SeedRng(seed)` (normally handled automatically by match seed; `math.random` calls into this).
+
+---
+
+## 6. Projectiles & `Trajectories`
+
+Spawn a configurable projectile with `CreateProjectile(owner, configTable)` or quick linear/scripted shots with `CreateProjectile(owner, offsetPctVec2, velocityPctVec2[, onHitFunc, trajectoryFunc])`.
+
+### `CreateProjectile(owner, config)` Keys
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `x_offset_pct`, `y_offset_pct` | `0.06`, `0.0` | Spawn offset relative to screen `1920x1080` (X auto-flips). |
+| `speed_x_pct`, `speed_y_pct` | `0.45`, `0.0` | Initial velocity in screen-size / sec (X auto-flips). |
+| `width_pct`, `height_pct` | `0.035`, `0.055` | Hitbox size relative to screen `1920x1080`. |
+| `damage` | `12` | Base damage. |
+| `hitStun` | `0.30` | Hitstun in seconds. |
+| `knockback_pct` | `0.14` | Ground pushback as screen width %. |
+| `lifetime` | `3.0` | Auto-despawn time in seconds. |
+| `attack_height` | `"mid"` | `"mid"`, `"low"`, or `"overhead"`. |
+| `destroy_on_hit` | `true` | If `false`, projectile survives hitting (call `proj:ResetHit()` to re-arm it). |
+| `is_blockbreak` | `false` | Breaks guard on block. |
+| `color` | `{255,140,0}` | `{ R, G, B }` (`0..255`) fallback color and `u_AccentColor`. |
+| `shader` | `nil` | Optional projectile shader ID (sets `u_AccentColor`, `u_FlipX`, `u_ScrollSpeed`). |
+| `scroll_speed` | `1.2` | Passed to `u_ScrollSpeed` when `shader` is set. |
+| `rotate_to_velocity` | `false` | Rotates projectile visual toward velocity vector. |
+| `trajectory` | `nil` | `function(proj, dt)` run every tick, or one of `Trajectories.*`. |
+| `on_hit` | `nil` | `function(proj, target, owner)` — replaces default hit handling when set. |
+
+### Built-in `Trajectories` Presets
+
+- `Trajectories.Linear()` — Constant velocity.
+- `Trajectories.SineWave(amplitudePx, frequency)` — Vertical wave motion.
+- `Trajectories.Gravity(gravityPxPerSec, bounceFactor)` — Ballistic arc (`bounceFactor > 0` bounces off floor; `0` destroys on landing).
+- `Trajectories.Boomerang(turnAroundTime, accelPx)` — Decelerates, reverses toward owner, and automatically calls `proj:ResetHit()` once at `turnAroundTime`.
+- `Trajectories.Homing(turnRate)` — Steers vertically toward `proj.Target`.
+
+### `Projectile` Object
+
+- **Properties:** `PosX`, `PosY`, `VelX`, `VelY`, `Position`, `GroundY`, `Width`, `Height`, `Damage`, `HitStun`, `KnockbackPct`, `ElapsedTime`, `Lifetime`, `DestroyOnHit`, `IsActive`, `HasHit`, `FacingRight`, `IsBlockBreak`, `RotateToVelocity`, `Material` (`RenderMaterial`), `Owner`, `Target`.
+- **Methods:** `proj:SetVelocity(vx, vy)`, `proj:Translate(dx, dy)`, `proj:ResetHit()`, `proj:Destroy()`, `proj:SavePreviousState()`.
+
+---
+
+## 7. VFX, Afterimages & Shaders
+
+### `SpawnVFX(owner, config)`
 
 ```lua
-local function SetStance(character, stance)
-    character.CustomData["stance"] = stance
-    if stance == 0 then
-        -- FUSED STANCE: Heavy odachi
-        character.WalkSpeedPct = 0.21
-        character.GravityPct   = 1.48
-        character:SetPartVisible("sword_heavy", true)
-        character:SetPartShaderColor("sword_core", "u_GlowColor", 160, 50, 255)
-    else
-        -- SPLIT STANCE: Lightweight agile core
-        character.WalkSpeedPct = 0.33
-        character.GravityPct   = 1.05
-        character:SetPartVisible("sword_heavy", false)
-        character:SetPartShaderColor("sword_core", "u_GlowColor", 220, 120, 255)
-    end
-end
-
--- Ultimate dash impale with Hyper Armor + <20 HP cinematic execute:
-Collapse_Execution = {
-    input_trigger     = Keys.KeyTop + Keys.KeyBottom,
-    animation         = "Heavy_Slash",
-    damage            = 38,
-    startup_frames    = 8,
-    active_frames     = 8,
-    recovery_frames   = 16,
-    is_hyperframes    = true,
-    hyper_start_frame = 2,
-    hyper_frames      = 12,
-    is_blockbreak     = true,
-    hitStun           = 0.75,
-    cooldown_time     = 8.0,
-    hitbox            = { x_offset_pct = 0.65, y_offset_pct = 0.05, width_pct = 1.35, height_pct = 0.65 },
-    is_customlogic    = true,
-    on_customlogic    = function(player, character, dt)
-        if character.CurrentActionFrame >= 4 and character.CurrentActionFrame <= 12 then
-            local dir = player.FacingRight and 1 or -1
-            player:SetVelocityPct(dir * 1.05, 0)
-            character:SpawnAfterimage(160, 35, 255)
-        end
-    end,
-    on_hit = function(owner, hit_player, skill)
-        SetStance(owner.CurrentCharacter, 0)
-        if hit_player.Health <= 20 then
-            ApplyHitForce(owner, hit_player, 999, 1.0, 0.0)
-            SetHitstop(14)
-            TriggerImpactFrame(8, 2)
-            TriggerScreenShake(18, 26, 22)
-            TriggerGravityPinch(0.75, 14, 0.55, 0.5, 0.5)
-            TriggerPaletteShift(145, 25, 255, 0.95, 16, 0.75)
-            PlaySound(owner, {
-                sound = "cosmic_sub_drop",
-                pitch = 0.65,
-                volume = 1.0,
-                duck_world = 0.0,
-                duck_frames = 18,
-                duck_recovery = 0.85
-            })
-        end
-    end
-}
+SpawnVFX(player, {
+    preset = "SlashArc",
+    x_offset_pct = 0.06,
+    y_offset_pct = -0.02,
+    scale = 1.4,
+    rotation = -25,
+    color = { 120, 220, 255 },
+})
 ```
 
-### 2. Dynamic Grayscale LUT Aura & Passive Socket Animation (`priest.lua`)
-Demonstrates oscillating a halo prop in `on_passive` with `SetPartOffset` and dynamically recoloring parts on skill start:
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `preset` (or `type`) | `"Shockwave"` | `"HitSpark"`, `"HeavyHitSpark"`, `"BlockSpark"`, `"BlockBreak"`, `"CounterFlash"`, `"Shockwave"`, `"Explosion"`, `"Dust"`, `"HealGlow"`, `"Afterimage"`, `"SlashArc"` |
+| `spawn_at_target` | `false` | Anchors at `owner.TargetOpponent` instead of `owner`. |
+| `x_offset_pct`, `y_offset_pct` | `0.0`, `0.0` | Screen-percentage offset from anchor (X auto-flips). |
+| `scale` | `1.0` | Radius/size multiplier. |
+| `lifetime` | preset default | Custom duration in seconds (`> 0`). |
+| `color` | preset default | `{ R, G, B }` (`0..255`). |
+| `rotation` | `0.0` | Degrees (auto-flips horizontally with facing). |
+| `flip_y` | `false` | Flips `SlashArc` or sprite vertically. |
+| `sprite` | `nil` | Custom sprite-sheet name in VFX textures. |
+| `frame_width`, `frame_height` | `128`, `128` | Frame dimensions when `sprite` is provided. |
+| `shader` | `nil` | Custom shader ID rendered on a VFX quad. |
 
+### `RenderMaterial` & Shaders
+
+Access `character.BaseMaterial` or `proj.Material` (both return `RenderMaterial`):
+- Properties: `mat.ShaderId` (get/set), `mat.BlendMode`, `mat.HasShader`.
+- Methods: `mat:SetFloat(uniform, val)`, `mat:SetVec2(uniform, x, y)`, `mat:SetColor(uniform, r, g, b)` *(accepts either `0..1` or `0..255`)*.
+- Built-in shader IDs include `"sprite_lut"`, `"cosmic_slash"`, `"postfx_cosmic"`, `"scene_default"`, `"scene_parallax"`, `"scene_foreground"`, `"ui_button"`, `"hud_bar"`, plus custom `.fs` shaders placed in `Assets/Shaders/<id>.fs`.
+
+---
+
+## 8. Audio
+
+| Function | Description |
+| :--- | :--- |
+| `PlaySound(playerOrNil, soundNameOrTable)` | Plays a sound attached to `player` or globally (`nil`). |
+| `TriggerAudioDuck(targetGain, holdFrames, recoverySec)` | Ducks background music temporarily for dramatic impact. |
+| `SetAudioBusVolume(busName, vol)` | Sets mixer bus volume (`0.0` to `1.0`). |
+| `SetAudioBusLowPass(busName, cutoffHz)` | Applies low-pass filter to a bus. |
+
+- **Procedural synth names** (work cleanly even without `.wav` files): `"default"`, `"cosmic_sub_drop"`, `"cosmic_heavy_slash"`, `"cosmic_light_slash"`, `"cosmic_recall"`, `"prism_chime"`.
+- **Sound table form:** `{ path = "sfx/slash.wav", synth = "cosmic_heavy_slash", type = "Skill", volume = 0.8, pitch = 1.0 }`. Valid `type` values: `"Hurt"`, `"Block"`, `"BlockBreak"`, `"Skill"`, `"OnCounter"`, `"Death"`, `"RoundStart"`, `"CustomOnHit"`.
+- **Audio buses:** `"bgm"`, `"sfx_world"`, `"sfx_character"`.
+
+---
+
+## 9. Camera, PostFX & Scene Layers
+
+All presentation calls below automatically become no-ops during headless simulation/training so they never break determinism.
+
+| System | Functions |
+| :--- | :--- |
+| **Screen Effects** | `TriggerScreenShake(xPx, yPx, frames)`, `TriggerImpactFrame(frames, mode)` (`1` = monochrome, `2` = inverted void), `TriggerPaletteShift(r, g, b, intensity, holdFrames, fadeSec)`, `TriggerGravityPinch(amount, holdFrames, fadeSec, centerX, centerY)` |
+| **PostFX Shaders** | `EnablePostFX(shaderId, priority)`, `DisablePostFX(shaderId)`, `SetPostFXFloat(shaderId, uniform, val)`, `SetPostFXVec2(shaderId, uniform, x, y)`, `SetPostFXColor(shaderId, uniform, r, g, b)` |
+| **Camera** | `TriggerCameraFocus(x, y, zoom, durationSec)`, `ClearCameraFocus()`, `SetCameraZoomLimits(minZoom, maxZoom)`, `GetCameraZoom()` |
+| **Scene Layers** | `AddSceneLayer(name, texPath?, shaderId?, isForeground?)`, `GetSceneLayer(name)`, `SetSceneLayerTexture(name, path)`, `SetSceneLayerShader(name, shaderId)`, `SetSceneLayerFloat(name, u, v)`, `SetSceneLayerVec2(name, u, x, y)`, `SetSceneLayerColor(name, u, r, g, b)`, `SetSceneLayerTint(name, r, g, b, a)` |
+
+---
+
+## 10. Practical Recipes
+
+### Clean Teleport (No Lerp Smear)
+Whenever you jump a player directly to a new position, clamp inside the arena and call `player:SavePreviousState()` immediately afterward:
+
+```lua
+on_customlogic = function(player, character, dt)
+    if character.CurrentActionFrame == 8 then
+        local target = player.TargetOpponent
+        if not target then return end
+
+        local behindDir = target.FacingRight and -1 or 1
+        local destX = math.max(PhysicsEngine.LeftBoundary,
+                      math.min(PhysicsEngine.RightBoundary - character.Width,
+                      target.PosX + behindDir * 140))
+
+        player.Position = NewVec2(destX, target.PosY)
+        player:SavePreviousState() -- Snap visual cleanly with no smeared trail
+        player:SetVelocity(0, 0)
+    end
+end
+```
+
+### Boomerang Projectile With Return Hit
+```lua
+on_customlogic = function(player, character, dt)
+    if character.CurrentActionFrame == 10 then
+        CreateProjectile(player, {
+            x_offset_pct = 0.05,
+            speed_x_pct  = 0.55,
+            lifetime     = 2.2,
+            damage       = 16,
+            destroy_on_hit = false,
+            trajectory   = Trajectories.Boomerang(0.65, 900),
+        })
+    end
+end
+```
+
+### Rollback-Safe Stance Timer via `character.CustomData`
 ```lua
 on_passive = function(player, character, dt)
-    local t = (character.CustomData["t"] or 0) + dt
-    character.CustomData["t"] = t
-    local bobY = -0.68 + math.sin(t * 4.2) * 0.04
-    local tilt = math.sin(t * 2.5) * 8.0
-    character:SetPartOffset("halo", 0.0, bobY, tilt)
+    local charge = character.CustomData["charge"] or 0
+    if player.IsCrouching and player.IsGrounded then
+        charge = math.min(3.0, charge + dt)
+    else
+        charge = math.max(0.0, charge - dt * 0.5)
+    end
+    character.CustomData["charge"] = charge
+    character:SetShaderFloat("u_ChargeGlow", charge / 3.0)
 end
-```
-
-### 3. Returning Boomerang & Teleport Counter (`phantom.lua`)
-Demonstrates a piercing boomerang projectile that pulls the defender on its return trip, and a parry counter that teleports behind the attacker:
-
-```lua
-shadow_chakram = {
-    input_trigger = Keys.KeyTop,
-    damage = 9,
-    startup_frames = 6, active_frames = 2, recovery_frames = 11,
-    hitbox = { x_offset_pct = 0.65, y_offset_pct = 0.1, width_pct = 0.5, height_pct = 0.25 },
-    hitStun = 0.28, cooldown_time = 1.4,
-    is_customlogic = true,
-    on_customlogic = function(player, character, dt)
-        if character.CurrentActionFrame == 6 then
-            CreateProjectile(player, {
-                x_offset_pct = 0.05, y_offset_pct = -0.01, speed_x_pct = 0.62,
-                width_pct = 0.032, height_pct = 0.035,
-                damage = 10, hitStun = 0.32, lifetime = 1.5,
-                destroy_on_hit = false,
-                color = { 180, 80, 255 },
-                trajectory = Trajectories.Boomerang(0.55, 1950),
-                on_hit = function(owner, target, proj)
-                    local pull = (proj.ElapsedTime > 0.55) and -0.10 or 0.08
-                    ApplyHitForce(owner, target, proj.Damage, proj.HitStun, pull)
-                end
-            })
-        end
-    end
-},
-
-substitution_jutsu = {
-    input_trigger = Keys.KeyLeft,
-    damage = 18,
-    startup_frames = 2, active_frames = 10, recovery_frames = 14,
-    hitbox = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 1.1, height_pct = 1.0 },
-    hitStun = 0.80, cooldown_time = 3.0,
-    is_counter = true,
-    on_counter = function(defender, attacker)
-        local behindOffset = (attacker.FacingRight and -0.11 or 0.11) * defender.ScreenWidth
-        defender.Position = NewVec2(attacker.PosX + behindOffset, attacker.PosY)
-        defender.FacingRight = attacker.FacingRight
-        defender:SavePreviousState()
-        ApplyLaunchForce(defender, attacker, 20, 0.85, 0.05, -0.68)
-    end
-}
-```
-
-### 4. Cooldown Resets & Layered Mixup Waves (`chronomancer.lua`)
-Demonstrates directly resetting `SkillCooldowns` in Lua and spawning simultaneous low + overhead homing projectiles:
-
-```lua
-overclock_surge = {
-    input_trigger = Keys.KeyTop + Keys.KeyBottom,
-    damage = 22,
-    startup_frames = 6, active_frames = 5, recovery_frames = 12,
-    hitbox = { x_offset_pct = -0.20, y_offset_pct = -0.10, width_pct = 1.40, height_pct = 1.10 },
-    hitStun = 0.65, cooldown_time = 5.5,
-    is_blockbreak = true, is_customlogic = true,
-    on_customlogic = function(player, character, dt)
-        if character.CurrentActionFrame == 6 then
-            player.Health = math.max(1, player.Health - 12)
-            character.SkillCooldowns["chrono_bolt"] = 0
-            character.SkillCooldowns["stasis_mine"] = 0
-            character.SkillCooldowns["time_skip_strike"] = 0
-        end
-    end
-}
 ```
