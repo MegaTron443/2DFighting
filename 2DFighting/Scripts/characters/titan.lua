@@ -46,6 +46,7 @@ local function PlaySkillSfx(player, entry, overrides)
 end
 
 local REGEN_INTERVAL_SEC         = 1.5
+local CROUCH_REGEN_INTERVAL_SEC = 0.4
 local REGEN_HP_AMOUNT            = 1
 
 local VACUUM_PULL_KNOCKBACK_PCT  = -0.18
@@ -75,7 +76,7 @@ ARMORED GRAPPLER / JUGGERNAUT
 Colossal fortress fighter who absorbs hits with hyper-armor, pulls enemies close, and inflicts crushing grabs.
 
 PASSIVE (Fortress Anchor):
-Regenerates 1 HP every 1.5 seconds while grounded and out of hitstun, and braces behind his tower shield while crouching to gain hyper-armor.
+Regenerates 1 HP every 1.5 seconds while grounded and out of hitstun, and braces behind his tower shield while crouching to regen 1 HP every 0.4 seconds.
 
 MOVE LIST:
 - Vacuum Clap (Top): Wide shockwave clap with negative knockback that pulls foes inward.
@@ -248,14 +249,7 @@ MOVE LIST:
             character:SetShaderFloat("u_DamageWear",  0.40)
         end
 
-        local isCrouchGuard = (player.IsGrounded and player.IsCrouching and character.ActiveSkill == nil)
-        if isCrouchGuard and player.IsInHitstun then
-            player.HitstunTimer = 0.0
-            player.IsAirStalled = false
-            player:SetVelocity(0, 0)
-            SpawnVFX(player, { preset = "BlockSpark", x_offset_pct = 0.05, scale = 1.15, lifetime = 0.22, color = { 56, 224, 255 } })
-            PlaySkillSfx(player, SFX.aegis_stance)
-        end
+        local isCrouchGuard = (player.IsGrounded and player.IsCrouching and character.ActiveSkill == nil and not player.IsInHitstun)
 
         local targetPulse = 0.0
         if character.IsHyperArmorActive or isCrouchGuard then
@@ -269,11 +263,17 @@ MOVE LIST:
         character:SetShaderFloat("u_EnergyPulse", curPulse)
 
         if player.IsGrounded and not player.IsInHitstun and player.Health > 0 and player.Health < player.MAX_HEALTH then
+            local interval = isCrouchGuard and CROUCH_REGEN_INTERVAL_SEC or REGEN_INTERVAL_SEC
             local regenAcc = (character.CustomData["regenAcc"] or 0.0) + dt
-            if regenAcc >= REGEN_INTERVAL_SEC then
+            if regenAcc >= interval then
                 regenAcc = 0.0
                 player.Health = math.min(player.MAX_HEALTH, player.Health + REGEN_HP_AMOUNT)
-                SpawnVFX(player, { preset = "HealGlow", scale = 0.85, lifetime = 0.25, color = { 56, 224, 255 } })
+                SpawnVFX(player, {
+                    preset   = "HealGlow",
+                    scale    = isCrouchGuard and 1.05 or 0.85,
+                    lifetime = 0.25,
+                    color    = { 56, 224, 255 }
+                })
             end
             character.CustomData["regenAcc"] = regenAcc
         end
