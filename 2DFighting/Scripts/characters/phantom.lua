@@ -637,7 +637,7 @@ MOVE LIST:
                         is_blockbreak  = true,
                         destroy_on_hit = true,
                         color          = BLOOD_PRIMARY,
-                        shader         = "Phantom_Blood",
+                        shader         = "blood_eclipse_orb",
                         on_hit         = function(owner, hit_player, proj)
                             ApplyLaunchForce(owner, hit_player, 34, 0.90, 0.18, -0.62)
                             PlaySkillSfx(owner, SFX.orb_explode)
