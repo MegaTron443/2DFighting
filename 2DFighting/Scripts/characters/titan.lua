@@ -675,14 +675,17 @@ MOVE LIST:
                     SpawnVFX(player, { preset = "Dust", scale = 1.5 })
 
                     CreateProjectile(player, {
-                        x_offset_pct  = 0.08,
-                        y_offset_pct  = 0.06,
-                        speed_x_pct   = 0.52,
-                        width_pct     = 0.04,
-                        height_pct    = 0.06,
-                        damage        = 18,
-                        attack_height = "low",
-                        color         = { 56, 224, 255 }
+                        shader             = "ground_shockwave",
+                        rotate_to_velocity = false,
+                        x_offset_pct       = 0.07,
+                        y_offset_pct       = 0.065,
+                        speed_x_pct        = 0.52,
+                        width_pct          = 0.11,
+                        height_pct         = 0.11,
+                        damage             = 18,
+                        attack_height      = "low",
+                        hitStun            = 0.55,
+                        color              = { 255, 255, 255 }
                     })
                 else
                     character:SetPartOffset("body",    0.02,  0.02,   6.0)
