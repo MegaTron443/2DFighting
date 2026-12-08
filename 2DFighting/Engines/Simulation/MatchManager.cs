@@ -35,7 +35,7 @@ public class MatchManager
         float hitstopTimer,
         string roundAnnouncement,
         string matchWinnerText,
-        uint rngState)
+        ulong rngState)
     {
         CurrentRound = currentRound;
         RoundTimer = roundTimer;

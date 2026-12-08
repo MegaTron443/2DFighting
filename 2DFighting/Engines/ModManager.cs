@@ -130,7 +130,7 @@ public class ModManager
                     Directory.Delete(extractDir, recursive: true);
 
                 Directory.CreateDirectory(extractDir);
-                ZipFile.ExtractToDirectory(zipPath, extractDir, overwriteFiles: true);
+                ExtractZipCrossPlatform(zipPath, extractDir);
                 File.WriteAllText(hashFile, currentHash);
 
                 DiagnosticsLogger.LogSilentIssueOnce(
@@ -181,26 +181,31 @@ public class ModManager
         _characterWorkshopIds.Clear();
         _workshopCharacters.Clear();
 
+        string[][] scriptFolderSegments =
+        {
+            new[] { "Scripts", "characters" },
+            new[] { "Scripts", "chars" },
+            new[] { "Scripts", "lua" }
+        };
+
         for (int i = _contentRoots.Count - 1; i >= 0; i--)
         {
             string root = _contentRoots[i];
             bool isVanillaRoot = root.Equals(BaseDir, StringComparison.OrdinalIgnoreCase);
             ulong workshopId = (!isVanillaRoot && _rootWorkshopIds.TryGetValue(root, out ulong wid)) ? wid : 0UL;
 
-            string[] scriptFolders =
+            var checkedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string[] segments in scriptFolderSegments)
             {
-                Path.Combine(root, "Scripts", "characters"),
-                Path.Combine(root, "Scripts", "Characters"),
-                Path.Combine(root, "Scripts", "Chars"),
-                Path.Combine(root, "Scripts", "lua")
-            };
+                string? folder = ResolveCaseInsensitivePath(root, segments, expectDirectory: true);
+                if (folder == null || !checkedFolders.Add(folder)) continue;
 
-            foreach (string folder in scriptFolders)
-            {
-                if (!Directory.Exists(folder)) continue;
+                string[] luaFiles = Directory.GetFiles(folder);
+                Array.Sort(luaFiles, StringComparer.OrdinalIgnoreCase);
 
-                foreach (string luaFile in Directory.GetFiles(folder, "*.lua"))
+                foreach (string luaFile in luaFiles)
                 {
+                    if (!luaFile.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) continue;
                     string id = Path.GetFileNameWithoutExtension(luaFile).ToLowerInvariant();
                     _characterScripts[id] = luaFile;
                     if (isVanillaRoot)
@@ -301,20 +306,25 @@ public class ModManager
         if (workshopId == 0UL || !_workshopRoots.TryGetValue(workshopId, out string? root) || string.IsNullOrWhiteSpace(root))
             return null;
 
-        string[] scriptFolders =
+        string[][] scriptFolderSegments =
         {
-            Path.Combine(root, "Scripts", "characters"),
-            Path.Combine(root, "Scripts", "Characters"),
-            Path.Combine(root, "Scripts", "Chars"),
-            Path.Combine(root, "Scripts", "lua")
+            new[] { "Scripts", "characters" },
+            new[] { "Scripts", "chars" },
+            new[] { "Scripts", "lua" }
         };
 
-        foreach (string folder in scriptFolders)
+        var checkedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string[] segments in scriptFolderSegments)
         {
-            if (!Directory.Exists(folder)) continue;
+            string? folder = ResolveCaseInsensitivePath(root, segments, expectDirectory: true);
+            if (folder == null || !checkedFolders.Add(folder)) continue;
 
-            foreach (string luaFile in Directory.GetFiles(folder, "*.lua"))
+            string[] luaFiles = Directory.GetFiles(folder);
+            Array.Sort(luaFiles, StringComparer.OrdinalIgnoreCase);
+
+            foreach (string luaFile in luaFiles)
             {
+                if (!luaFile.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) continue;
                 string id = Path.GetFileNameWithoutExtension(luaFile);
                 if (string.IsNullOrWhiteSpace(characterId) ||
                     string.Equals(id, characterId, StringComparison.OrdinalIgnoreCase))
@@ -389,12 +399,13 @@ public class ModManager
         return null;
     }
 
-    private static bool TryNormalizeSafeRelativePath(string[]? relativeSegments, out string normalizedRelPath)
+    private static bool TryNormalizeSafeRelativePath(string[]? relativeSegments, out string[] normalizedParts)
     {
-        normalizedRelPath = string.Empty;
+        normalizedParts = Array.Empty<string>();
         if (relativeSegments == null || relativeSegments.Length == 0)
             return false;
 
+        var parts = new List<string>(relativeSegments.Length * 2);
         for (int i = 0; i < relativeSegments.Length; i++)
         {
             string seg = relativeSegments[i];
@@ -404,46 +415,151 @@ public class ModManager
             if (Path.IsPathRooted(seg) ||
                 Path.IsPathFullyQualified(seg) ||
                 seg.Contains(':') ||
-                seg.StartsWith("\\\\", StringComparison.Ordinal) ||
-                seg.StartsWith("//", StringComparison.Ordinal) ||
-                seg.Contains("..", StringComparison.Ordinal))
+                seg.StartsWith('/') ||
+                seg.StartsWith('\\'))
             {
                 return false;
             }
+
+            string[] split = seg.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
+            if (split.Length == 0)
+                return false;
+
+            for (int j = 0; j < split.Length; j++)
+            {
+                string part = split[j];
+                if (part == "." || part.Contains("..", StringComparison.Ordinal) || part.Contains(':'))
+                    return false;
+                parts.Add(part);
+            }
         }
 
-        normalizedRelPath = Path.Combine(relativeSegments);
-        if (string.IsNullOrWhiteSpace(normalizedRelPath) ||
-            Path.IsPathRooted(normalizedRelPath) ||
-            Path.IsPathFullyQualified(normalizedRelPath) ||
-            normalizedRelPath.Contains("..", StringComparison.Ordinal))
-        {
-            normalizedRelPath = string.Empty;
+        if (parts.Count == 0)
             return false;
-        }
 
+        normalizedParts = parts.ToArray();
         return true;
     }
 
+    private static string? ResolveCaseInsensitivePath(string root, string[] parts, bool expectDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(root) || parts.Length == 0 || !Directory.Exists(root))
+            return null;
+
+        string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                          + Path.DirectorySeparatorChar;
+
+        string direct = root;
+        for (int i = 0; i < parts.Length; i++)
+            direct = Path.Combine(direct, parts[i]);
+
+        string fullDirect = Path.GetFullPath(direct);
+        if (fullDirect.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            if (expectDirectory ? Directory.Exists(fullDirect) : File.Exists(fullDirect))
+                return fullDirect;
+        }
+
+        string current = root;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            bool isLast = i == parts.Length - 1;
+            bool needFile = isLast && !expectDirectory;
+            string target = parts[i];
+
+            string[] candidates = needFile ? Directory.GetFiles(current) : Directory.GetDirectories(current);
+            Array.Sort(candidates, StringComparer.OrdinalIgnoreCase);
+
+            string? matched = null;
+            for (int c = 0; c < candidates.Length; c++)
+            {
+                if (string.Equals(Path.GetFileName(candidates[c]), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = candidates[c];
+                    break;
+                }
+            }
+
+            if (matched == null)
+                return null;
+
+            current = matched;
+        }
+
+        string fullResolved = Path.GetFullPath(current);
+        return fullResolved.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase) ? fullResolved : null;
+    }
+
+    private static void ExtractZipCrossPlatform(string zipPath, string extractDir)
+    {
+        string fullExtractDir = Path.GetFullPath(extractDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                                + Path.DirectorySeparatorChar;
+
+        using ZipArchive archive = ZipFile.OpenRead(zipPath);
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            string normalized = entry.FullName.Replace('\\', '/');
+            if (string.IsNullOrWhiteSpace(normalized))
+                continue;
+
+            bool isDir = normalized.EndsWith('/');
+            string[] rawParts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (rawParts.Length == 0)
+                continue;
+
+            var safeParts = new List<string>(rawParts.Length);
+            bool unsafePath = false;
+            for (int i = 0; i < rawParts.Length; i++)
+            {
+                string part = rawParts[i];
+                if (part == ".") continue;
+                if (part == ".." || part.Contains(':'))
+                {
+                    unsafePath = true;
+                    break;
+                }
+                safeParts.Add(part);
+            }
+
+            if (unsafePath || safeParts.Count == 0)
+                continue;
+
+            string destPath = extractDir;
+            for (int i = 0; i < safeParts.Count; i++)
+                destPath = Path.Combine(destPath, safeParts[i]);
+
+            string fullDest = Path.GetFullPath(destPath);
+            if (!fullDest.StartsWith(fullExtractDir, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (isDir)
+            {
+                Directory.CreateDirectory(fullDest);
+                continue;
+            }
+
+            string? parentDir = Path.GetDirectoryName(fullDest);
+            if (!string.IsNullOrEmpty(parentDir))
+                Directory.CreateDirectory(parentDir);
+
+            entry.ExtractToFile(fullDest, overwrite: true);
+        }
+    }
+
     /// <summary>
-    /// Searches all active Mod roots and BaseDir for a relative file path (case-insensitive directory matching).
+    /// Searches all active Mod roots and BaseDir for a relative file path (case-insensitive across Windows, Linux, and macOS).
     /// Rejects directory traversal ('..') and rooted/drive paths.
     /// </summary>
     public string? ResolveFile(params string[] relativeSegments)
     {
-        if (!TryNormalizeSafeRelativePath(relativeSegments, out string relPath))
+        if (!TryNormalizeSafeRelativePath(relativeSegments, out string[] parts))
             return null;
 
         foreach (string root in _contentRoots)
         {
-            string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                              + Path.DirectorySeparatorChar;
-            string fullCandidate = Path.GetFullPath(Path.Combine(root, relPath));
-            if (!fullCandidate.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (File.Exists(fullCandidate))
-                return fullCandidate;
+            string? resolved = ResolveCaseInsensitivePath(root, parts, expectDirectory: false);
+            if (resolved != null)
+                return resolved;
         }
         return null;
     }
@@ -455,20 +571,15 @@ public class ModManager
     public List<string> ResolveDirectories(params string[] relativeSegments)
     {
         var dirs = new List<string>();
-        if (!TryNormalizeSafeRelativePath(relativeSegments, out string relPath))
+        if (!TryNormalizeSafeRelativePath(relativeSegments, out string[] parts))
             return dirs;
 
         foreach (string root in _contentRoots)
         {
-            string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                              + Path.DirectorySeparatorChar;
-            string fullCandidate = Path.GetFullPath(Path.Combine(root, relPath));
-            if (!fullCandidate.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (Directory.Exists(fullCandidate) && !dirs.Contains(fullCandidate, StringComparer.OrdinalIgnoreCase))
+            string? resolved = ResolveCaseInsensitivePath(root, parts, expectDirectory: true);
+            if (resolved != null && !dirs.Contains(resolved, StringComparer.OrdinalIgnoreCase))
             {
-                dirs.Add(fullCandidate);
+                dirs.Add(resolved);
             }
         }
         return dirs;

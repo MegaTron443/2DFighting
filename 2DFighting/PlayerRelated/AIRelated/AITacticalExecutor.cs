@@ -6,9 +6,9 @@ public class AITacticalExecutor
 {
     private readonly AIStateEvaluator _evaluator;
     private readonly AIInputExecutor _executor;
-    private readonly Random _rng;
+    private readonly DeterministicRng _rng;
 
-    public AITacticalExecutor(AIStateEvaluator evaluator, AIInputExecutor executor, Random rng)
+    public AITacticalExecutor(AIStateEvaluator evaluator, AIInputExecutor executor, DeterministicRng rng)
     {
         _evaluator = evaluator;
         _executor = executor;

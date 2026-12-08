@@ -49,7 +49,7 @@ public class PlayerAI : IDisposable
     private readonly AIStateEvaluator _evaluator;
     private readonly AIInputExecutor _executor;
     private readonly AITacticalExecutor _tactics;
-    private readonly Random _rng = new();
+    private readonly DeterministicRng _rng;
 
     public AIDifficulty Difficulty { get; set; } = AIDifficulty.Medium;
     public MacroTactic CurrentMacroTactic { get; private set; } = MacroTactic.NeutralFootsies;
@@ -73,6 +73,7 @@ public class PlayerAI : IDisposable
     {
         _self = self;
         _opponent = opponent;
+        _rng = new DeterministicRng(DeterministicRng.DefaultSeed ^ unchecked((uint)(playerIndex * 0x9E3779B9u + 1u)));
         _patternTracker = new OpponentPatternTracker();
         _macroBrain = MacroTacticalModel.SharedInstance;
         _evaluator = new AIStateEvaluator(self, opponent);

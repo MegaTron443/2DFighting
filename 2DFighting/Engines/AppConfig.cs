@@ -13,18 +13,27 @@ public class AppConfig
     [JsonPropertyName("steam_id")]
     public ulong SteamId { get; set; } = 0;
 
+    private static string ResolveConfigPath(string path)
+    {
+        if (Path.IsPathRooted(path) || File.Exists(path))
+            return path;
+
+        return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path);
+    }
+
     public static AppConfig Load(string path)
     {
-        if (!File.Exists(path))
+        string resolved = ResolveConfigPath(path);
+        if (!File.Exists(resolved))
         {
             var defaultConfig = new AppConfig();
-            Save(path, defaultConfig);
+            Save(resolved, defaultConfig);
             return defaultConfig;
         }
 
         try
         {
-            string json = File.ReadAllText(path);
+            string json = File.ReadAllText(resolved);
             var options = new JsonSerializerOptions 
             { 
                 PropertyNameCaseInsensitive = true,
@@ -49,13 +58,14 @@ public class AppConfig
 
     public static void Save(string path, AppConfig config)
     {
+        string resolved = ResolveConfigPath(path);
         var options = new JsonSerializerOptions 
         { 
             WriteIndented = true,
             Converters = { new JsonStringEnumConverter() }
         };
         string json = JsonSerializer.Serialize(config, options);
-        File.WriteAllText(path, json);
+        File.WriteAllText(resolved, json);
     }
 }
 

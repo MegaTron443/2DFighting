@@ -15,6 +15,7 @@ public class MainMenuScreen : IUIScreen
     private const float ToastDurationSeconds = 2.6f;
 
     private readonly EngineServices _services;
+    private readonly DeterministicRng _menuRng = DeterministicRng.CreateNonDeterministic();
     private readonly List<WorldButton> _worldButtons = new();
     private PaginatedRosterWidget? _roster;
     private Button? _descPanel;
@@ -507,7 +508,7 @@ public class MainMenuScreen : IUIScreen
         if (!Array.Exists(pool, f => string.Equals(f, p1Id, StringComparison.OrdinalIgnoreCase)))
             p1Id = pool[0];
 
-        string p2Id = pool[Random.Shared.Next(pool.Length)];
+        string p2Id = pool[_menuRng.Next(pool.Length)];
         services.StartMatchFromLobby(
             p1AI: false,
             p2AI: true,
@@ -577,9 +578,8 @@ public class MainMenuScreen : IUIScreen
         EngineServices services = ctx.Data.Services ?? _services;
 
         string[] pool = GetPlayablePool(services);
-        var rng = Random.Shared;
-        string p1Id = pool[rng.Next(pool.Length)];
-        string p2Id = pool[rng.Next(pool.Length)];
+        string p1Id = pool[_menuRng.Next(pool.Length)];
+        string p2Id = pool[_menuRng.Next(pool.Length)];
 
         services.StartMatchFromLobby(
             p1AI: true,

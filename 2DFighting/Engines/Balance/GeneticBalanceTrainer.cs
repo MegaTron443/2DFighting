@@ -299,7 +299,7 @@ public class GeneticBalanceTrainer
             p2.SetAIDifficulty(AIDifficulty.Hard);
 
             var gameData = new GameData(p1, p2, new Timer(), lua, aiConfig, soundHandler: null, services: null);
-            var rng = new Random();
+            var rng = DeterministicRng.CreateNonDeterministic();
 
             for (int cIdx = 0; cIdx < rosterIds.Count; cIdx++)
             {
@@ -438,7 +438,7 @@ public class GeneticBalanceTrainer
         Player p1,
         Player p2,
         GameData data,
-        Random rng,
+        DeterministicRng rng,
         CancellationToken ct)
     {
         var collectedStats = new List<FighterMatchStats>(MatchesPerCandidate);
@@ -665,7 +665,7 @@ public class GeneticBalanceTrainer
         fitnessScore = (0.50f * balanceTerm) + (0.25f * comboTerm) + (0.35f * entropyNorm) - spamPenalty - deadMovePenalty;
     }
 
-    private static CharacterBalanceGenome SelectTournament(List<CharacterBalanceGenome> population, Random rng)
+    private static CharacterBalanceGenome SelectTournament(List<CharacterBalanceGenome> population, DeterministicRng rng)
     {
         CharacterBalanceGenome best = population[rng.Next(population.Count)];
         for (int i = 1; i < TournamentSize; i++)
@@ -677,7 +677,7 @@ public class GeneticBalanceTrainer
         return best;
     }
 
-    private static CharacterBalanceGenome Crossover(CharacterBalanceGenome a, CharacterBalanceGenome b, Random rng)
+    private static CharacterBalanceGenome Crossover(CharacterBalanceGenome a, CharacterBalanceGenome b, DeterministicRng rng)
     {
         var child = a.Clone();
         if (rng.NextDouble() < 0.5)
@@ -704,7 +704,7 @@ public class GeneticBalanceTrainer
         CharacterBalanceGenome source,
         CharacterBalanceGenome baseGenome,
         Character baseChar,
-        Random rng)
+        DeterministicRng rng)
     {
         CharacterBalanceGenome mutated = source.Clone();
 
@@ -781,7 +781,7 @@ public class GeneticBalanceTrainer
         return mutated;
     }
 
-    private static int MutateInt(int value, int min, int max, Random rng)
+    private static int MutateInt(int value, int min, int max, DeterministicRng rng)
     {
         float gaussian = SampleGaussian(rng);
         float pct = Math.Clamp(gaussian * (MaxMutationPct * 0.55f), -MaxMutationPct, MaxMutationPct);
@@ -791,14 +791,14 @@ public class GeneticBalanceTrainer
         return Math.Clamp(value + delta, min, max);
     }
 
-    private static float MutateFloat(float value, float min, float max, Random rng)
+    private static float MutateFloat(float value, float min, float max, DeterministicRng rng)
     {
         float gaussian = SampleGaussian(rng);
         float pct = Math.Clamp(gaussian * (MaxMutationPct * 0.55f), -MaxMutationPct, MaxMutationPct);
         return Math.Clamp(value * (1.0f + pct), min, max);
     }
 
-    private static float SampleGaussian(Random rng)
+    private static float SampleGaussian(DeterministicRng rng)
     {
         double u1 = 1.0 - rng.NextDouble();
         double u2 = 1.0 - rng.NextDouble();

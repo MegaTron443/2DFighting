@@ -21,6 +21,7 @@ public class Character_Sounds : IDisposable
     private static readonly string[] SoundTypeNames = Enum.GetNames<SoundType>();
 
     private readonly ModManager _modManager;
+    private readonly DeterministicRng _soundRng = new(DeterministicRng.DefaultSeed);
 
     public string CharacterName { get; }
     public bool IsSharedBank => CharacterName == SHARED_BANK_NAME;
@@ -129,22 +130,28 @@ public class Character_Sounds : IDisposable
     {
         if (!Directory.Exists(folder)) return;
 
+        string[] allFiles = Directory.GetFiles(folder);
+        Array.Sort(allFiles, StringComparer.OrdinalIgnoreCase);
+
         foreach (SoundType type in Enum.GetValues<SoundType>())
         {
             if (type == SoundType.Skill) continue;
 
             var soundList = new List<Sound>();
+            string exactName = $"{type}.wav";
+            string prefixName = $"{type}_";
 
-            string singlePath = Path.Combine(folder, $"{type}.wav");
-            if (File.Exists(singlePath))
+            for (int i = 0; i < allFiles.Length; i++)
             {
-                soundList.Add(Raylib.LoadSound(singlePath));
-            }
-
-            string[] matchingFiles = Directory.GetFiles(folder, $"{type}_*.wav");
-            foreach (string file in matchingFiles)
-            {
-                soundList.Add(Raylib.LoadSound(file));
+                string file = allFiles[i];
+                string fileName = Path.GetFileName(file);
+                bool matchesExact = string.Equals(fileName, exactName, StringComparison.OrdinalIgnoreCase);
+                bool matchesPrefix = fileName.StartsWith(prefixName, StringComparison.OrdinalIgnoreCase) &&
+                                     fileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
+                if (matchesExact || matchesPrefix)
+                {
+                    soundList.Add(Raylib.LoadSound(file));
+                }
             }
 
             if (soundList.Count > 0)
@@ -158,23 +165,40 @@ public class Character_Sounds : IDisposable
     {
         if (!Directory.Exists(folder)) return;
 
+        string[] allFiles = Directory.GetFiles(folder);
+        Array.Sort(allFiles, StringComparer.OrdinalIgnoreCase);
+
         var list = SkillSounds.TryGetValue(key, out var existing) ? existing : new List<Sound>();
 
         foreach (string pattern in patterns)
         {
-            if (pattern.Contains('*'))
+            int starIdx = pattern.IndexOf('*');
+            if (starIdx >= 0)
             {
-                foreach (string file in Directory.GetFiles(folder, pattern))
+                string prefix = pattern[..starIdx];
+                string suffix = pattern[(starIdx + 1)..];
+                for (int i = 0; i < allFiles.Length; i++)
                 {
-                    list.Add(Raylib.LoadSound(file));
+                    string file = allFiles[i];
+                    string fileName = Path.GetFileName(file);
+                    if (fileName.Length >= prefix.Length + suffix.Length &&
+                        fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                        fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        list.Add(Raylib.LoadSound(file));
+                    }
                 }
             }
             else
             {
-                string fullPath = Path.Combine(folder, pattern);
-                if (File.Exists(fullPath))
+                for (int i = 0; i < allFiles.Length; i++)
                 {
-                    list.Add(Raylib.LoadSound(fullPath));
+                    string file = allFiles[i];
+                    if (string.Equals(Path.GetFileName(file), pattern, StringComparison.OrdinalIgnoreCase))
+                    {
+                        list.Add(Raylib.LoadSound(file));
+                        break;
+                    }
                 }
             }
         }
@@ -201,7 +225,7 @@ public class Character_Sounds : IDisposable
 
         if (Sounds.TryGetValue(type, out var list) && list.Count > 0)
         {
-            sound = list.Count == 1 ? list[0] : list[PhysicsEngine.NextRandomInt(list.Count)];
+            sound = list.Count == 1 ? list[0] : list[_soundRng.NextInt(list.Count)];
             return true;
         }
 
@@ -217,7 +241,7 @@ public class Character_Sounds : IDisposable
                 SkillSounds.TryGetValue(skillName, out var skillList) &&
                 skillList.Count > 0)
             {
-                sound = skillList.Count == 1 ? skillList[0] : skillList[PhysicsEngine.NextRandomInt(skillList.Count)];
+                sound = skillList.Count == 1 ? skillList[0] : skillList[_soundRng.NextInt(skillList.Count)];
                 return true;
             }
 

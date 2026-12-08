@@ -7,7 +7,7 @@ public class AIInputExecutor
     private readonly KeyHandler _keyHandler;
     private readonly int _playerIndex;
     private readonly AIStateEvaluator _evaluator;
-    private readonly Random _rng;
+    private readonly DeterministicRng _rng;
 
     private TranslatedMoveSemantic? _activeTrackedMove = null;
     private float _activeMoveStartDistPct = 0f;
@@ -15,7 +15,7 @@ public class AIInputExecutor
 
     public GameDirection CurrentMovement { get; set; } = GameDirection.None;
 
-    public AIInputExecutor(Player self, KeyHandler keyHandler, int playerIndex, AIStateEvaluator evaluator, Random rng)
+    public AIInputExecutor(Player self, KeyHandler keyHandler, int playerIndex, AIStateEvaluator evaluator, DeterministicRng rng)
     {
         _self = self;
         _keyHandler = keyHandler;

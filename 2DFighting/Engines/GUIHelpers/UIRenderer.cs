@@ -58,10 +58,15 @@ public static class UIRenderer
         var fontDirs = modManager.ResolveDirectories("Assets", "Fonts");
         for (int i = 0; i < fontDirs.Count; i++)
         {
-            foreach (string ext in new[] { "*.ttf", "*.otf" })
+            string[] files = Directory.GetFiles(fontDirs[i]);
+            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            for (int f = 0; f < files.Length; f++)
             {
-                string[] files = Directory.GetFiles(fontDirs[i], ext, SearchOption.TopDirectoryOnly);
-                if (files.Length > 0) return files[0];
+                if (files[f].EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) ||
+                    files[f].EndsWith(".otf", StringComparison.OrdinalIgnoreCase))
+                {
+                    return files[f];
+                }
             }
         }
 
@@ -81,6 +86,19 @@ public static class UIRenderer
         catch
         {
             // Ignore inaccessible system font directories
+        }
+
+        string[] unixFallbacks =
+        {
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Helvetica.ttc"
+        };
+        for (int i = 0; i < unixFallbacks.Length; i++)
+        {
+            if (File.Exists(unixFallbacks[i])) return unixFallbacks[i];
         }
 
         return null;

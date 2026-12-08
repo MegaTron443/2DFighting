@@ -78,7 +78,7 @@ public sealed class SimulationSnapshot
     public float HitstopTimer;
     public string RoundAnnouncement = "";
     public string MatchWinnerText = "";
-    public uint RngState;
+    public ulong RngState;
 
     public readonly PlayerSnapshot P1 = new();
     public readonly PlayerSnapshot P2 = new();
@@ -289,6 +289,7 @@ public sealed class SimulationSnapshot
 
         HashUInt((uint)match.CurrentRound, ref hash, fnvPrime);
         HashUInt((uint)match.Rng.State, ref hash, fnvPrime);
+        HashUInt((uint)(match.Rng.State >> 32), ref hash, fnvPrime);
         HashUInt((uint)projectiles.ActiveProjectiles.Count, ref hash, fnvPrime);
         return hash;
     }

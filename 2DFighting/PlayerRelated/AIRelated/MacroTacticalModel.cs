@@ -89,7 +89,8 @@ public class MacroTacticalModel
     private MacroModelWeights _weights;
     private float[] _flatW1;
     private float[] _flatW2;
-    private readonly Random _rng = new();
+    private readonly DeterministicRng _rng = new(DeterministicRng.DefaultSeed);
+    private readonly object _rngLock = new();
     private float _baselineReturn = 0f;
 
     public int EpisodesTrained => _weights.EpisodesTrained;
@@ -222,7 +223,11 @@ public class MacroTacticalModel
         }
 
         float invSumExp = 1f / sumExp;
-        float roll = (float)Random.Shared.NextDouble();
+        float roll;
+        lock (_rngLock)
+        {
+            roll = _rng.NextFloat();
+        }
         float cumulative = 0f;
         int chosen = O - 1;
         bool picked = false;

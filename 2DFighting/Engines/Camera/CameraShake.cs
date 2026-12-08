@@ -5,7 +5,7 @@ public class CameraShake
     private float _intensity;
     private float _duration;
     private float _timer;
-    private readonly Random _rng = new();
+    private readonly DeterministicRng _rng = new(DeterministicRng.DefaultSeed);
 
     public Vector2 CurrentOffset { get; private set; }
 
