@@ -1,209 +1,657 @@
--- ==========================================
--- PHANTOM (Boomerang & Teleport Trickster)
--- ==========================================
+local CHAKRAM_TURN_TIME       = 0.62
+local CHAKRAM_RETURN_ACCEL    = 1850
+local CHAKRAM_LIFETIME        = 1.65
+local CHAKRAM_HIT_DAMAGE      = 11
+local CHAKRAM_HIT_STUN        = 0.34
 
-local SUBSTITUTION_BEHIND_PCT = 0.11
-local IZUNA_HEIGHT_PCT        = 0.40
+local TELEPORT_BEHIND_PCT     = 0.09
+local TELEPORT_FORWARD_PCT    = 0.24
+local HIGH_JUMP_VEL_PCT       = -0.92
+local ORB_CHARGE_FRAMES       = 14
+
+local BLOOD_PRIMARY           = { 175, 18, 42 }
+local BLOOD_DEEP              = { 55, 6, 18 }
+local BLOOD_CREST             = { 255, 195, 205 }
+local SHADOW_VIOLET           = { 115, 35, 185 }
+
+local SFX = {
+    chakram_throw     = { sound = "cosmic_heavy_slash", pitch = 1.15, volume = 0.85 },
+    chakram_hit       = { sound = "cosmic_heavy_slash", pitch = 1.30, volume = 0.80 },
+    chakram_recall    = { sound = "cosmic_recall",      pitch = 1.25, volume = 0.75 },
+
+    rupture_slam      = { sound = "cosmic_sub_drop",    pitch = 0.85, volume = 0.90 },
+    rupture_hit       = { sound = "cosmic_heavy_slash", pitch = 0.95, volume = 0.85 },
+    slide_hit         = { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.75 },
+
+    cleave_slash      = { sound = "cosmic_heavy_slash", pitch = 1.05, volume = 0.85 },
+    jab_slash         = { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.70 },
+
+    blink_cast        = { sound = "cosmic_recall",      pitch = 1.40, volume = 0.80 },
+    kunai_throw       = { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.75 },
+    ascent_slash      = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.90 },
+
+    orb_charge        = { sound = "cosmic_recall",      pitch = 0.80, volume = 0.85 },
+    orb_fire          = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 0.95 },
+    orb_explode       = { sound = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
+}
+
+local function PlaySkillSfx(player, entry, overrides)
+    if entry == nil then return end
+    local payload = {
+        sound  = entry.sound,
+        pitch  = entry.pitch  or 1.0,
+        volume = entry.volume or 0.85
+    }
+    if overrides ~= nil then
+        for k, v in pairs(overrides) do
+            payload[k] = v
+        end
+    end
+    PlaySound(player, payload)
+end
+
+-- Helpers
+local function Clamp(val, lo, hi)
+    if val < lo then return lo end
+    if val > hi then return hi end
+    return val
+end
+
+local function FacingDir(player)
+    return player.FacingRight and 1 or -1
+end
+
+local function ApplyCleanTeleport(player, character, targetX, targetY)
+    local minX = PhysicsEngine.LeftBoundary
+    local maxX = PhysicsEngine.RightBoundary - character.Width
+    local clampedX = Clamp(targetX, minX, maxX)
+    local clampedY = math.min(targetY, PhysicsEngine.GroundY)
+
+    player.Position = NewVec2(clampedX, clampedY)
+    player:SavePreviousState()
+end
+
+local function SetChakramEquipped(character, equipped)
+    character.CustomData["has_chakram"] = equipped and 1 or 0
+    character:SetPartVisible("chakram_back", equipped)
+    character:SetPartVisible("chakram_front", equipped)
+end
+
+local function HasChakram(character)
+    return (character.CustomData["has_chakram"] or 1) > 0.5
+end
+
+local function SpawnBloodSlash(player, offsetX, offsetY, scale, rotationDeg, flipY)
+    SpawnVFX(player, {
+        preset       = "SlashArc",
+        x_offset_pct = offsetX,
+        y_offset_pct = offsetY,
+        scale        = scale,
+        rotation     = rotationDeg,
+        flip_y       = flipY or false,
+        color        = BLOOD_PRIMARY,
+        shader       = "cosmic_slash"
+    })
+    if player.CurrentCharacter ~= nil then
+        player.CurrentCharacter:SpawnAfterimage(185, 24, 52)
+    end
+end
 
 local Character = {
     name = "Phantom",
     description = [[
-TRICKSTER / TELEPORT RUSHDOWN
-Hyper-mobile shinobi assassin specializing in cross-ups, returning boomerangs, and ambush teleports.
+BLOOD-CHAKRAM TRICKSTER
+Wields a massive body-encircling blood chakram. Switches between Armed Ring Control and Unarmed Shadow Mobility while the chakram is airborne.
 
-PASSIVE:
-None — highest walk speed and floaty aerial agility.
+PASSIVE (Two Modes):
+- Armed Mode: Wide full-body chakram slashes, ground blood-waves, and charged blood-moon orbs.
+- Disarmed Mode (Chakram in Air): Faster low slides and quick shadow strikes while the giant chakram zones the arena.
 
 MOVE LIST:
-- Shadow Chakram (Top): Piercing boomerang projectile that pulls enemies inward on return.
-- Shadow Sweep (Bottom): Rapid low strike with near-zero pushback for mixups.
-- Substitution Jutsu (Left): Counter that blinks behind the attacker and launches them upward.
-- Phantom Dash (Right): High-speed cross-up dash slicing cleanly through opponents.
-- Kunai Fan (Top+Bottom): Leaps backward and fans 3 angled kunai toward the floor.
-- Crescent Somersault (Top+Right): Advancing overhead flip kick launching foes for combos.
-- Izuna Drop (Top+Bottom+Right): Teleports high above the target into an unblockable slam.
+- Blood Chakram (Top): Hurls the giant full-body chakram; hits outward and pulls enemies inward on return.
+- Crimson Rupture (Bottom): Slams the chakram into the ground for a dark blood wave (Shadow Slide when disarmed).
+- Ring Cleave / Shadow Jab (Right): Sweeping chakram slash (quick shadow palm when disarmed).
+- Phantom Blink (Left): Instant mobility teleport behind or past the opponent.
+- Kunai Fan (Top+Bottom): Backflip throwing 3 downward-angled kunai.
+- Crescent Ascent (Top+Right): Rising chakram uppercut slash launching foes skyward.
+- Blood Eclipse Orb (Top+Bottom+Right): Leaps high, charges the giant chakram, and fires an exploding dark orb.
 ]],
 
     physics = {
-        width_pct = 0.043,
-        height_pct = 0.185,
+        width_pct      = 0.043,
+        height_pct     = 0.185,
         walk_speed_pct = 0.34,
         jump_force_pct = -0.74,
-        gravity_pct = 1.48,
-        friction = 0.82
+        gravity_pct    = 1.48,
+        friction       = 0.82
     },
 
-    rendering = {
-        body_color = { 115, 40, 195 }, -- Violet Shadow
-        sprite_sheet = "Assets/Characters/phantom_sheet.png",
-        frame_width = 128,
-        frame_height = 128
+        rendering = {
+        frame_width  = 256,
+        frame_height = 256,
+        body_color   = { 36, 38, 48 },
+        shader       = "Phantom_Blood",
+
+        parts = {
+            chakram_back = {
+                sprite_sheet    = "Assets/Characters/phantom/Chackram_Stand_back.png",
+                shader          = "Phantom_Blood",
+                z_order         = 1,
+                visible         = true,
+                is_socket       = true,
+                x_offset_pct    = 0.0,
+                y_offset_pct    = -0.0,
+                width_pct       = 2.25,
+                height_pct      = 0.78,
+                rotation        = 0,
+                color           = { 200, 200, 200 },
+                secondary_color = BLOOD_DEEP,
+                glow_color      = BLOOD_PRIMARY
+            },
+            left_leg = {
+                sprite_sheet    = "Assets/Characters/phantom/Left_leg.png",
+                shader          = "Phantom_Blood",
+                z_order         = 2,
+                x_offset_pct    = -0.19,
+                y_offset_pct    = 0.34,
+                width_pct       = 0.25,
+                height_pct      = 0.34,
+                rotation        = 8,
+                color           = { 42, 45, 56 },
+                secondary_color = { 16, 18, 24 },
+                glow_color      = BLOOD_PRIMARY
+            },
+            right_leg = {
+                sprite_sheet    = "Assets/Characters/phantom/Right_leg.png",
+                shader          = "Phantom_Blood",
+                z_order         = 3,
+                x_offset_pct    = 0.19,
+                y_offset_pct    = 0.34,
+                width_pct       = 0.25,
+                height_pct      = 0.34,
+                rotation        = -8,
+                color           = { 46, 49, 62 },
+                secondary_color = { 18, 20, 26 },
+                glow_color      = BLOOD_PRIMARY
+            },
+            body = {
+                sprite_sheet    = "Assets/Characters/phantom/Body.png",
+                shader          = "Phantom_Blood",
+                z_order         = 4,
+                x_offset_pct    = 0.0,
+                y_offset_pct    = 0.02,
+                width_pct       = 0.68,
+                height_pct      = 0.44,
+                rotation        = 4,
+                color           = { 44, 47, 58 },
+                secondary_color = { 16, 18, 24 },
+                glow_color      = BLOOD_PRIMARY
+            },
+            head = {
+                sprite_sheet    = "Assets/Characters/phantom/Head.png",
+                shader          = "Phantom_Blood",
+                z_order         = 5,
+                x_offset_pct    = 0.02,
+                y_offset_pct    = -0.28,
+                width_pct       = 0.56,
+                height_pct      = 0.24,
+                rotation        = 0,
+                color           = { 120, 128, 145 },
+                secondary_color = { 42, 46, 56 },
+                glow_color      = BLOOD_CREST
+            },
+            chakram_front = {
+                sprite_sheet    = "Assets/Characters/phantom/Chackram_Stand_front.png",
+                shader          = "Phantom_Blood",
+                z_order         = 6,
+                visible         = true,
+                is_socket       = true,
+                x_offset_pct    = 0.0,
+                y_offset_pct    = 0.0,
+                width_pct       = 2.25,
+                height_pct      = 0.78,
+                rotation        = 0,
+                color           = { 220, 220, 220 },
+                secondary_color = BLOOD_DEEP,
+                glow_color      = BLOOD_CREST
+            }
+        }
     },
+
+        on_passive = function(player, character, dt)
+        if character.CustomData["shader_init"] == nil then
+            character.CustomData["shader_init"] = 1.0
+            character:SetPartShaderFloat("left_leg",      "u_PartMode", 0.0)
+            character:SetPartShaderFloat("right_leg",     "u_PartMode", 0.0)
+            character:SetPartShaderFloat("head",          "u_PartMode", 1.0)
+            character:SetPartShaderFloat("body",          "u_PartMode", 2.0)
+            character:SetPartShaderFloat("chakram_back",  "u_PartMode", 3.0)
+            character:SetPartShaderFloat("chakram_front", "u_PartMode", 3.0)
+        end
+
+        local timer = character.CustomData["chakram_air_timer"] or 0.0
+        if timer > 0.0 then
+            timer = math.max(0.0, timer - dt)
+            character.CustomData["chakram_air_timer"] = timer
+            if timer <= 0.0 then
+                SetChakramEquipped(character, true)
+                PlaySkillSfx(player, SFX.chakram_recall)
+                SpawnVFX(player, {
+                    preset = "Shockwave",
+                    scale  = 0.75,
+                    color  = BLOOD_PRIMARY
+                })
+            end
+        elseif character.CustomData["has_chakram"] == nil then
+            SetChakramEquipped(character, true)
+        end
+
+        local armed = HasChakram(character)
+        character:SetShaderFloat("u_Disarmed", armed and 0.0 or 1.0)
+
+        local targetFlare = (character.ActiveSkill ~= nil) and 1.35 or 0.0
+        local curFlare = character.CustomData["flare"] or 0.0
+        curFlare = curFlare + (targetFlare - curFlare) * math.min(1.0, dt * 12.0)
+        character.CustomData["flare"] = curFlare
+        character:SetShaderFloat("u_AttackIntensity", curFlare)
+
+        local animT = (character.CustomData["anim_t"] or 0.0) + dt
+        character.CustomData["anim_t"] = animT
+
+        local breathe = math.sin(animT * 4.2) * 0.012
+        local speedX = math.abs(player.Velocity.X)
+        local isWalking = player.IsGrounded and speedX > 15.0
+
+        local lean = isWalking and 10.0 or 4.0
+        character:SetPartOffset("body", 0.0, 0.02 + breathe, lean)
+        character:SetPartOffset("head", 0.02, -0.28 + breathe * 1.1, 0.0)
+
+        if player.IsCrouching then
+            character:SetPartOffset("body",      0.03,  0.06, 14.0)
+            character:SetPartOffset("head",      0.06, -0.24, 0.0)
+            character:SetPartOffset("left_leg",  -0.25, 0.34, 22.0)
+            character:SetPartOffset("right_leg",  0.25, 0.34, -22.0)
+        elseif isWalking then
+            local stride = math.sin(animT * 15.0)
+            character:SetPartOffset("left_leg",  -0.16 - stride * 0.17, 0.34,  stride * 24.0)
+            character:SetPartOffset("right_leg",  0.16 + stride * 0.17, 0.34, -stride * 24.0)
+        else
+            character:SetPartOffset("left_leg",  -0.19, 0.34,  8.0)
+            character:SetPartOffset("right_leg",  0.19, 0.34, -8.0)
+        end
+
+        if armed and character.ActiveSkill == nil then
+            local ringOsc = math.sin(animT * 4.2) * 0.018
+            local tilt = -14.0 + math.sin(animT * 3.0) * 3.0
+            character:SetPartOffset("chakram_back",  0.0, 0.0 + ringOsc, tilt)
+            character:SetPartOffset("chakram_front", 0.0,  0.0 + ringOsc, tilt)
+        end
+    end,
 
     skills = {
-        -- 1. Returning Shadow Chakram (Flies out, reverses direction, and can hit twice!)
         shadow_chakram = {
-            input_trigger = Keys.KeyTop,
-            damage = 9,
-            startup_frames = 6,
-            active_frames = 2,
+            input_trigger   = Keys.KeyTop,
+            damage          = 0,
+            startup_frames  = 7,
+            active_frames   = 3,
             recovery_frames = 11,
-            hitbox = { x_offset_pct = 0.65, y_offset_pct = 0.1, width_pct = 0.5, height_pct = 0.25 },
-            hitStun = 0.28,
-            cooldown_time = 1.4,
-            is_customlogic = true,
-            on_customlogic = function(player, character, dt)
-                if character.CurrentActionFrame == 6 then
+            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
+            hitStun         = CHAKRAM_HIT_STUN,
+            cooldown_time   = 1.85,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
+                local f = character.CurrentActionFrame
+                if f == 4 then
+                    character:SpawnAfterimage(175, 18, 42)
+                elseif f == 7 then
+                    SetChakramEquipped(character, false)
+                    character.CustomData["chakram_air_timer"] = CHAKRAM_LIFETIME
+
+                    PlaySkillSfx(player, SFX.chakram_throw)
+                    SpawnBloodSlash(player, 0.06, -0.02, 1.55, 0, false)
+
                     CreateProjectile(player, {
-                        x_offset_pct = 0.05,
-                        y_offset_pct = -0.01,
-                        speed_x_pct = 0.62,
-                        width_pct = 0.032,
-                        height_pct = 0.035,
-                        damage = 10,
-                        hitStun = 0.32,
-                        lifetime = 1.5,
-                        destroy_on_hit = false, -- Pierces and returns!
-                        color = { 180, 80, 255 },
-                        trajectory = Trajectories.Boomerang(0.55, 1950),
-                        on_hit = function(owner, target, proj)
-                            -- Pulls the target slightly toward Phantom on return hit!
-                            local pull = (proj.ElapsedTime > 0.55) and -0.10 or 0.08
-                            ApplyHitForce(owner, target, proj.Damage, proj.HitStun, pull)
+                        sprite_sheet   = "Assets/Characters/phantom/Chackram_Projectile.png",
+                        x_offset_pct   = 0.06,
+                        y_offset_pct   = -0.02,
+                        speed_x_pct    = 0.64,
+                        width_pct      = 0.115,
+                        height_pct     = 0.185,
+                        damage         = CHAKRAM_HIT_DAMAGE,
+                        hitStun        = CHAKRAM_HIT_STUN,
+                        lifetime       = CHAKRAM_LIFETIME,
+                        destroy_on_hit = false,
+                        color          = BLOOD_PRIMARY,
+                        shader         = "Chackram_Projectile",
+                        trajectory     = Trajectories.Boomerang(CHAKRAM_TURN_TIME, CHAKRAM_RETURN_ACCEL),
+                        on_hit         = function(owner, hit_player, proj)
+                            local isReturning = (proj ~= nil and proj.ElapsedTime > CHAKRAM_TURN_TIME)
+                            local pull = isReturning and -0.14 or 0.07
+                            ApplyHitForce(owner, hit_player, CHAKRAM_HIT_DAMAGE, CHAKRAM_HIT_STUN, pull)
+                            PlaySkillSfx(owner, SFX.chakram_hit, { pitch = isReturning and 1.45 or 1.25 })
+                            SetHitstop(3)
+                            SpawnVFX(owner, {
+                                preset          = "HeavyHitSpark",
+                                spawn_at_target = true,
+                                scale           = 0.95,
+                                color           = BLOOD_CREST
+                            })
                         end
                     })
                 end
             end
         },
 
-        -- 2. Shadow Sweep (Fast low poke with zero pushback for mixups)
-        shadow_sweep = {
-            input_trigger = Keys.KeyBottom,
-            damage = 12,
-            attack_height = "low",
-            startup_frames = 5,
-            active_frames = 4,
-            recovery_frames = 11,
-            hitbox = { x_offset_pct = 0.65, y_offset_pct = 0.68, width_pct = 1.05, height_pct = 0.28 },
-            hitStun = 0.42,
-            cooldown_time = 1.0,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.04)
-            end
-        },
-
-        -- 3.Substitution Counter (Teleports directly BEHIND the attacker and launches them!)
-        substitution_jutsu = {
-            input_trigger = Keys.KeyLeft,
-            damage = 18,
-            startup_frames = 2,
-            active_frames = 10,
+        crimson_rupture = {
+            input_trigger   = Keys.KeyBottom,
+            damage          = 14,
+            attack_height   = "low",
+            startup_frames  = 8,
+            active_frames   = 5,
             recovery_frames = 14,
-            hitbox = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 1.1, height_pct = 1.0 },
-            hitStun = 0.80,
-            cooldown_time = 3.0,
-            is_counter = true,
-            on_counter = function(defender, attacker)
-                local behindOffset = (attacker.FacingRight and -SUBSTITUTION_BEHIND_PCT or SUBSTITUTION_BEHIND_PCT) * defender.ScreenWidth
-                defender.Position = NewVec2(attacker.PosX + behindOffset, attacker.PosY)
-                defender.FacingRight = attacker.FacingRight
-                defender:SavePreviousState()
-                ApplyLaunchForce(defender, attacker, 20, 0.85, 0.05, -0.68)
-            end
-        },
-
-        -- 4. Phantom Cross-Up Dash (Dashes clean through the opponent to the other side)
-        phantom_dash = {
-            input_trigger = Keys.KeyRight,
-            damage = 16,
-            startup_frames = 4,
-            active_frames = 8,
-            recovery_frames = 10,
-            hitbox = { x_offset_pct = 0.20, y_offset_pct = 0.15, width_pct = 1.10, height_pct = 0.60 },
-            hitStun = 0.48,
-            cooldown_time = 2.0,
-            is_customlogic = true,
-            on_customlogic = function(player, character, dt)
-                local dir = player.FacingRight and 1 or -1
-                if character.CurrentActionFrame < 11 then
-                    player:Translate(dir * character.WalkSpeed * 2.55 * dt, 0)
-                end
-            end
-        },
-
-        -- 5. Kunai Fan (Leaps into the air and throws 3 angled Kunai downward)
-        kunai_fan = {
-            input_trigger = Keys.KeyTop + Keys.KeyBottom,
-            damage = 18,
-            attack_height = "overhead",
-            startup_frames = 7,
-            active_frames = 4,
-            recovery_frames = 14,
-            hitbox = { x_offset_pct = 0.5, y_offset_pct = 0.1, width_pct = 0.6, height_pct = 0.5 },
-            hitStun = 0.50,
-            cooldown_time = 3.2,
-            is_customlogic = true,
-            on_customlogic = function(player, character, dt)
+            hitbox          = { x_offset_pct = 0.70, y_offset_pct = 0.58, width_pct = 1.25, height_pct = 0.42 },
+            hitStun         = 0.44,
+            cooldown_time   = 1.6,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
-                if f == 2 then
-                    local backDir = player.FacingRight and -1 or 1
-                    player.IsGrounded = false
-                    player:SetVelocity(backDir * character.WalkSpeed * 0.6, character.JumpForce * 0.85)
-                elseif f == 8 then
-                    -- Spawn 3-way Kunai spread
-                    create_projectile(player, NewVec2(0.04, 0.0), NewVec2(0.55, 0.25))
-                    create_projectile(player, NewVec2(0.04, 0.0), NewVec2(0.48, 0.50))
-                    create_projectile(player, NewVec2(0.04, 0.0), NewVec2(0.38, 0.75))
-                end
-            end
-        },
+                local armed = HasChakram(character)
 
-        -- 6. Crescent Moon Somersault
-        crescent_somersault = {
-            input_trigger = Keys.KeyTop + Keys.KeyRight,
-            damage = 21,
-            attack_height = "overhead",
-            startup_frames = 4,
-            active_frames = 7,
-            recovery_frames = 15,
-            hitbox = { x_offset_pct = 0.55, y_offset_pct = -0.35, width_pct = 0.90, height_pct = 1.0 },
-            hitStun = 0.82,
-            cooldown_time = 3.0,
-            is_customlogic = true,
-            on_customlogic = function(player, character, dt)
-                if character.CurrentActionFrame == 2 then
-                    local dir = player.FacingRight and 1 or -1
-                    player.IsGrounded = false
-                    player:SetVelocity(dir * character.WalkSpeed * 0.9, character.JumpForce * 0.95)
+                if armed then
+                    SetHitbox(character.ActiveSkill, 0.70, 0.58, 1.25, 0.42)
+                    if f == 3 then
+                        character:SetPartOffset("chakram_back",  0.25, -0.35, -55)
+                        character:SetPartOffset("chakram_front", 0.25, -0.35, -55)
+                        character:SpawnAfterimage(175, 18, 42)
+                    elseif f == 8 then
+                        character:SetPartOffset("chakram_back",  0.55, 0.35, 25)
+                        character:SetPartOffset("chakram_front", 0.55, 0.35, 25)
+
+                        PlaySkillSfx(player, SFX.rupture_slam)
+                        TriggerScreenShake(6, 8, 6)
+                        SpawnBloodSlash(player, 0.07, 0.04, 1.45, 72, false)
+
+                        CreateProjectile(player, {
+                            x_offset_pct   = 0.08,
+                            y_offset_pct   = 0.045,
+                            speed_x_pct    = 0.52,
+                            width_pct      = 0.095,
+                            height_pct     = 0.145,
+                            damage         = 14,
+                            hitStun        = 0.42,
+                            knockback_pct  = 0.16,
+                            lifetime       = 0.85,
+                            attack_height  = "low",
+                            destroy_on_hit = true,
+                            color          = BLOOD_PRIMARY,
+                            shader         = "blood_wave"
+                        })
+                    end
+                else
+                    SetHitbox(character.ActiveSkill, 0.55, 0.65, 1.05, 0.32)
+                    if f >= 4 and f <= 10 then
+                        player:Translate(FacingDir(player) * character.WalkSpeed * 1.9 * dt, 0)
+                        if f % 2 == 0 then
+                            character:SpawnAfterimage(115, 35, 185)
+                        end
+                    end
                 end
             end,
             on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, 0.06, -0.72)
+                local armed = HasChakram(attacker.CurrentCharacter)
+                local dmg = armed and 14 or 12
+                local kb  = armed and 0.16 or 0.10
+                ApplyHitForce(attacker, defender, dmg, skill.HitStun, kb)
+                PlaySkillSfx(attacker, armed and SFX.rupture_hit or SFX.slide_hit)
+                SetHitstop(armed and 4 or 2)
             end
         },
 
-        -- 7. Izuna Drop Assassination (Teleports directly above the opponent and slams down)
-        izuna_drop = {
-            input_trigger = Keys.KeyTop + Keys.KeyBottom + Keys.KeyRight,
-            damage = 34,
-            attack_height = "overhead",
-            startup_frames = 9,
-            active_frames = 8,
-            recovery_frames = 20,
-            hitbox = { x_offset_pct = 0.1, y_offset_pct = 0.1, width_pct = 1.3, height_pct = 0.9 },
-            hitStun = 0.95,
-            cooldown_time = 7.0,
-            is_blockbreak = true,
-            is_customlogic = true,
-            on_customlogic = function(player, character, dt)
+        chakram_cleave = {
+            input_trigger   = Keys.KeyRight,
+            damage          = 15,
+            startup_frames  = 5,
+            active_frames   = 6,
+            recovery_frames = 11,
+            hitbox          = { x_offset_pct = 0.70, y_offset_pct = -0.05, width_pct = 1.45, height_pct = 0.95 },
+            hitStun         = 0.44,
+            cooldown_time   = 1.1,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
-                if f == 5 and player.TargetOpponent ~= nil then
-                    player.IsGrounded = false
-                    player.Position = NewVec2(player.TargetOpponent.PosX, player.TargetOpponent.PosY - (player.ScreenHeight * IZUNA_HEIGHT_PCT))
-                    player:SavePreviousState()
+                local armed = HasChakram(character)
+
+                if armed then
+                    SetHitbox(character.ActiveSkill, 0.75, -0.05, 1.55, 1.0)
+                    if f >= 3 and f <= 8 then
+                        player:Translate(FacingDir(player) * character.WalkSpeed * 1.55 * dt, 0)
+                        character:SetPartOffset("chakram_back",  0.55, 0.0, 18)
+                        character:SetPartOffset("chakram_front", 0.55, 0.0, 18)
+                    end
+                    if f == 5 then
+                        PlaySkillSfx(player, SFX.cleave_slash)
+                        SpawnBloodSlash(player, 0.08, -0.01, 1.65, -8, false)
+                    end
+                else
+                    SetHitbox(character.ActiveSkill, 0.55, 0.10, 0.95, 0.45)
+                    if f >= 3 and f <= 7 then
+                        player:Translate(FacingDir(player) * character.WalkSpeed * 2.1 * dt, 0)
+                    end
+                    if f == 4 then
+                        PlaySkillSfx(player, SFX.jab_slash)
+                        character:SpawnAfterimage(115, 35, 185)
+                    end
+                end
+            end,
+            on_hit = function(attacker, defender, skill)
+                local armed = HasChakram(attacker.CurrentCharacter)
+                local dmg = armed and 15 or 10
+                local kb  = armed and 0.15 or 0.06
+                ApplyHitForce(attacker, defender, dmg, skill.HitStun, kb)
+                SetHitstop(armed and 4 or 2)
+            end
+        },
+
+        phantom_blink = {
+            input_trigger   = Keys.KeyLeft,
+            damage          = 0,
+            startup_frames  = 4,
+            active_frames   = 1,
+            recovery_frames = 9,
+            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
+            hitStun         = 0.0,
+            cooldown_time   = 1.8,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
+                local f = character.CurrentActionFrame
+                if f == 2 then
+                    character:SpawnAfterimage(115, 35, 185)
+                    SpawnVFX(player, { preset = "Dust", color = SHADOW_VIOLET, scale = 1.1 })
+                elseif f == 4 then
+                    local target = player.TargetOpponent
+                    local destX
+                    local destY = player.PosY
+
+                    if target ~= nil then
+                        local behindOffset = (target.FacingRight and -TELEPORT_BEHIND_PCT or TELEPORT_BEHIND_PCT) * player.ScreenWidth
+                        destX = target.PosX + behindOffset
+                        destY = math.min(target.PosY, PhysicsEngine.GroundY)
+                        player.FacingRight = target.FacingRight
+                    else
+                        destX = player.PosX + FacingDir(player) * (player.ScreenWidth * TELEPORT_FORWARD_PCT)
+                    end
+
+                    ApplyCleanTeleport(player, character, destX, destY)
                     player:SetVelocity(0, 0)
-                elseif f >= 8 and f < 17 then
-                    player:Translate(0, character.WalkSpeed * 3.1 * dt)
+                    PlaySkillSfx(player, SFX.blink_cast)
+                    SpawnVFX(player, { preset = "Shockwave", color = SHADOW_VIOLET, scale = 0.9 })
+                    character:SpawnAfterimage(185, 24, 52)
+                end
+            end
+        },
+
+        kunai_fan = {
+            input_trigger   = Keys.KeyTop + Keys.KeyBottom,
+            damage          = 0,
+            attack_height   = "overhead",
+            startup_frames  = 7,
+            active_frames   = 4,
+            recovery_frames = 14,
+            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
+            hitStun         = 0.30,
+            cooldown_time   = 3.0,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
+                local f = character.CurrentActionFrame
+                if f == 2 then
+                    local backDir = -FacingDir(player)
+                    player.IsGrounded = false
+                    player:SetVelocity(backDir * character.WalkSpeed * 0.65, character.JumpForce * 0.85)
+                    character:SpawnAfterimage(115, 35, 185)
+                elseif f == 8 then
+                    PlaySkillSfx(player, SFX.kunai_throw)
+                    local angles = {
+                        { sx = 0.56, sy = 0.26 },
+                        { sx = 0.48, sy = 0.50 },
+                        { sx = 0.38, sy = 0.74 }
+                    }
+                    for i = 1, 3 do
+                        CreateProjectile(player, {
+                            x_offset_pct       = 0.04,
+                            y_offset_pct       = 0.0,
+                            speed_x_pct        = angles[i].sx,
+                            speed_y_pct        = angles[i].sy,
+                            width_pct          = 0.024,
+                            height_pct         = 0.024,
+                            damage             = 6,
+                            hitStun            = 0.30,
+                            knockback_pct      = 0.06,
+                            lifetime           = 1.2,
+                            rotate_to_velocity = true,
+                            color              = BLOOD_CREST,
+                            shader             = "kunai"
+                        })
+                    end
+                end
+            end
+        },
+
+        crescent_ascent = {
+            input_trigger   = Keys.KeyTop + Keys.KeyRight,
+            damage          = 20,
+            attack_height   = "overhead",
+            startup_frames  = 5,
+            active_frames   = 7,
+            recovery_frames = 14,
+            hitbox          = { x_offset_pct = 0.65, y_offset_pct = -0.35, width_pct = 1.25, height_pct = 1.25 },
+            hitStun         = 0.82,
+            cooldown_time   = 2.8,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
+                local f = character.CurrentActionFrame
+                if f == 2 then
+                    player.IsGrounded = false
+                    player:SetVelocity(FacingDir(player) * character.WalkSpeed * 0.85, character.JumpForce * 0.92)
+                elseif f == 5 then
+                    PlaySkillSfx(player, SFX.ascent_slash)
+                    SpawnBloodSlash(player, 0.06, -0.06, 1.75, -62, true)
+                end
+
+                if f >= 3 and f <= 10 then
+                    local swingAngle = -75 + (f - 3) * 18
+                    character:SetPartOffset("chakram_back",  0.35, -0.25, swingAngle)
+                    character:SetPartOffset("chakram_front", 0.35, -0.25, swingAngle)
+                    if f % 2 == 1 then
+                        character:SpawnAfterimage(185, 24, 52)
+                    end
+                end
+            end,
+            on_hit = function(attacker, defender, skill)
+                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, 0.07, -0.74)
+                SetHitstop(5)
+            end
+        },
+
+        blood_eclipse_orb = {
+            input_trigger   = Keys.KeyTop + Keys.KeyBottom + Keys.KeyRight,
+            damage          = 0,
+            attack_height   = "overhead",
+            startup_frames  = 15,
+            active_frames   = 4,
+            recovery_frames = 18,
+            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
+            hitStun         = 0.90,
+            cooldown_time   = 6.5,
+            is_blockbreak   = true,
+            is_customlogic  = true,
+            on_customlogic  = function(player, character, dt)
+                local f = character.CurrentActionFrame
+
+                if f == 1 then
+                    SetChakramEquipped(character, true)
+                    character.CustomData["chakram_air_timer"] = 0.0
+
+                    player.IsGrounded = false
+                    player:SetVelocity(-FacingDir(player) * character.WalkSpeed * 0.25, player.ScreenHeight * HIGH_JUMP_VEL_PCT)
+                    character:SpawnAfterimage(185, 24, 52)
+                    PlaySkillSfx(player, SFX.orb_charge)
+                end
+
+                if f >= 6 and f <= ORB_CHARGE_FRAMES then
+                    player:SetVelocity(0, 0)
+                    local chargeSpin = (f - 6) * 45.0
+                    character:SetPartOffset("chakram_back",  0.45, -0.15, chargeSpin)
+                    character:SetPartOffset("chakram_front", 0.45, -0.15, chargeSpin)
+
+                    if f == 7 then
+                        TriggerPaletteShift(0.75, 0.05, 0.18, 0.45, 10, 0.25)
+                        SpawnVFX(player, {
+                            preset       = "HealGlow",
+                            x_offset_pct = 0.05,
+                            y_offset_pct = -0.03,
+                            scale        = 1.6,
+                            color        = BLOOD_PRIMARY
+                        })
+                    end
+                end
+
+                if f == 15 then
+                    PlaySkillSfx(player, SFX.orb_fire)
+                    TriggerScreenShake(8, 8, 8)
+                    SpawnBloodSlash(player, 0.07, -0.02, 1.85, 35, false)
+
+                    player:SetVelocity(-FacingDir(player) * character.WalkSpeed * 0.55, character.JumpForce * 0.35)
+
+                    CreateProjectile(player, {
+                        x_offset_pct   = 0.06,
+                        y_offset_pct   = -0.02,
+                        speed_x_pct    = 0.52,
+                        speed_y_pct    = 0.44,
+                        width_pct      = 0.125,
+                        height_pct     = 0.21,
+                        damage         = 34,
+                        hitStun        = 0.90,
+                        knockback_pct  = 0.24,
+                        lifetime       = 1.8,
+                        attack_height  = "overhead",
+                        is_blockbreak  = true,
+                        destroy_on_hit = true,
+                        color          = BLOOD_PRIMARY,
+                        shader         = "Phantom_Blood",
+                        on_hit         = function(owner, hit_player, proj)
+                            ApplyLaunchForce(owner, hit_player, 34, 0.90, 0.18, -0.62)
+                            PlaySkillSfx(owner, SFX.orb_explode)
+                            SetHitstop(8)
+                            TriggerScreenShake(12, 12, 10)
+                            TriggerImpactFrame(3, 2)
+                            SpawnVFX(owner, {
+                                preset          = "Explosion",
+                                spawn_at_target = true,
+                                scale           = 2.1,
+                                color           = BLOOD_PRIMARY
+                            })
+                        end
+                    })
                 end
             end
         }
