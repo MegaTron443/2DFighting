@@ -716,7 +716,7 @@ public class SteamLobbyManager
         string partnerWorkshopStr = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyPartnerWorkshopId) ?? "";
         ulong.TryParse(partnerWorkshopStr, out ulong partnerWorkshopId);
 
-        if (!string.IsNullOrEmpty(charId))
+        if (!string.IsNullOrEmpty(charId) && !string.IsNullOrEmpty(scriptHash))
         {
             OnRemoteFighterSelection(
                 PeerSteamId,
@@ -817,6 +817,7 @@ public class SteamLobbyManager
     private bool EvaluateSingleFighterSync(
         string charId,
         string expectedHash,
+        string expectedBaseHash,
         ulong workshopId,
         bool isPartner)
     {
@@ -869,7 +870,7 @@ public class SteamLobbyManager
             return false;
         }
 
-        string? localScriptPath = ModManager.ResolveCharacterScript(charId);
+        string? localScriptPath = ModManager.ResolveCharacterScript(charId, LobbyModFilter);
         if (TryMatchScriptHash(localScriptPath, charId, expectedHash, out _))
         {
             if (!isPartner)
@@ -885,6 +886,27 @@ public class SteamLobbyManager
             return true;
         }
 
+        if (LobbyModFilter != ModFilterMode.ModsOnly)
+        {
+            string? vanillaPath = ModManager.ResolveVanillaCharacterScript(charId);
+            if (!string.IsNullOrEmpty(vanillaPath) &&
+                !string.Equals(vanillaPath, localScriptPath, StringComparison.OrdinalIgnoreCase) &&
+                TryMatchScriptHash(vanillaPath, charId, expectedHash, out CharacterBalanceGenome? matchedVanillaGenome))
+            {
+                if (!isPartner)
+                {
+                    PeerCustomScriptPath = vanillaPath;
+                    PeerCustomBalanceGenome = matchedVanillaGenome;
+                }
+                else
+                {
+                    PeerPartnerCustomScriptPath = vanillaPath;
+                    PeerPartnerCustomBalanceGenome = matchedVanillaGenome;
+                }
+                return true;
+            }
+        }
+
         string? existingNetPath = isPartner ? PeerPartnerCustomScriptPath : PeerCustomScriptPath;
         if (!string.IsNullOrEmpty(existingNetPath) &&
             TryMatchScriptHash(existingNetPath, charId, expectedHash, out _))
@@ -895,7 +917,24 @@ public class SteamLobbyManager
         if (!IsPrivateOrFriendsLobby)
         {
             HandshakeState = ModHandshakeState.MismatchBlocked;
-            StatusText = "MOD MUST BE UPLOADED TO STEAM WORKSHOP";
+            if (ModManager.IsVanillaCharacter(charId))
+            {
+                ModManager.TryGetVanillaCharacterHash(charId, out string? localVanillaBaseHash);
+                Console.WriteLine($"[SteamLobbyManager] Vanilla hash mismatch for '{charId}': peerHash={expectedHash}, peerBase={expectedBaseHash}, localBase={localVanillaBaseHash ?? "<none>"}");
+                if (!string.IsNullOrEmpty(expectedBaseHash) &&
+                    string.Equals(localVanillaBaseHash, expectedBaseHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    StatusText = $"GA PATCH MISMATCH ({charId.ToUpperInvariant()}) — TURN OFF GA PATCHES";
+                }
+                else
+                {
+                    StatusText = $"BASE FIGHTER MISMATCH ({charId.ToUpperInvariant()}) — UPDATE GAME";
+                }
+            }
+            else
+            {
+                StatusText = "MOD MUST BE UPLOADED TO STEAM WORKSHOP";
+            }
             return false;
         }
 
@@ -928,7 +967,7 @@ public class SteamLobbyManager
         _activeModRequestCharId = "";
         _activeModRequestHash = "";
 
-        if (PeerSteamId == 0UL || string.IsNullOrWhiteSpace(PeerCharId))
+        if (PeerSteamId == 0UL || string.IsNullOrWhiteSpace(PeerCharId) || string.IsNullOrWhiteSpace(PeerScriptHash))
         {
             HandshakeState = ModHandshakeState.WaitingForPeer;
             return;
@@ -941,19 +980,19 @@ public class SteamLobbyManager
             return;
         }
 
-        if (!EvaluateSingleFighterSync(PeerCharId, PeerScriptHash, PeerWorkshopId, isPartner: false))
+        if (!EvaluateSingleFighterSync(PeerCharId, PeerScriptHash, PeerBaseScriptHash, PeerWorkshopId, isPartner: false))
             return;
 
         if (Is2v2Lobby)
         {
-            if (string.IsNullOrWhiteSpace(PeerPartnerCharId))
+            if (string.IsNullOrWhiteSpace(PeerPartnerCharId) || string.IsNullOrWhiteSpace(PeerPartnerScriptHash))
             {
                 HandshakeState = ModHandshakeState.WaitingForPeer;
                 StatusText = "WAITING FOR OPPONENT PARTNER...";
                 return;
             }
 
-            if (!EvaluateSingleFighterSync(PeerPartnerCharId, PeerPartnerScriptHash, PeerPartnerWorkshopId, isPartner: true))
+            if (!EvaluateSingleFighterSync(PeerPartnerCharId, PeerPartnerScriptHash, PeerPartnerBaseScriptHash, PeerPartnerWorkshopId, isPartner: true))
                 return;
         }
 

@@ -22,6 +22,7 @@ public class ModManager
 
     private readonly Dictionary<string, string> _characterScripts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _vanillaCharacterScripts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _vanillaCharacterHashes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _modCharacterScripts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ulong> _characterWorkshopIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ulong, List<string>> _workshopCharacters = new();
@@ -33,6 +34,7 @@ public class ModManager
 
     public IReadOnlyList<string> ContentRoots => _contentRoots;
     public IReadOnlyDictionary<string, string> CharacterScripts => _characterScripts;
+    public IReadOnlyDictionary<string, string> VanillaCharacterHashes => _vanillaCharacterHashes;
     public string[] AvailableFighters { get; private set; } = Array.Empty<string>();
     public int CatalogVersion { get; private set; } = 0;
     private SteamWrapper SteamWrapper;
@@ -66,6 +68,7 @@ public class ModManager
         _workshopRoots.Clear();
         _characterScripts.Clear();
         _vanillaCharacterScripts.Clear();
+        _vanillaCharacterHashes.Clear();
         _modCharacterScripts.Clear();
         _characterWorkshopIds.Clear();
         _workshopCharacters.Clear();
@@ -173,6 +176,7 @@ public class ModManager
     {
         _characterScripts.Clear();
         _vanillaCharacterScripts.Clear();
+        _vanillaCharacterHashes.Clear();
         _modCharacterScripts.Clear();
         _characterWorkshopIds.Clear();
         _workshopCharacters.Clear();
@@ -203,6 +207,13 @@ public class ModManager
                     {
                         _vanillaCharacterScripts[id] = luaFile;
                         _characterWorkshopIds[id] = 0UL;
+                        try
+                        {
+                            _vanillaCharacterHashes[id] = ComputeStringHash(File.ReadAllText(luaFile));
+                        }
+                        catch
+                        {
+                        }
                     }
                     else
                     {
@@ -339,6 +350,20 @@ public class ModManager
         return result;
     }
 
+    public bool IsVanillaCharacter(string characterId) =>
+        !string.IsNullOrWhiteSpace(characterId) && _vanillaCharacterScripts.ContainsKey(characterId);
+
+    public bool TryGetVanillaCharacterHash(string characterId, out string? hash) =>
+        _vanillaCharacterHashes.TryGetValue(characterId, out hash);
+
+    public string? ResolveVanillaCharacterScript(string characterId)
+    {
+        if (string.IsNullOrWhiteSpace(characterId)) return null;
+        return _vanillaCharacterScripts.TryGetValue(characterId, out string? path) && File.Exists(path)
+            ? path
+            : null;
+    }
+
     public string? ResolveCharacterScript(string characterId) =>
         ResolveCharacterScript(characterId, _activeModFilter);
 
@@ -458,6 +483,18 @@ public class ModManager
 
     public static string ComputeStringHash(string content)
     {
+        if (string.IsNullOrEmpty(content))
+        {
+            content = string.Empty;
+        }
+        else
+        {
+            if (content[0] == '\uFEFF')
+                content = content[1..];
+            if (content.Contains('\r'))
+                content = content.Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+
         byte[] bytes = Encoding.UTF8.GetBytes(content);
         byte[] hashBytes = SHA256.HashData(bytes);
         return Convert.ToHexString(hashBytes);
