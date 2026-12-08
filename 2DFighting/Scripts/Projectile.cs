@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using MoonSharp.Interpreter;
 using Raylib_cs;
@@ -6,6 +8,28 @@ using Raylib_cs;
 [MoonSharpUserData]
 public class Projectile
 {
+    private static readonly Dictionary<string, Texture2D> _spriteCache = new(StringComparer.OrdinalIgnoreCase);
+
+    public static Texture2D? LoadSprite(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+
+        if (_spriteCache.TryGetValue(path, out Texture2D cached))
+            return cached.id != 0 ? cached : null;
+
+        if (!File.Exists(path))
+        {
+            DiagnosticsLogger.LogSilentIssueOnce($"proj_tex_missing_{path}", $"Projectile sprite not found: {path}", LogSeverity.Warning);
+            _spriteCache[path] = default;
+            return null;
+        }
+
+        Texture2D tex = Raylib.LoadTexture(path);
+        Raylib.SetTextureFilter(tex, TextureFilter.TEXTURE_FILTER_BILINEAR);
+        _spriteCache[path] = tex;
+        return tex;
+    }
+
     public Player Owner { get; }
     public Player Target { get; }
 
@@ -39,6 +63,10 @@ public class Projectile
     public Color BorderColor { get; set; } = Color.YELLOW;
     public RenderMaterial Material { get; } = new();
     public bool RotateToVelocity { get; set; } = true;
+    public float SpinSpeed { get; set; } = 0f; // Degrees per second (for spinning projectiles)
+
+    public string? SpritePath { get; set; }
+    public Texture2D? SpriteTexture { get; set; }
 
     public DynValue? Trajectory { get; set; }
     public DynValue? OnHit { get; set; }
@@ -67,6 +95,9 @@ public class Projectile
             FillColor = FillColor,
             BorderColor = BorderColor,
             RotateToVelocity = RotateToVelocity,
+            SpinSpeed = SpinSpeed,
+            SpritePath = SpritePath,
+            SpriteTexture = SpriteTexture,
             Trajectory = Trajectory,
             OnHit = OnHit
         };
@@ -177,29 +208,42 @@ public class Projectile
             return;
         }
 
-        // Normal mode: render with shader if assigned
+        bool hasSprite = SpriteTexture.HasValue && SpriteTexture.Value.id != 0;
+        Texture2D tex = hasSprite ? SpriteTexture!.Value : SharedTextures.WhitePixel;
+        Color tint = hasSprite ? Color.WHITE : FillColor;
+
+        float dirSign = FacingRight ? 1f : -1f;
+        Rectangle src = new Rectangle(0, 0, tex.width * dirSign, tex.height);
+
+        float angleDeg = 0f;
+        if (MathF.Abs(SpinSpeed) > 0.01f)
+        {
+            angleDeg = (ElapsedTime * SpinSpeed * dirSign) % 360f;
+        }
+        else if (RotateToVelocity && Velocity.LengthSquared() > 1f)
+        {
+            angleDeg = MathF.Atan2(Velocity.Y, Velocity.X) * (180f / MathF.PI);
+            src = new Rectangle(0, 0, tex.width, tex.height);
+        }
+
+        Vector2 origin = new Vector2(dst.width * 0.5f, dst.height * 0.5f);
+        Rectangle centeredDst = new Rectangle(dst.x + origin.X, dst.y + origin.Y, dst.width, dst.height);
+
         if (Material.HasShader)
         {
             bool shaderStarted = Material.Begin(shaders);
-
-            float angleDeg = 0f;
-            Rectangle src = new Rectangle(0, 0, FacingRight ? 1 : -1, 1);
-
-            if (RotateToVelocity && Velocity.LengthSquared() > 1f)
-            {
-                angleDeg = MathF.Atan2(Velocity.Y, Velocity.X) * (180f / MathF.PI);
-                src = new Rectangle(0, 0, 1, 1);
-            }
-
-            Vector2 origin = new Vector2(dst.width * 0.5f, dst.height * 0.5f);
-            Rectangle centeredDst = new Rectangle(dst.x + origin.X, dst.y + origin.Y, dst.width, dst.height);
-
-            Raylib.DrawTexturePro(SharedTextures.WhitePixel, src, centeredDst, origin, angleDeg, FillColor);
+            Raylib.DrawTexturePro(tex, src, centeredDst, origin, angleDeg, tint);
             Material.End(shaders, shaderStarted);
             return;
         }
 
-        // Fallback for projectiles without a shader
+        if (hasSprite)
+        {
+            Raylib.DrawTexturePro(tex, src, centeredDst, origin, angleDeg, tint);
+            return;
+        }
+
+        // Fallback for projectiles without a sprite or shader
         Raylib.DrawRectangleRec(dst, FillColor);
         Raylib.DrawRectangleLinesEx(dst, 2f, BorderColor);
     }
@@ -207,9 +251,6 @@ public class Projectile
 
 public static class ProjectileFactory
 {
-    /// <summary>
-    /// Shorthand Lua factory: create_projectile(owner, offsetVec, velocityVec, onHitFunc, trajectoryFunc)
-    /// </summary>
     public static Projectile CreateShorthand(
         Player owner,
         Vector2 offsetPct,
@@ -242,9 +283,6 @@ public static class ProjectileFactory
         return proj;
     }
 
-    /// <summary>
-    /// Full Configurable Lua Factory: CreateProjectile(owner, configTable)
-    /// </summary>
     public static Projectile CreateFromTable(Player owner, Table config)
     {
         Player target = owner.TargetOpponent!;
@@ -287,6 +325,8 @@ public static class ProjectileFactory
             );
         }
 
+        string? spritePath = config.Get("sprite_sheet").String ?? config.Get("sprite").String;
+
         var proj = new Projectile(owner, target, spawnPos, vel)
         {
             WidthPct = (float)(config.Get("width_pct").CastToNumber() ?? 0.035),
@@ -299,6 +339,9 @@ public static class ProjectileFactory
             IsBlockBreak = config.Get("is_blockbreak").CastToBool(),
             attackHeight = atkHeight,
             FillColor = fill,
+            SpinSpeed = (float)(config.Get("spin_speed").CastToNumber() ?? 0.0),
+            SpritePath = spritePath,
+            SpriteTexture = Projectile.LoadSprite(spritePath),
             Trajectory = config.Get("trajectory"),
             OnHit = config.Get("on_hit")
         };
