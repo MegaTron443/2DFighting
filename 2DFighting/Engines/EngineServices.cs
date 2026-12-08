@@ -51,7 +51,7 @@ public class EngineServices
         }
     }
 
-    public EngineServices(AppConfig config)
+    public EngineServices(AppConfig config, INetTransport? netTransport = null)
     {
         Config = config;
         Identity = new LocalIdentityProvider(config);
@@ -67,7 +67,7 @@ public class EngineServices
         GeneticBalanceTrainer = new GeneticBalanceTrainer(ModManager, LeaderboardDatabase);
         Physics = new PhysicsEngine(this);
         Lua = new LuaEngine(this);
-        OnlineSession = new OnlineMatchSession(SteamWrapper.NetTransport);
+        OnlineSession = new OnlineMatchSession(netTransport ?? SteamWrapper.NetTransport);
         GUIEngine = new GUIEngine(this);
     }
 
@@ -126,6 +126,27 @@ public class EngineServices
         {
             lobby.ConsumePendingStart();
             StartVerifiedOnlineMatch(pending.MatchSeed, pending.InputDelayFrames, pending.RollbackEnabled);
+        }
+
+        if (GameState.CurrentState == State.Playing)
+        {
+            if (OnlineSession.IsMatchConfirmedOver)
+            {
+                FinalizeMatchTelemetryIfNeeded();
+                GameState.SetState(State.GameOver);
+            }
+            else if (OnlineSession.PeerDisconnected)
+            {
+                if (Match.IsMatchOver)
+                {
+                    FinalizeMatchTelemetryIfNeeded();
+                }
+                else
+                {
+                    Match.SetMatchEndedByDisconnect(OnlineSession.DisconnectReason);
+                }
+                GameState.SetState(State.GameOver);
+            }
         }
 
         if (GameState.CurrentState == State.GameOver)
@@ -364,6 +385,14 @@ public class EngineServices
 
         OnlineSession.Begin(lobby.PeerSteamId, localSlot, inputDelayFrames, rollbackEnabled);
         GameState.SetState(State.Playing);
+    }
+
+    private void FinalizeMatchTelemetryIfNeeded()
+    {
+        if (Player1 != null && Player2 != null && !Match.Telemetry.HasRecordedCurrentMatch)
+        {
+            LeaderboardDatabase.RecordMatch(Match.Telemetry.FinalizeMatch(Player1, Player2));
+        }
     }
 
     public void CleanupMatchSession()

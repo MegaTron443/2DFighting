@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Steamworks;
 
-public class SteamNetTransport
+public class SteamNetTransport : INetTransport
 {
     private const int ChannelInputs = 0;
     private const int ChannelControl = 1;
@@ -22,7 +22,7 @@ public class SteamNetTransport
     private readonly IntPtr[] _msgPtrs = new IntPtr[MaxMessagesPerPoll];
     private readonly HashSet<ulong> _acceptedPeers = new();
     private byte[] _rxScratch = new byte[64 * 1024];
-    private readonly byte[] _inputSendBuf = new byte[64];
+    private readonly byte[] _inputSendBuf = new byte[128];
 
     private Callback<SteamNetworkingMessagesSessionRequest_t>? _sessionRequestCallback;
     private Callback<SteamNetworkingMessagesSessionFailed_t>? _sessionFailedCallback;
@@ -129,7 +129,7 @@ public class SteamNetTransport
     {
         if (!SteamManager.IsInitialized || peerSteamId == 0UL) return;
 
-        int count = Math.Min(4, recentInputs.Length);
+        int count = Math.Min(8, recentInputs.Length);
         int offset = 0;
 
         _inputSendBuf[offset++] = (byte)NetMessageType.InputBundle;

@@ -78,6 +78,7 @@ public sealed class SimulationSnapshot
     public float HitstopTimer;
     public string RoundAnnouncement = "";
     public string MatchWinnerText = "";
+    public bool IsMatchOver;
     public ulong RngState;
 
     public readonly PlayerSnapshot P1 = new();
@@ -103,6 +104,7 @@ public sealed class SimulationSnapshot
         HitstopTimer = match.HitstopTimer;
         RoundAnnouncement = match.RoundAnnouncement;
         MatchWinnerText = match.MatchWinnerText;
+        IsMatchOver = match.IsMatchOver;
         RngState = match.Rng.State;
 
         CapturePlayer(p1, P1);
@@ -122,6 +124,7 @@ public sealed class SimulationSnapshot
             HitstopTimer,
             RoundAnnouncement,
             MatchWinnerText,
+            IsMatchOver,
             RngState);
 
         RestorePlayer(p1, P1);
@@ -238,6 +241,7 @@ public sealed class SimulationSnapshot
         player.IsGrounded = src.IsGrounded;
         player.IsOnPlatform = src.IsOnPlatform;
         player.FacingRight = src.FacingRight;
+        player.IsInputIdle = src.IsInputIdle;
         player.IsCrouching = src.IsCrouching;
         player.IsAirStalled = src.IsAirStalled;
         player.HasUsedAirStall = src.HasUsedAirStall;
@@ -288,6 +292,8 @@ public sealed class SimulationSnapshot
         HashPlayer(p2, ref hash, fnvPrime);
 
         HashUInt((uint)match.CurrentRound, ref hash, fnvPrime);
+        HashUInt(match.IsMatchOver ? 1u : 0u, ref hash, fnvPrime);
+        HashUInt(BitConverter.SingleToUInt32Bits(match.RoundTransitionTimer), ref hash, fnvPrime);
         HashUInt((uint)match.Rng.State, ref hash, fnvPrime);
         HashUInt((uint)(match.Rng.State >> 32), ref hash, fnvPrime);
         HashUInt((uint)projectiles.ActiveProjectiles.Count, ref hash, fnvPrime);

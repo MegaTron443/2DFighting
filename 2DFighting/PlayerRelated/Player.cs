@@ -100,7 +100,7 @@ public class Player : IDisposable
     public bool IsOnPlatform { get; set; } = false;
     public float PlatformDropTimer { get; set; } = 0f;
     public bool FacingRight = true;
-    public bool IsInputIdle { get; private set; } = true;
+    public bool IsInputIdle { get; internal set; } = true;
     public bool IsCrouching { get; set; } = false;
     public bool IsAirStalled { get; set; } = false;
     public bool HasUsedAirStall { get; set; } = false;

@@ -24,9 +24,17 @@ public class MatchManager
     public float RoundTransitionTimer { get; private set; } = 0f;
     public string RoundAnnouncement { get; private set; } = "";
     public string MatchWinnerText { get; private set; } = "";
+    public bool IsMatchOver { get; private set; } = false;
     public float HitstopTimer { get; set; } = 0f;
 
     public void AddHitstop(float seconds) => HitstopTimer = MathF.Max(HitstopTimer, seconds);
+
+    public void SetMatchEndedByDisconnect(string reason)
+    {
+        IsMatchOver = true;
+        RoundTransitionTimer = 0f;
+        MatchWinnerText = string.IsNullOrWhiteSpace(reason) ? "OPPONENT DISCONNECTED" : reason;
+    }
 
     public void RestoreStateSnapshot(
         int currentRound,
@@ -35,6 +43,7 @@ public class MatchManager
         float hitstopTimer,
         string roundAnnouncement,
         string matchWinnerText,
+        bool isMatchOver,
         ulong rngState)
     {
         CurrentRound = currentRound;
@@ -43,11 +52,19 @@ public class MatchManager
         HitstopTimer = hitstopTimer;
         RoundAnnouncement = roundAnnouncement;
         MatchWinnerText = matchWinnerText;
+        IsMatchOver = isMatchOver;
         Rng.RestoreState(rngState);
     }
 
     public bool TickRoundTransition(GameData data, ProjectileManager projectiles, float dt)
     {
+        if (IsMatchOver)
+        {
+            data.Player1?.SavePreviousState();
+            data.Player2?.SavePreviousState();
+            return true;
+        }
+
         if (RoundTransitionTimer <= 0f) return false;
 
         Player p1 = data.Player1!;
@@ -61,26 +78,38 @@ public class MatchManager
         {
             if (p1.RoundsWon >= RoundsToWin || p2.RoundsWon >= RoundsToWin)
             {
-                if (!Telemetry.HasRecordedCurrentMatch && !PhysicsEngine.SuppressPresentation)
-                {
-                    _services?.LeaderboardDatabase.RecordMatch(Telemetry.FinalizeMatch(p1, p2));
-                }
-
                 if (IsTrainingMode)
                 {
+                    if (!Telemetry.HasRecordedCurrentMatch && !PhysicsEngine.SuppressPresentation)
+                    {
+                        _services?.LeaderboardDatabase.RecordMatch(Telemetry.FinalizeMatch(p1, p2));
+                    }
                     string[] roster = data.Services?.AvailableFighters ?? _services?.AvailableFighters ?? EngineServices.DefaultFighters;
                     p1.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 0));
                     p2.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 1));
                     ResetMatch(p1, p2, projectiles);
                 }
-                else if (!PhysicsEngine.SuppressPresentation)
+                else
                 {
                     Player winner = p1.RoundsWon > p2.RoundsWon ? p1 : p2;
                     string winRoster = winner.IsTagTeam
                         ? $"{winner.PrimaryCharacter!.Name} & {winner.PartnerCharacter!.Name}"
                         : winner.CurrentCharacter!.Name;
                     MatchWinnerText = $"{winner.Name} ({winRoster}) WINS!";
-                    GameState.SetState(State.GameOver);
+                    IsMatchOver = true;
+
+                    bool isOnlineSession = data.Services?.OnlineSession.IsActive ?? _services?.OnlineSession.IsActive ?? false;
+                    if (!isOnlineSession)
+                    {
+                        if (!Telemetry.HasRecordedCurrentMatch && !PhysicsEngine.SuppressPresentation)
+                        {
+                            _services?.LeaderboardDatabase.RecordMatch(Telemetry.FinalizeMatch(p1, p2));
+                        }
+                        if (!PhysicsEngine.SuppressPresentation && !PhysicsEngine.IsHeadlessThread)
+                        {
+                            GameState.SetState(State.GameOver);
+                        }
+                    }
                 }
             }
             else
@@ -178,6 +207,7 @@ public class MatchManager
         p1.RoundsWon = 0;
         p2.RoundsWon = 0;
         MatchWinnerText = "";
+        IsMatchOver = false;
         Telemetry.BeginMatch(p1, p2, CurrentMatchMode, _services?.ModManager.ActiveModFilter ?? ModFilterMode.VanillaAndMods, identity ?? _services?.Identity);
         StartNextRound(p1, p2, projectiles);
     }

@@ -1,5 +1,10 @@
 using Raylib_cs;
 
+if (args.Length > 0 && string.Equals(args[0], "--run-online-tests", StringComparison.OrdinalIgnoreCase))
+{
+    return OnlineMatchTests.RunAll();
+}
+
 const int TrainingModeSubSteps = 10;
 
 AppConfig config = AppConfig.Load("config.json");
@@ -169,3 +174,4 @@ void HandlePauseInput()
 services.DisposeAll();
 Raylib.CloseAudioDevice();
 Raylib.CloseWindow();
+return 0;

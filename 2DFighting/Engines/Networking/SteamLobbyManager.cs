@@ -79,6 +79,7 @@ public class SteamLobbyManager
     private IncomingModTransfer? _activeModTransfer;
     private float _modRequestCooldown = 0f;
     private int _modRequestAttempts = 0;
+    private int _matchSessionFailCount = 0;
     private float _hostSessionPingCooldown = 0f;
     private bool _joiningViaFriendInvite = false;
     private ulong _pendingWorkshopDownloadId = 0UL;
@@ -173,6 +174,15 @@ public class SteamLobbyManager
     public void ConsumeEnterCharacterSelectFlag() => ShouldEnterCharacterSelect = false;
     public void ConsumePendingStart() => PendingStart = null;
 
+    public void ConfigureTestLobbyState(bool isHost, ulong peerSteamId, LobbySearchState state)
+    {
+        IsHost = isHost;
+        LocalSlot = isHost ? 0 : 1;
+        PeerSteamId = peerSteamId;
+        State = state;
+        HandshakeState = peerSteamId != 0UL ? ModHandshakeState.Verified : ModHandshakeState.Pending;
+    }
+
     public bool IsPeerAuthorized(ulong steamId)
     {
         if (!IsInMatchLobby || steamId == 0UL) return false;
@@ -244,6 +254,7 @@ public class SteamLobbyManager
         LocalPartnerBaseScriptHash = "";
         LocalPartnerWorkshopId = 0UL;
         ResetPeerHandshakeState();
+        _matchSessionFailCount = 0;
         _hostSessionPingCooldown = 0f;
         PendingStart = null;
         ShouldEnterCharacterSelect = false;
@@ -342,6 +353,7 @@ public class SteamLobbyManager
     public void OnPeerSessionEstablished(ulong peerId)
     {
         if (!IsInMatchLobby || peerId != PeerSteamId) return;
+        _matchSessionFailCount = 0;
 
         if (!IsHost && !string.IsNullOrEmpty(LocalCharId))
         {
@@ -375,7 +387,20 @@ public class SteamLobbyManager
     {
         if (!IsInMatchLobby || peerId != PeerSteamId) return;
 
-        if (IsHost)
+        if (State == LobbySearchState.Playing)
+        {
+            if (_services.OnlineSession.IsMatchConfirmedOver || _services.Match.IsMatchOver)
+                return;
+
+            _matchSessionFailCount++;
+            if (_matchSessionFailCount >= 2 || _services.OnlineSession.IsStalledWaitingForPeer)
+            {
+                _services.OnlineSession.NotifyPeerDisconnected("CONNECTION TO OPPONENT LOST");
+            }
+            return;
+        }
+
+        if (IsHost && State == LobbySearchState.MatchedInLobby)
         {
             _hostSessionPingCooldown = 0.5f;
         }
@@ -461,6 +486,7 @@ public class SteamLobbyManager
         uint seed = unchecked((uint)DateTime.UtcNow.Ticks);
         if (seed == 0u) seed = DeterministicRng.DefaultSeed;
 
+        _matchSessionFailCount = 0;
         SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "playing");
         SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyMatchSeed, seed.ToString());
         NetTransport.SendMatchStart(PeerSteamId, seed, OnlineMatchSession.DefaultInputDelayFrames, OnlineMatchSession.DefaultRollbackEnabled);
@@ -650,24 +676,45 @@ public class SteamLobbyManager
         {
             if (callback.m_ulSteamIDUserChanged == PeerSteamId)
             {
-                NetTransport.CloseSessionWithPeer(PeerSteamId);
-                PeerSteamId = 0UL;
-                PeerPersonaName = "Opponent";
-                ResetPeerHandshakeState();
-                PendingStart = null;
-
-                if (IsHost)
-                {
-                    SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "queuing");
-                    State = LobbySearchState.Hosting;
-                    StatusText = "OPPONENT LEFT — WAITING...";
-                }
-                else
-                {
-                    LeaveLobby();
-                    StatusText = "HOST DISCONNECTED";
-                }
+                HandlePeerLeftLobby(callback.m_ulSteamIDUserChanged);
             }
+        }
+    }
+
+    public void HandlePeerLeftLobby(ulong departedPeerId)
+    {
+        if (departedPeerId == 0UL || departedPeerId != PeerSteamId)
+            return;
+
+        if (State == LobbySearchState.Playing)
+        {
+            bool wasHost = IsHost;
+            string msg = wasHost ? "OPPONENT DISCONNECTED" : "HOST DISCONNECTED";
+            _services.OnlineSession.NotifyPeerDisconnected(msg);
+            LeaveLobby();
+            StatusText = msg;
+            return;
+        }
+
+        NetTransport.CloseSessionWithPeer(PeerSteamId);
+        PeerSteamId = 0UL;
+        PeerPersonaName = "Opponent";
+        ResetPeerHandshakeState();
+        PendingStart = null;
+
+        if (IsHost)
+        {
+            if (SteamManager.IsInitialized && _currentLobby.IsValid())
+            {
+                SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "queuing");
+            }
+            State = LobbySearchState.Hosting;
+            StatusText = "OPPONENT LEFT — WAITING...";
+        }
+        else
+        {
+            LeaveLobby();
+            StatusText = "HOST DISCONNECTED";
         }
     }
 
@@ -1238,6 +1285,7 @@ public class SteamLobbyManager
         if (senderId != PeerSteamId) return;
         if (HandshakeState != ModHandshakeState.Verified) return;
 
+        _matchSessionFailCount = 0;
         State = LobbySearchState.Playing;
         PendingStart = new PendingOnlineMatchStart(matchSeed, inputDelayFrames, rollbackEnabled);
     }
