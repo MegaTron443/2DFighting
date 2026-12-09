@@ -57,6 +57,25 @@ local function Clamp(val, lo, hi)
     return val
 end
 
+local function Lerp(a, b, t)
+    return a + (b - a) * Clamp(t, 0.0, 1.0)
+end
+
+local function SmoothStep(t)
+    t = Clamp(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+end
+
+local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
+    local s = SmoothStep(t)
+    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
+end
+
+local function SetChakramPose(character, x, y, rot)
+    character:SetPartOffset("chakram_back",  x, y, rot)
+    character:SetPartOffset("chakram_front", x, y, rot)
+end
+
 local function FacingDir(player)
     return player.FacingRight and 1 or -1
 end
@@ -126,23 +145,23 @@ MOVE LIST:
         friction       = 0.82
     },
 
-        rendering = {
+    rendering = {
         frame_width  = 256,
         frame_height = 256,
         body_color   = { 36, 38, 48 },
-        shader       = "Phantom_Blood",
+        shader       = "phantom_blood",
 
         parts = {
             chakram_back = {
                 sprite_sheet    = "Assets/Characters/phantom/Chackram_Stand_back.png",
-                shader          = "Phantom_Blood",
+                shader          = "phantom_blood",
                 z_order         = 1,
                 visible         = true,
-                is_socket       = true,
+                is_socket       = false,
                 x_offset_pct    = 0.0,
-                y_offset_pct    = -0.0,
-                width_pct       = 2.25,
-                height_pct      = 0.78,
+                y_offset_pct    = 0.0,
+                width_pct       = 2.38,
+                height_pct      = 0.70,
                 rotation        = 0,
                 color           = { 200, 200, 200 },
                 secondary_color = BLOOD_DEEP,
@@ -150,11 +169,11 @@ MOVE LIST:
             },
             left_leg = {
                 sprite_sheet    = "Assets/Characters/phantom/Left_leg.png",
-                shader          = "Phantom_Blood",
+                shader          = "phantom_blood",
                 z_order         = 2,
                 x_offset_pct    = -0.19,
                 y_offset_pct    = 0.34,
-                width_pct       = 0.25,
+                width_pct       = 0.29,
                 height_pct      = 0.34,
                 rotation        = 8,
                 color           = { 42, 45, 56 },
@@ -163,11 +182,11 @@ MOVE LIST:
             },
             right_leg = {
                 sprite_sheet    = "Assets/Characters/phantom/Right_leg.png",
-                shader          = "Phantom_Blood",
+                shader          = "phantom_blood",
                 z_order         = 3,
                 x_offset_pct    = 0.19,
                 y_offset_pct    = 0.34,
-                width_pct       = 0.25,
+                width_pct       = 0.29,
                 height_pct      = 0.34,
                 rotation        = -8,
                 color           = { 46, 49, 62 },
@@ -176,11 +195,11 @@ MOVE LIST:
             },
             body = {
                 sprite_sheet    = "Assets/Characters/phantom/Body.png",
-                shader          = "Phantom_Blood",
+                shader          = "phantom_blood",
                 z_order         = 4,
                 x_offset_pct    = 0.0,
                 y_offset_pct    = 0.02,
-                width_pct       = 0.68,
+                width_pct       = 0.74,
                 height_pct      = 0.44,
                 rotation        = 4,
                 color           = { 44, 47, 58 },
@@ -189,7 +208,7 @@ MOVE LIST:
             },
             head = {
                 sprite_sheet    = "Assets/Characters/phantom/Head.png",
-                shader          = "Phantom_Blood",
+                shader          = "phantom_blood",
                 z_order         = 5,
                 x_offset_pct    = 0.02,
                 y_offset_pct    = -0.28,
@@ -202,14 +221,14 @@ MOVE LIST:
             },
             chakram_front = {
                 sprite_sheet    = "Assets/Characters/phantom/Chackram_Stand_front.png",
-                shader          = "Phantom_Blood",
+                shader          = "phantom_blood",
                 z_order         = 6,
                 visible         = true,
-                is_socket       = true,
+                is_socket       = false,
                 x_offset_pct    = 0.0,
                 y_offset_pct    = 0.0,
-                width_pct       = 2.25,
-                height_pct      = 0.78,
+                width_pct       = 2.38,
+                height_pct      = 0.70,
                 rotation        = 0,
                 color           = { 220, 220, 220 },
                 secondary_color = BLOOD_DEEP,
@@ -218,7 +237,7 @@ MOVE LIST:
         }
     },
 
-        on_passive = function(player, character, dt)
+    on_passive = function(player, character, dt)
         if character.CustomData["shader_init"] == nil then
             character.CustomData["shader_init"] = 1.0
             character:SetPartShaderFloat("left_leg",      "u_PartMode", 0.0)
@@ -237,9 +256,11 @@ MOVE LIST:
                 SetChakramEquipped(character, true)
                 PlaySkillSfx(player, SFX.chakram_recall)
                 SpawnVFX(player, {
-                    preset = "Shockwave",
-                    scale  = 0.75,
-                    color  = BLOOD_PRIMARY
+                    preset   = "Shockwave",
+                    shader   = "phantom_blood_ring",
+                    scale    = 0.95,
+                    lifetime = 0.24,
+                    color    = BLOOD_PRIMARY
                 })
             end
         elseif character.CustomData["has_chakram"] == nil then
@@ -258,33 +279,53 @@ MOVE LIST:
         local animT = (character.CustomData["anim_t"] or 0.0) + dt
         character.CustomData["anim_t"] = animT
 
-        local breathe = math.sin(animT * 4.2) * 0.012
-        local speedX = math.abs(player.Velocity.X)
-        local isWalking = player.IsGrounded and speedX > 15.0
+        if character.ActiveSkill == nil then
+            local breathe = math.sin(animT * 4.2) * 0.012
+            local speedX = math.abs(player.Velocity.X)
+            local isWalking = player.IsGrounded and speedX > 15.0
 
-        local lean = isWalking and 10.0 or 4.0
-        character:SetPartOffset("body", 0.0, 0.02 + breathe, lean)
-        character:SetPartOffset("head", 0.02, -0.28 + breathe * 1.1, 0.0)
-
-        if player.IsCrouching then
-            character:SetPartOffset("body",      0.03,  0.06, 14.0)
-            character:SetPartOffset("head",      0.06, -0.24, 0.0)
-            character:SetPartOffset("left_leg",  -0.25, 0.34, 22.0)
-            character:SetPartOffset("right_leg",  0.25, 0.34, -22.0)
-        elseif isWalking then
-            local stride = math.sin(animT * 15.0)
-            character:SetPartOffset("left_leg",  -0.16 - stride * 0.17, 0.34,  stride * 24.0)
-            character:SetPartOffset("right_leg",  0.16 + stride * 0.17, 0.34, -stride * 24.0)
-        else
-            character:SetPartOffset("left_leg",  -0.19, 0.34,  8.0)
-            character:SetPartOffset("right_leg",  0.19, 0.34, -8.0)
-        end
-
-        if armed and character.ActiveSkill == nil then
-            local ringOsc = math.sin(animT * 4.2) * 0.018
-            local tilt = -14.0 + math.sin(animT * 3.0) * 3.0
-            character:SetPartOffset("chakram_back",  0.0, 0.0 + ringOsc, tilt)
-            character:SetPartOffset("chakram_front", 0.0,  0.0 + ringOsc, tilt)
+            if not player.IsGrounded then
+                local airBlend = Clamp((player.Velocity.Y + 320.0) / 640.0, 0.0, 1.0)
+                LerpPart(character, "body",       0.00,  0.00,  -4.0,  0.04,  0.03,  12.0, airBlend)
+                LerpPart(character, "head",       0.02, -0.29,  -4.0,  0.06, -0.26,   4.0, airBlend)
+                LerpPart(character, "left_leg",  -0.18,  0.30,  20.0, -0.24,  0.34,  26.0, airBlend)
+                LerpPart(character, "right_leg",  0.22,  0.25, -24.0,  0.22,  0.32, -16.0, airBlend)
+                if armed then
+                    local airTilt = Lerp(-18.0, 8.0, SmoothStep(airBlend))
+                    SetChakramPose(character, 0.02, 0.0, airTilt)
+                end
+            elseif player.IsCrouching then
+                local crouchLean = armed and 14.0 or 18.0
+                character:SetPartOffset("body",       0.03,  0.06, crouchLean)
+                character:SetPartOffset("head",       0.06, -0.24,  2.0)
+                character:SetPartOffset("left_leg",  -0.25,  0.34, 22.0)
+                character:SetPartOffset("right_leg",  0.25,  0.34, -22.0)
+                if armed then
+                    SetChakramPose(character, 0.04, 0.05, -6.0)
+                end
+            elseif isWalking then
+                local stride = math.sin(animT * (armed and 15.0 or 18.0))
+                local lean = armed and 10.0 or 16.0
+                local bob = math.abs(stride) * 0.013
+                character:SetPartOffset("body",       0.01,  0.02 - bob, lean)
+                character:SetPartOffset("head",       0.04, -0.28 - bob * 0.7, 2.0)
+                character:SetPartOffset("left_leg",  -0.16 - stride * 0.17, 0.34,  stride * 24.0)
+                character:SetPartOffset("right_leg",  0.16 + stride * 0.17, 0.34, -stride * 24.0)
+                if armed then
+                    SetChakramPose(character, 0.02, -bob * 0.5, -8.0 + math.sin(animT * 6.0) * 3.0)
+                end
+            else
+                local lean = armed and 4.0 or 8.0
+                character:SetPartOffset("body",       0.00,  0.02 + breathe, lean)
+                character:SetPartOffset("head",       0.02, -0.28 + breathe * 1.1, 0.0)
+                character:SetPartOffset("left_leg",  -0.19,  0.34,  8.0)
+                character:SetPartOffset("right_leg",  0.19,  0.34, -8.0)
+                if armed then
+                    local ringOsc = math.sin(animT * 4.2) * 0.016
+                    local tilt = -12.0 + math.sin(animT * 3.0) * 3.5
+                    SetChakramPose(character, 0.0, ringOsc, tilt)
+                end
+            end
         end
     end,
 
@@ -301,6 +342,33 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+
+                if f <= 6 then
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.05,  0.03, -14.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0, -0.02, -0.27,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.25,  0.34,  18.0, t)
+                    LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.22,  0.34, -14.0, t)
+                    if HasChakram(character) then
+                        local cx = Lerp(0.0, -0.26, SmoothStep(t))
+                        local cy = Lerp(0.0, -0.10, SmoothStep(t))
+                        local cr = Lerp(-12.0, -34.0, SmoothStep(t))
+                        SetChakramPose(character, cx, cy, cr)
+                    end
+                elseif f <= 10 then
+                    local t = (f - 6) / 4.0
+                    LerpPart(character, "body",      -0.05,  0.03, -14.0,  0.09,  0.03,  20.0, t)
+                    LerpPart(character, "head",      -0.02, -0.27,  -6.0,  0.12, -0.26,   8.0, t)
+                    LerpPart(character, "left_leg",  -0.25,  0.34,  18.0, -0.30,  0.34,  28.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.34, -14.0,  0.28,  0.34, -22.0, t)
+                else
+                    local t = (f - 10) / 11.0
+                    LerpPart(character, "body",       0.09,  0.03,  20.0,  0.00,  0.02,   8.0, t)
+                    LerpPart(character, "head",       0.12, -0.26,   8.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.34,  28.0, -0.19,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.34, -22.0,  0.19,  0.34,  -8.0, t)
+                end
+
                 if f == 4 then
                     character:SpawnAfterimage(175, 18, 42)
                 elseif f == 7 then
@@ -359,17 +427,45 @@ MOVE LIST:
 
                 if armed then
                     SetHitbox(character.ActiveSkill, 0.70, 0.58, 1.25, 0.42)
+
+                    if f <= 7 then
+                        local t = f / 7.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0, -0.04, -0.02, -12.0, t)
+                        LerpPart(character, "head",       0.02, -0.28,   0.0, -0.01, -0.32,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.22,  0.34,  14.0, t)
+                        LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.20,  0.34, -12.0, t)
+                        SetChakramPose(character, Lerp(0.0, 0.22, SmoothStep(t)), Lerp(0.0, -0.34, SmoothStep(t)), Lerp(-12.0, -58.0, SmoothStep(t)))
+                    elseif f <= 13 then
+                        local t = (f - 7) / 6.0
+                        LerpPart(character, "body",      -0.04, -0.02, -12.0,  0.08,  0.08,  22.0, t)
+                        LerpPart(character, "head",      -0.01, -0.32,  -6.0,  0.12, -0.21,  10.0, t)
+                        LerpPart(character, "left_leg",  -0.22,  0.34,  14.0, -0.30,  0.35,  26.0, t)
+                        LerpPart(character, "right_leg",  0.20,  0.34, -12.0,  0.28,  0.35, -24.0, t)
+                        SetChakramPose(character, Lerp(0.22, 0.48, SmoothStep(t)), Lerp(-0.34, 0.28, SmoothStep(t)), Lerp(-58.0, 32.0, SmoothStep(t)))
+                    else
+                        local t = (f - 13) / 14.0
+                        LerpPart(character, "body",       0.08,  0.08,  22.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.12, -0.21,  10.0,  0.02, -0.28,   0.0, t)
+                        LerpPart(character, "left_leg",  -0.30,  0.35,  26.0, -0.19,  0.34,   8.0, t)
+                        LerpPart(character, "right_leg",  0.28,  0.35, -24.0,  0.19,  0.34,  -8.0, t)
+                        SetChakramPose(character, Lerp(0.48, 0.0, SmoothStep(t)), Lerp(0.28, 0.0, SmoothStep(t)), Lerp(32.0, -12.0, SmoothStep(t)))
+                    end
+
                     if f == 3 then
-                        character:SetPartOffset("chakram_back",  0.25, -0.35, -55)
-                        character:SetPartOffset("chakram_front", 0.25, -0.35, -55)
                         character:SpawnAfterimage(175, 18, 42)
                     elseif f == 8 then
-                        character:SetPartOffset("chakram_back",  0.55, 0.35, 25)
-                        character:SetPartOffset("chakram_front", 0.55, 0.35, 25)
-
                         PlaySkillSfx(player, SFX.rupture_slam)
                         TriggerScreenShake(6, 8, 6)
                         SpawnBloodSlash(player, 0.07, 0.04, 1.45, 72, false)
+                        SpawnVFX(player, {
+                            preset       = "Shockwave",
+                            shader       = "phantom_blood_ring",
+                            x_offset_pct = 0.06,
+                            y_offset_pct = 0.05,
+                            scale        = 1.25,
+                            lifetime     = 0.24,
+                            color        = BLOOD_PRIMARY
+                        })
 
                         CreateProjectile(player, {
                             x_offset_pct   = 0.08,
@@ -389,6 +485,27 @@ MOVE LIST:
                     end
                 else
                     SetHitbox(character.ActiveSkill, 0.55, 0.65, 1.05, 0.32)
+
+                    if f <= 4 then
+                        local t = f / 4.0
+                        LerpPart(character, "body",       0.00,  0.02,   8.0, -0.06,  0.12, -32.0, t)
+                        LerpPart(character, "head",       0.02, -0.28,   0.0, -0.10, -0.16, -24.0, t)
+                        LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.26,  0.35,  32.0, t)
+                        LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.34,  0.34, -68.0, t)
+                    elseif f <= 12 then
+                        local t = (f - 4) / 8.0
+                        LerpPart(character, "body",      -0.06,  0.12, -32.0, -0.08,  0.14, -40.0, t)
+                        LerpPart(character, "head",      -0.10, -0.16, -24.0, -0.14, -0.14, -28.0, t)
+                        LerpPart(character, "left_leg",  -0.26,  0.35,  32.0, -0.28,  0.35,  38.0, t)
+                        LerpPart(character, "right_leg",  0.34,  0.34, -68.0,  0.40,  0.34, -76.0, t)
+                    else
+                        local t = (f - 12) / 15.0
+                        LerpPart(character, "body",      -0.08,  0.14, -40.0,  0.00,  0.02,   8.0, t)
+                        LerpPart(character, "head",      -0.14, -0.14, -28.0,  0.02, -0.28,   0.0, t)
+                        LerpPart(character, "left_leg",  -0.28,  0.35,  38.0, -0.19,  0.34,   8.0, t)
+                        LerpPart(character, "right_leg",  0.40,  0.34, -76.0,  0.19,  0.34,  -8.0, t)
+                    end
+
                     if f >= 4 and f <= 10 then
                         player:Translate(FacingDir(player) * character.WalkSpeed * 1.9 * dt, 0)
                         if f % 2 == 0 then
@@ -423,10 +540,32 @@ MOVE LIST:
 
                 if armed then
                     SetHitbox(character.ActiveSkill, 0.75, -0.05, 1.55, 1.0)
+
+                    if f <= 4 then
+                        local t = f / 4.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0, -0.05,  0.03, -12.0, t)
+                        LerpPart(character, "head",       0.02, -0.28,   0.0, -0.01, -0.27,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.24,  0.34,  18.0, t)
+                        LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.22,  0.34, -14.0, t)
+                        SetChakramPose(character, Lerp(0.0, -0.20, SmoothStep(t)), 0.0, Lerp(-12.0, -28.0, SmoothStep(t)))
+                    elseif f <= 11 then
+                        local t = (f - 4) / 7.0
+                        LerpPart(character, "body",      -0.05,  0.03, -12.0,  0.10,  0.03,  20.0, t)
+                        LerpPart(character, "head",      -0.01, -0.27,  -6.0,  0.14, -0.26,   8.0, t)
+                        LerpPart(character, "left_leg",  -0.24,  0.34,  18.0, -0.32,  0.34,  30.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.34, -14.0,  0.30,  0.34, -24.0, t)
+                        SetChakramPose(character, Lerp(-0.20, 0.46, SmoothStep(t)), Lerp(0.0, -0.02, SmoothStep(t)), Lerp(-28.0, 24.0, SmoothStep(t)))
+                    else
+                        local t = (f - 11) / 11.0
+                        LerpPart(character, "body",       0.10,  0.03,  20.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.14, -0.26,   8.0,  0.02, -0.28,   0.0, t)
+                        LerpPart(character, "left_leg",  -0.32,  0.34,  30.0, -0.19,  0.34,   8.0, t)
+                        LerpPart(character, "right_leg",  0.30,  0.34, -24.0,  0.19,  0.34,  -8.0, t)
+                        SetChakramPose(character, Lerp(0.46, 0.0, SmoothStep(t)), Lerp(-0.02, 0.0, SmoothStep(t)), Lerp(24.0, -12.0, SmoothStep(t)))
+                    end
+
                     if f >= 3 and f <= 8 then
                         player:Translate(FacingDir(player) * character.WalkSpeed * 1.55 * dt, 0)
-                        character:SetPartOffset("chakram_back",  0.55, 0.0, 18)
-                        character:SetPartOffset("chakram_front", 0.55, 0.0, 18)
                     end
                     if f == 5 then
                         PlaySkillSfx(player, SFX.cleave_slash)
@@ -434,12 +573,42 @@ MOVE LIST:
                     end
                 else
                     SetHitbox(character.ActiveSkill, 0.55, 0.10, 0.95, 0.45)
+
+                    if f <= 3 then
+                        local t = f / 3.0
+                        LerpPart(character, "body",       0.00,  0.02,   8.0, -0.04,  0.05,  -6.0, t)
+                        LerpPart(character, "head",       0.02, -0.28,   0.0, -0.01, -0.25,  -4.0, t)
+                        LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.25,  0.34,  18.0, t)
+                        LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.22,  0.34, -14.0, t)
+                    elseif f <= 8 then
+                        local t = (f - 3) / 5.0
+                        LerpPart(character, "body",      -0.04,  0.05,  -6.0,  0.12,  0.04,  24.0, t)
+                        LerpPart(character, "head",      -0.01, -0.25,  -4.0,  0.16, -0.24,  10.0, t)
+                        LerpPart(character, "left_leg",  -0.25,  0.34,  18.0, -0.34,  0.34,  34.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.34, -14.0,  0.32,  0.34, -26.0, t)
+                    else
+                        local t = (f - 8) / 14.0
+                        LerpPart(character, "body",       0.12,  0.04,  24.0,  0.00,  0.02,   8.0, t)
+                        LerpPart(character, "head",       0.16, -0.24,  10.0,  0.02, -0.28,   0.0, t)
+                        LerpPart(character, "left_leg",  -0.34,  0.34,  34.0, -0.19,  0.34,   8.0, t)
+                        LerpPart(character, "right_leg",  0.32,  0.34, -26.0,  0.19,  0.34,  -8.0, t)
+                    end
+
                     if f >= 3 and f <= 7 then
                         player:Translate(FacingDir(player) * character.WalkSpeed * 2.1 * dt, 0)
                     end
                     if f == 4 then
                         PlaySkillSfx(player, SFX.jab_slash)
                         character:SpawnAfterimage(115, 35, 185)
+                        SpawnVFX(player, {
+                            preset       = "Shockwave",
+                            shader       = "phantom_blood_ring",
+                            x_offset_pct = 0.045,
+                            y_offset_pct = -0.01,
+                            scale        = 0.72,
+                            lifetime     = 0.16,
+                            color        = SHADOW_VIOLET
+                        })
                     end
                 end
             end,
@@ -464,9 +633,37 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                local armed = HasChakram(character)
+
+                if f <= 4 then
+                    local t = f / 4.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0,  0.04,  0.08,  20.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.08, -0.20,  10.0, t)
+                    LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.26,  0.34,  24.0, t)
+                    LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.26,  0.34, -24.0, t)
+                    if armed then
+                        SetChakramPose(character, 0.0, Lerp(0.0, 0.06, SmoothStep(t)), Lerp(-12.0, -28.0, SmoothStep(t)))
+                    end
+                else
+                    local t = (f - 4) / 10.0
+                    LerpPart(character, "body",       0.06,  0.07,  18.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.10, -0.21,   8.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.34,  24.0, -0.19,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.26,  0.34, -22.0,  0.19,  0.34,  -8.0, t)
+                    if armed then
+                        SetChakramPose(character, 0.0, Lerp(0.05, 0.0, SmoothStep(t)), Lerp(12.0, -12.0, SmoothStep(t)))
+                    end
+                end
+
                 if f == 2 then
                     character:SpawnAfterimage(115, 35, 185)
-                    SpawnVFX(player, { preset = "Dust", color = SHADOW_VIOLET, scale = 1.1 })
+                    SpawnVFX(player, {
+                        preset   = "Dust",
+                        shader   = "phantom_blink_rift",
+                        scale    = 1.35,
+                        lifetime = 0.24,
+                        color    = SHADOW_VIOLET
+                    })
                 elseif f == 4 then
                     local target = player.TargetOpponent
                     local destX
@@ -484,7 +681,13 @@ MOVE LIST:
                     ApplyCleanTeleport(player, character, destX, destY)
                     player:SetVelocity(0, 0)
                     PlaySkillSfx(player, SFX.blink_cast)
-                    SpawnVFX(player, { preset = "Shockwave", color = SHADOW_VIOLET, scale = 0.9 })
+                    SpawnVFX(player, {
+                        preset   = "Shockwave",
+                        shader   = "phantom_blink_rift",
+                        scale    = 1.35,
+                        lifetime = 0.26,
+                        color    = BLOOD_PRIMARY
+                    })
                     character:SpawnAfterimage(185, 24, 52)
                 end
             end
@@ -503,6 +706,38 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                local armed = HasChakram(character)
+
+                if f <= 7 then
+                    local t = f / 7.0
+                    local spin = Lerp(-15.0, -340.0, SmoothStep(t))
+                    character:SetPartOffset("body",      0.00,  0.00, spin)
+                    character:SetPartOffset("head",     -0.02, -0.26, spin)
+                    character:SetPartOffset("left_leg", -0.14,  0.26, spin + 28.0)
+                    character:SetPartOffset("right_leg", 0.14,  0.24, spin - 24.0)
+                    if armed then
+                        SetChakramPose(character, 0.0, 0.0, spin)
+                    end
+                elseif f <= 12 then
+                    local t = (f - 7) / 5.0
+                    LerpPart(character, "body",      -0.02,  0.00, -10.0,  0.06,  0.02,  16.0, t)
+                    LerpPart(character, "head",      -0.01, -0.27,  -6.0,  0.10, -0.26,   6.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.28,  20.0, -0.22,  0.30,  26.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.26, -18.0,  0.22,  0.28, -20.0, t)
+                    if armed then
+                        SetChakramPose(character, 0.0, 0.0, Lerp(-24.0, 8.0, SmoothStep(t)))
+                    end
+                else
+                    local t = (f - 12) / 13.0
+                    LerpPart(character, "body",       0.06,  0.02,  16.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.10, -0.26,   6.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.30,  26.0, -0.19,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.28, -20.0,  0.19,  0.34,  -8.0, t)
+                    if armed then
+                        SetChakramPose(character, 0.0, 0.0, Lerp(8.0, -12.0, SmoothStep(t)))
+                    end
+                end
+
                 if f == 2 then
                     local backDir = -FacingDir(player)
                     player.IsGrounded = false
@@ -549,21 +784,47 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                local armed = HasChakram(character)
+
+                if f <= 4 then
+                    local t = f / 4.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0,  0.02,  0.06,  14.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.05, -0.23,   4.0, t)
+                    LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.25,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.24,  0.35, -20.0, t)
+                    if armed then
+                        SetChakramPose(character, Lerp(0.0, 0.20, SmoothStep(t)), Lerp(0.0, 0.16, SmoothStep(t)), Lerp(-12.0, -75.0, SmoothStep(t)))
+                    end
+                elseif f <= 12 then
+                    local t = (f - 4) / 8.0
+                    LerpPart(character, "body",       0.02,  0.06,  14.0, -0.02, -0.04, -12.0, t)
+                    LerpPart(character, "head",       0.05, -0.23,   4.0,  0.00, -0.32,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.25,  0.35,  22.0, -0.18,  0.28,  20.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.35, -20.0,  0.22,  0.24, -26.0, t)
+                    if armed then
+                        local swing = Lerp(-75.0, 55.0, SmoothStep(t))
+                        SetChakramPose(character, Lerp(0.20, 0.35, SmoothStep(t)), Lerp(0.16, -0.26, SmoothStep(t)), swing)
+                    end
+                    if f % 2 == 1 then
+                        character:SpawnAfterimage(185, 24, 52)
+                    end
+                else
+                    local t = (f - 12) / 14.0
+                    LerpPart(character, "body",      -0.02, -0.04, -12.0,  0.02,  0.02,   6.0, t)
+                    LerpPart(character, "head",       0.00, -0.32,  -6.0,  0.03, -0.28,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.28,  20.0, -0.20,  0.33,  12.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.24, -26.0,  0.20,  0.32, -12.0, t)
+                    if armed then
+                        SetChakramPose(character, Lerp(0.35, 0.0, SmoothStep(t)), Lerp(-0.26, 0.0, SmoothStep(t)), Lerp(55.0, -12.0, SmoothStep(t)))
+                    end
+                end
+
                 if f == 2 then
                     player.IsGrounded = false
                     player:SetVelocity(FacingDir(player) * character.WalkSpeed * 0.85, character.JumpForce * 0.92)
                 elseif f == 5 then
                     PlaySkillSfx(player, SFX.ascent_slash)
                     SpawnBloodSlash(player, 0.06, -0.06, 1.75, -62, true)
-                end
-
-                if f >= 3 and f <= 10 then
-                    local swingAngle = -75 + (f - 3) * 18
-                    character:SetPartOffset("chakram_back",  0.35, -0.25, swingAngle)
-                    character:SetPartOffset("chakram_front", 0.35, -0.25, swingAngle)
-                    if f % 2 == 1 then
-                        character:SpawnAfterimage(185, 24, 52)
-                    end
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -597,22 +858,49 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.orb_charge)
                 end
 
-                if f >= 6 and f <= ORB_CHARGE_FRAMES then
+                if f <= 5 then
+                    local t = f / 5.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.04, -0.02, -10.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.00, -0.30,  -4.0, t)
+                    LerpPart(character, "left_leg",  -0.19,  0.34,   8.0, -0.22,  0.28,  20.0, t)
+                    LerpPart(character, "right_leg",  0.19,  0.34,  -8.0,  0.22,  0.26, -22.0, t)
+                    SetChakramPose(character, Lerp(0.0, 0.40, SmoothStep(t)), Lerp(0.0, -0.15, SmoothStep(t)), Lerp(-12.0, 0.0, SmoothStep(t)))
+                elseif f <= ORB_CHARGE_FRAMES then
+                    local t = (f - 5) / (ORB_CHARGE_FRAMES - 5)
                     player:SetVelocity(0, 0)
+                    LerpPart(character, "body",      -0.04, -0.02, -10.0, -0.06, -0.01, -14.0, t)
+                    LerpPart(character, "head",       0.00, -0.30,  -4.0, -0.01, -0.29,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.28,  20.0, -0.24,  0.30,  22.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.26, -22.0,  0.22,  0.29, -20.0, t)
                     local chargeSpin = (f - 6) * 45.0
-                    character:SetPartOffset("chakram_back",  0.45, -0.15, chargeSpin)
-                    character:SetPartOffset("chakram_front", 0.45, -0.15, chargeSpin)
+                    SetChakramPose(character, 0.45, -0.15, chargeSpin)
 
                     if f == 7 then
                         TriggerPaletteShift(0.75, 0.05, 0.18, 0.45, 10, 0.25)
                         SpawnVFX(player, {
                             preset       = "HealGlow",
+                            shader       = "phantom_eclipse_charge",
                             x_offset_pct = 0.05,
                             y_offset_pct = -0.03,
-                            scale        = 1.6,
+                            scale        = 1.85,
+                            lifetime     = 0.34,
                             color        = BLOOD_PRIMARY
                         })
                     end
+                elseif f <= 19 then
+                    local t = (f - ORB_CHARGE_FRAMES) / (19 - ORB_CHARGE_FRAMES)
+                    LerpPart(character, "body",      -0.06, -0.01, -14.0,  0.10,  0.03,  20.0, t)
+                    LerpPart(character, "head",      -0.01, -0.29,  -6.0,  0.14, -0.26,   8.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.30,  22.0, -0.30,  0.33,  28.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.29, -20.0,  0.28,  0.32, -24.0, t)
+                    SetChakramPose(character, 0.48, Lerp(-0.15, 0.02, SmoothStep(t)), Lerp(0.0, 32.0, SmoothStep(t)))
+                else
+                    local t = (f - 19) / 18.0
+                    LerpPart(character, "body",       0.10,  0.03,  20.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.14, -0.26,   8.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.33,  28.0, -0.19,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.32, -24.0,  0.19,  0.34,  -8.0, t)
+                    SetChakramPose(character, Lerp(0.48, 0.0, SmoothStep(t)), Lerp(0.02, 0.0, SmoothStep(t)), Lerp(32.0, -12.0, SmoothStep(t)))
                 end
 
                 if f == 15 then
@@ -646,8 +934,10 @@ MOVE LIST:
                             TriggerImpactFrame(3, 2)
                             SpawnVFX(owner, {
                                 preset          = "Explosion",
+                                shader          = "phantom_eclipse_burst",
                                 spawn_at_target = true,
-                                scale           = 2.1,
+                                scale           = 2.25,
+                                lifetime        = 0.42,
                                 color           = BLOOD_PRIMARY
                             })
                         end

@@ -89,5 +89,5 @@ void main() {
     // Crisp vector ink ring matching your character art style
     col = mix(col, vec3(0.02, 0.0, 0.01), clamp(inkRing * 0.85, 0.0, 1.0));
 
-    finalColor = vec4(col, totalAlpha) * fragColor;
+    finalColor = vec4(col, clamp(totalAlpha, 0.0, 1.0) * fragColor.a);
 }
