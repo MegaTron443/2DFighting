@@ -46,7 +46,7 @@ local function PlaySkillSfx(player, entry, overrides)
 end
 
 local REGEN_INTERVAL_SEC         = 1.5
-local CROUCH_REGEN_INTERVAL_SEC = 0.4
+local CROUCH_REGEN_INTERVAL_SEC  = 0.4
 local REGEN_HP_AMOUNT            = 1
 
 local VACUUM_PULL_KNOCKBACK_PCT  = -0.18
@@ -67,6 +67,24 @@ local function Clamp(v, lo, hi)
     if v < lo then return lo end
     if v > hi then return hi end
     return v
+end
+
+local function Lerp(a, b, t)
+    return a + (b - a) * Clamp(t, 0.0, 1.0)
+end
+
+local function SmoothStep(t)
+    t = Clamp(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+end
+
+local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
+    local s = SmoothStep(t)
+    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
+end
+
+local function AnchorHammer(character)
+    character:SetPartOffset("hammer", 0.58, 0.22, -22.0)
 end
 
 local Character = {
@@ -110,8 +128,8 @@ MOVE LIST:
                 z_order      = 1,
                 x_offset_pct = -0.24,
                 y_offset_pct = 0.34,
-                width_pct    = 0.34,
-                height_pct   = 0.32,
+                width_pct    = 0.40,
+                height_pct   = 0.31,
                 rotation     = 8
             },
             right_leg = {
@@ -120,8 +138,8 @@ MOVE LIST:
                 z_order      = 2,
                 x_offset_pct = 0.24,
                 y_offset_pct = 0.34,
-                width_pct    = 0.34,
-                height_pct   = 0.32,
+                width_pct    = 0.40,
+                height_pct   = 0.31,
                 rotation     = -8
             },
             body = {
@@ -130,8 +148,8 @@ MOVE LIST:
                 z_order      = 3,
                 x_offset_pct = 0.0,
                 y_offset_pct = 0.02,
-                width_pct    = 1.08,
-                height_pct   = 0.48,
+                width_pct    = 1.04,
+                height_pct   = 0.50,
                 rotation     = 4
             },
             head = {
@@ -140,8 +158,8 @@ MOVE LIST:
                 z_order      = 4,
                 x_offset_pct = 0.02,
                 y_offset_pct = -0.29,
-                width_pct    = 0.56,
-                height_pct   = 0.21,
+                width_pct    = 0.48,
+                height_pct   = 0.23,
                 rotation     = 0
             },
             hammer = {
@@ -150,11 +168,11 @@ MOVE LIST:
                 z_order      = 5,
                 is_socket    = true,
                 visible      = true,
-                x_offset_pct = 0.62,
-                y_offset_pct = 0.24,
-                width_pct    = 1.25,
+                x_offset_pct = 0.58,
+                y_offset_pct = 0.22,
+                width_pct    = 1.32,
                 height_pct   = 0.68,
-                rotation     = 18
+                rotation     = -22
             },
             shield = {
                 sprite_sheet = "Assets/Characters/titan/Shield.png",
@@ -163,8 +181,8 @@ MOVE LIST:
                 visible      = true,
                 x_offset_pct = -0.44,
                 y_offset_pct = 0.06,
-                width_pct    = 0.72,
-                height_pct   = 0.44,
+                width_pct    = 0.84,
+                height_pct   = 0.40,
                 rotation     = -6
             }
         }
@@ -174,66 +192,66 @@ MOVE LIST:
         idle = { start_frame = 0, frame_count = 1, speed = 6.0 },
         walk = { start_frame = 0, frame_count = 1, speed = 10.0 },
 
-        -- Vacuum Clap: wide twin-arm smash inward
+        -- Vacuum Clap (6 + 4 + 10 = 20)
         Titan_Clap = {
             keyframes = {
-                { frame = 0, duration = 6,  afterimage = false, weapon_x = -0.28, weapon_y = -0.08, weapon_angle = -45 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.58, weapon_y =  0.14, weapon_angle =  24 },
-                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.48, weapon_y =  0.22, weapon_angle =  16 }
+                { frame = 0, duration = 6,  afterimage = false, weapon_x = -0.52, weapon_y = -0.16, weapon_angle = -48 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.06, weapon_y = -0.06, weapon_angle = -22 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x = -0.04, weapon_y =  0.00, weapon_angle =  -4 }
             }
         },
 
-        -- Boulder Toss: low heave to overhead catapult
+        -- Boulder Toss (13 + 3 + 18 = 34)
         Titan_Throw = {
             keyframes = {
-                { frame = 0, duration = 12, afterimage = false, weapon_x = -0.20, weapon_y =  0.30, weapon_angle =  38 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.54, weapon_y = -0.14, weapon_angle = -42 },
-                { frame = 0, duration = 18, afterimage = false, weapon_x =  0.50, weapon_y =  0.20, weapon_angle =  14 }
+                { frame = 0, duration = 13, afterimage = false, weapon_x = -0.42, weapon_y =  0.12, weapon_angle =  38 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.04, weapon_y = -0.34, weapon_angle = -72 },
+                { frame = 0, duration = 18, afterimage = false, weapon_x = -0.04, weapon_y =  0.00, weapon_angle =  -8 }
             }
         },
 
-        -- Fortress Aegis: plants heavy tower shield forward
+        -- Fortress Aegis (3 + 14 + 18 = 35)
         Titan_Aegis = {
             keyframes = {
-                { frame = 0, duration = 3,  afterimage = false, weapon_x =  0.34, weapon_y =  0.22, weapon_angle =  12 },
-                { frame = 0, duration = 14, afterimage = false, weapon_x =  0.30, weapon_y =  0.24, weapon_angle =  10 },
-                { frame = 0, duration = 18, afterimage = false, weapon_x =  0.52, weapon_y =  0.24, weapon_angle =  16 }
+                { frame = 0, duration = 3,  afterimage = false, weapon_x = -0.32, weapon_y = 0.02, weapon_angle = 12 },
+                { frame = 0, duration = 14, afterimage = false, weapon_x = -0.36, weapon_y = 0.04, weapon_angle = 16 },
+                { frame = 0, duration = 18, afterimage = false, weapon_x = -0.10, weapon_y = 0.02, weapon_angle =  4 }
             }
         },
 
-        -- Juggernaut Tackle: shield braced ahead like a battering ram
+        -- Juggernaut Tackle (9 + 8 + 16 = 33)
         Titan_Tackle = {
             keyframes = {
-                { frame = 0, duration = 8,  afterimage = false, weapon_x =  0.30, weapon_y =  0.22, weapon_angle =   8 },
-                { frame = 0, duration = 9,  afterimage = true,  weapon_x =  0.26, weapon_y =  0.26, weapon_angle =   4 },
-                { frame = 0, duration = 16, afterimage = false, weapon_x =  0.52, weapon_y =  0.24, weapon_angle =  16 }
+                { frame = 0, duration = 9,  afterimage = false, weapon_x = -0.36, weapon_y = 0.02, weapon_angle = 18 },
+                { frame = 0, duration = 8,  afterimage = true,  weapon_x = -0.42, weapon_y = 0.04, weapon_angle = 24 },
+                { frame = 0, duration = 16, afterimage = false, weapon_x = -0.10, weapon_y = 0.02, weapon_angle =  6 }
             }
         },
 
-        -- Spinebuster Grab: wide reach into heavy slam
+        -- Spinebuster Grab (7 + 4 + 22 = 33)
         Titan_Grab = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.24, weapon_y =  0.04, weapon_angle = -42 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.62, weapon_y =  0.16, weapon_angle =  22 },
-                { frame = 0, duration = 22, afterimage = false, weapon_x =  0.48, weapon_y =  0.24, weapon_angle =  16 }
+                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.52, weapon_y = -0.08, weapon_angle = -52 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.08, weapon_y =  0.04, weapon_angle =  30 },
+                { frame = 0, duration = 22, afterimage = false, weapon_x = -0.04, weapon_y =  0.02, weapon_angle =   8 }
             }
         },
 
-        -- Sky Snatch: sweeping upward hammer snatch
+        -- Sky Snatch (6 + 8 + 18 = 32)
         Titan_Snatch = {
             keyframes = {
-                { frame = 0, duration = 6,  afterimage = false, weapon_x =  0.34, weapon_y =  0.32, weapon_angle =  44 },
-                { frame = 0, duration = 8,  afterimage = true,  weapon_x =  0.50, weapon_y = -0.38, weapon_angle = -68 },
-                { frame = 0, duration = 18, afterimage = false, weapon_x =  0.52, weapon_y =  0.16, weapon_angle =   8 }
+                { frame = 0, duration = 6,  afterimage = false, weapon_x = -0.22, weapon_y =  0.14, weapon_angle =  46 },
+                { frame = 0, duration = 8,  afterimage = true,  weapon_x = -0.06, weapon_y = -0.46, weapon_angle = -96 },
+                { frame = 0, duration = 18, afterimage = false, weapon_x = -0.04, weapon_y = -0.08, weapon_angle = -22 }
             }
         },
 
-        -- Cataclysm Slam: overhead two-handed warhammer meteor smash
+        -- Cataclysm Slam (11 + 10 + 26 = 47)
         Titan_Cataclysm = {
             keyframes = {
-                { frame = 0, duration = 10, afterimage = false, weapon_x = -0.14, weapon_y = -0.40, weapon_angle = -82 },
-                { frame = 0, duration = 10, afterimage = true,  weapon_x =  0.68, weapon_y =  0.30, weapon_angle =  54 },
-                { frame = 0, duration = 26, afterimage = false, weapon_x =  0.56, weapon_y =  0.26, weapon_angle =  26 }
+                { frame = 0, duration = 11, afterimage = false, weapon_x = -0.46, weapon_y = -0.52, weapon_angle = -106 },
+                { frame = 0, duration = 10, afterimage = true,  weapon_x =  0.16, weapon_y =  0.14, weapon_angle =   48 },
+                { frame = 0, duration = 26, afterimage = false, weapon_x =  0.06, weapon_y =  0.08, weapon_angle =   20 }
             }
         }
     },
@@ -241,6 +259,13 @@ MOVE LIST:
     on_passive = function(player, character, dt)
         if character.CustomData["shader_init"] == nil then
             character.CustomData["shader_init"] = 1.0
+
+            character:SetPartShaderFloat("left_leg",  "u_PartMode", 0.0)
+            character:SetPartShaderFloat("right_leg", "u_PartMode", 0.0)
+            character:SetPartShaderFloat("head",      "u_PartMode", 1.0)
+            character:SetPartShaderFloat("body",      "u_PartMode", 2.0)
+            character:SetPartShaderFloat("hammer",    "u_PartMode", 3.0)
+            character:SetPartShaderFloat("shield",    "u_PartMode", 4.0)
 
             character:SetShaderColor("u_ArmorColor",  20, 87, 209)
             character:SetShaderColor("u_ArmorShadow", 8,  26, 77)
@@ -250,6 +275,18 @@ MOVE LIST:
         end
 
         local isCrouchGuard = (player.IsGrounded and player.IsCrouching and character.ActiveSkill == nil and not player.IsInHitstun)
+
+        local targetArmor = character.IsHyperArmorActive and 1.0 or 0.0
+        local curArmor = character.CustomData["armor_flash"] or 0.0
+        curArmor = curArmor + (targetArmor - curArmor) * math.min(1.0, dt * 24.0)
+        character.CustomData["armor_flash"] = curArmor
+        character:SetShaderFloat("u_ArmorFlash", curArmor)
+
+        local targetGuard = isCrouchGuard and 1.0 or 0.0
+        local curGuard = character.CustomData["crouch_guard"] or 0.0
+        curGuard = curGuard + (targetGuard - curGuard) * math.min(1.0, dt * 12.0)
+        character.CustomData["crouch_guard"] = curGuard
+        character:SetShaderFloat("u_CrouchGuard", curGuard)
 
         local targetPulse = 0.0
         if character.IsHyperArmorActive or isCrouchGuard then
@@ -286,38 +323,39 @@ MOVE LIST:
         local isWalking = player.IsGrounded and speedX > 12.0
 
         if character.ActiveSkill == nil then
-            local lean = isWalking and 9.0 or 4.0
-            character:SetPartOffset("body", 0.0,  0.02 + breathe, lean)
-            character:SetPartOffset("head", 0.02, -0.29 + breathe * 1.1, 0.0)
-
             if player.IsCrouching then
                 -- Hunker down & swing tower shield directly across torso to defend
-                character:SetPartOffset("body",      0.02,  0.07,  12.0)
-                character:SetPartOffset("head",      0.04, -0.22,   0.0)
+                character:SetPartOffset("body",       0.02,  0.07,  12.0)
+                character:SetPartOffset("head",       0.04, -0.22,   0.0)
                 character:SetPartOffset("left_leg",  -0.30,  0.34,  24.0)
                 character:SetPartOffset("right_leg",  0.30,  0.34, -24.0)
-                character:SetPartOffset("shield",    0.22,  0.05,   0.0)
-                character:SetPartOffset("hammer",    0.54,  0.28,  26.0)
+                character:SetPartOffset("shield",     0.22,  0.05,   0.0)
+                character:SetPartOffset("hammer",     0.52,  0.26, -12.0)
             elseif not player.IsGrounded then
-                local airTilt = Clamp(player.Velocity.Y * 0.018, -12.0, 12.0)
-                character:SetPartOffset("body",      0.02,  0.01,  6.0 + airTilt * 0.4)
-                character:SetPartOffset("head",      0.04, -0.30,  airTilt * 0.25)
-                character:SetPartOffset("left_leg",  -0.26,  0.31,  18.0)
-                character:SetPartOffset("right_leg",  0.18,  0.30, -24.0)
-                character:SetPartOffset("shield",    -0.42,  0.03, -12.0)
-                character:SetPartOffset("hammer",     0.58,  0.20,  10.0)
+                local airBlend = Clamp((player.Velocity.Y + 340.0) / 680.0, 0.0, 1.0)
+                LerpPart(character, "body",       0.01,  0.00,  -4.0,  0.04,  0.03,  12.0, airBlend)
+                LerpPart(character, "head",       0.03, -0.30,  -3.0,  0.06, -0.27,   4.0, airBlend)
+                LerpPart(character, "left_leg",  -0.24,  0.30,  20.0, -0.28,  0.34,  24.0, airBlend)
+                LerpPart(character, "right_leg",  0.20,  0.28, -24.0,  0.24,  0.33, -16.0, airBlend)
+                LerpPart(character, "shield",    -0.42,  0.02, -14.0, -0.38,  0.06,  -4.0, airBlend)
+                LerpPart(character, "hammer",     0.56,  0.18, -30.0,  0.58,  0.24, -14.0, airBlend)
             elseif isWalking then
                 local stride = math.sin(animT * 11.5)
+                local stomp = math.abs(stride) * 0.012
+                character:SetPartOffset("body",       0.01,  0.02 - stomp, 9.0)
+                character:SetPartOffset("head",       0.03, -0.29 - stomp * 0.6, 1.5)
                 character:SetPartOffset("left_leg",  -0.20 - stride * 0.16, 0.34,  stride * 20.0)
                 character:SetPartOffset("right_leg",  0.20 + stride * 0.16, 0.34, -stride * 20.0)
                 character:SetPartOffset("shield",    -0.42 + stride * 0.06, 0.06 + breathe, -6.0 - stride * 8.0)
-                character:SetPartOffset("hammer",     0.62 - stride * 0.07, 0.24 + breathe,  18.0 + stride * 10.0)
+                character:SetPartOffset("hammer",     0.58 - stride * 0.06, 0.22 + breathe, -22.0 + stride * 9.0)
             else
                 local shieldBob = math.sin(animT * 3.0 + 0.6) * 0.014
-                character:SetPartOffset("left_leg",  -0.24, 0.34,   8.0)
-                character:SetPartOffset("right_leg",  0.24, 0.34,  -8.0)
-                character:SetPartOffset("shield",    -0.44, 0.06 + shieldBob, -6.0)
-                character:SetPartOffset("hammer",     0.62, 0.24 - shieldBob,  18.0 + math.sin(animT * 2.2) * 2.5)
+                character:SetPartOffset("body",       0.00,  0.02 + breathe, 4.0)
+                character:SetPartOffset("head",       0.02, -0.29 + breathe * 1.1, 0.0)
+                character:SetPartOffset("left_leg",  -0.24,  0.34,  8.0)
+                character:SetPartOffset("right_leg",  0.24,  0.34, -8.0)
+                character:SetPartOffset("shield",    -0.44,  0.06 + shieldBob, -6.0)
+                character:SetPartOffset("hammer",     0.58,  0.22 - shieldBob, -22.0 + math.sin(animT * 2.2) * 2.5)
             end
         end
     end,
@@ -337,15 +375,29 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
-                if f <= 5 then
-                    character:SetPartOffset("body",   -0.03,  0.02, -6.0)
-                    character:SetPartOffset("shield", -0.56, -0.02, -26.0)
-                elseif f <= 9 then
-                    character:SetPartOffset("body",    0.05,  0.03, 14.0)
-                    character:SetPartOffset("shield",  0.34,  0.04, 14.0)
+                AnchorHammer(character)
+
+                if f <= 6 then
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.05,  0.02, -10.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0, -0.01, -0.29,  -4.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.28,  0.34,  16.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.24,  0.34, -12.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0, -0.58, -0.02, -28.0, t)
+                elseif f <= 10 then
+                    local t = (f - 6) / 4.0
+                    LerpPart(character, "body",      -0.05,  0.02, -10.0,  0.06,  0.03,  16.0, t)
+                    LerpPart(character, "head",      -0.01, -0.29,  -4.0,  0.08, -0.27,   5.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.34,  16.0, -0.32,  0.34,  24.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34, -12.0,  0.28,  0.34, -20.0, t)
+                    LerpPart(character, "shield",    -0.58, -0.02, -28.0,  0.36,  0.04,  14.0, t)
                 else
-                    character:SetPartOffset("body",    0.02,  0.02,  6.0)
-                    character:SetPartOffset("shield", -0.36,  0.06, -8.0)
+                    local t = (f - 10) / 10.0
+                    LerpPart(character, "body",       0.06,  0.03,  16.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.08, -0.27,   5.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.32,  0.34,  24.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.34, -20.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",     0.36,  0.04,  14.0, -0.44,  0.06,  -6.0, t)
                 end
 
                 if f == 1 then
@@ -353,7 +405,14 @@ MOVE LIST:
                 elseif f == 6 then
                     PlaySkillSfx(player, SFX.clap_shockwave)
                     TriggerScreenShake(6, 4, 8)
-                    SpawnVFX(player, { preset = "Shockwave", x_offset_pct = 0.08, scale = 1.25, color = { 56, 224, 255 } })
+                    SpawnVFX(player, {
+                        preset       = "Shockwave",
+                        shader       = "titan_vacuum_clap",
+                        x_offset_pct = 0.08,
+                        scale        = 1.45,
+                        lifetime     = 0.28,
+                        color        = { 56, 224, 255 }
+                    })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -379,19 +438,29 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorHammer(character)
+
                 if f <= 12 then
-                    character:SetPartOffset("body",      -0.02,  0.06,  14.0)
-                    character:SetPartOffset("head",       0.01, -0.24,   2.0)
-                    character:SetPartOffset("shield",    -0.38,  0.10, -18.0)
-                    character:SetPartOffset("left_leg",  -0.28,  0.34,  18.0)
-                    character:SetPartOffset("right_leg",  0.28,  0.34, -18.0)
+                    local t = f / 12.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.02,  0.07,  16.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0,  0.02, -0.23,   3.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.30,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.30,  0.35, -22.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0, -0.36,  0.10, -20.0, t)
                 elseif f <= 16 then
-                    character:SetPartOffset("body",       0.04, -0.02, -10.0)
-                    character:SetPartOffset("head",       0.05, -0.32,  -4.0)
-                    character:SetPartOffset("shield",    -0.48,  0.02, -10.0)
+                    local t = (f - 12) / 4.0
+                    LerpPart(character, "body",      -0.02,  0.07,  16.0,  0.04, -0.03, -12.0, t)
+                    LerpPart(character, "head",       0.02, -0.23,   3.0,  0.05, -0.33,  -5.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.35,  22.0, -0.22,  0.33,  10.0, t)
+                    LerpPart(character, "right_leg",  0.30,  0.35, -22.0,  0.24,  0.33, -12.0, t)
+                    LerpPart(character, "shield",    -0.36,  0.10, -20.0, -0.50,  0.00, -12.0, t)
                 else
-                    character:SetPartOffset("body",       0.01,  0.02,   4.0)
-                    character:SetPartOffset("shield",    -0.44,  0.06,  -6.0)
+                    local t = (f - 16) / 18.0
+                    LerpPart(character, "body",       0.04, -0.03, -12.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.05, -0.33,  -5.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.33,  10.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.33, -12.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",    -0.50,  0.00, -12.0, -0.44,  0.06,  -6.0, t)
                 end
 
                 if f == 2 then
@@ -433,19 +502,41 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
-                if f >= 2 and f <= 16 then
-                    character:SetPartOffset("body",      -0.02,  0.04,  -4.0)
-                    character:SetPartOffset("head",       0.00, -0.27,   0.0)
+                AnchorHammer(character)
+
+                if f <= 3 then
+                    local t = f / 3.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.02,  0.04,  -4.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.28,  0.34,  18.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.28,  0.34, -18.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0,  0.38,  0.02,   2.0, t)
+                elseif f <= 17 then
+                    local pulse = math.sin(f * 0.35) * 0.004
+                    character:SetPartOffset("body",      -0.02,  0.04 + pulse,  -4.0)
+                    character:SetPartOffset("head",       0.00, -0.27 + pulse,   0.0)
+                    character:SetPartOffset("left_leg",  -0.28,  0.34,  18.0)
+                    character:SetPartOffset("right_leg",  0.28,  0.34, -18.0)
                     character:SetPartOffset("shield",     0.38,  0.02,   2.0)
-                    character:SetPartOffset("left_leg",  -0.28,  0.34,  16.0)
-                    character:SetPartOffset("right_leg",  0.28,  0.34, -16.0)
                 else
-                    character:SetPartOffset("shield",    -0.44,  0.06,  -6.0)
+                    local t = (f - 17) / 18.0
+                    LerpPart(character, "body",      -0.02,  0.04,  -4.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.34,  18.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.34, -18.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",     0.38,  0.02,   2.0, -0.44,  0.06,  -6.0, t)
                 end
 
                 if f == 2 then
                     PlaySkillSfx(player, SFX.aegis_stance)
-                    SpawnVFX(player, { preset = "BlockSpark", x_offset_pct = 0.05, scale = 1.25, lifetime = 0.28, color = { 56, 224, 255 } })
+                    SpawnVFX(player, {
+                        preset       = "BlockSpark",
+                        shader       = "titan_aegis_barrier",
+                        x_offset_pct = 0.05,
+                        scale        = 1.45,
+                        lifetime     = 0.34,
+                        color        = { 56, 224, 255 }
+                    })
                 end
             end,
             on_counter = function(defender, attacker)
@@ -455,7 +546,14 @@ MOVE LIST:
                 PlaySkillSfx(defender, SFX.aegis_heal)
 
                 SpawnVFX(defender, { preset = "CounterFlash", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
-                SpawnVFX(defender, { preset = "Shockwave", x_offset_pct = 0.06, scale = 1.45, color = { 40, 145, 255 } })
+                SpawnVFX(defender, {
+                    preset       = "Shockwave",
+                    shader       = "titan_aegis_barrier",
+                    x_offset_pct = 0.06,
+                    scale        = 1.65,
+                    lifetime     = 0.32,
+                    color        = { 40, 165, 255 }
+                })
                 SpawnVFX(defender, { preset = "HealGlow", scale = 1.15, color = { 56, 224, 255 } })
                 SetHitstop(8)
                 TriggerImpactFrame(5, 1)
@@ -481,21 +579,43 @@ MOVE LIST:
             on_customlogic    = function(player, character, dt)
                 local dir = player.FacingRight and 1 or -1
                 local f = character.CurrentActionFrame
+                AnchorHammer(character)
 
                 if f <= 8 then
-                    character:SetPartOffset("body",   -0.03,  0.04, -6.0)
-                    character:SetPartOffset("shield",  0.34,  0.04,  8.0)
+                    local t = f / 8.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.04,  0.04,  -8.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0,  0.00, -0.27,  -2.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.30,  0.34,  22.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.26,  0.34, -14.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0,  0.34,  0.04,   8.0, t)
                 elseif f < 16 then
-                    character:SetPartOffset("body",    0.07,  0.05, 18.0)
-                    character:SetPartOffset("head",    0.10, -0.25,  6.0)
-                    character:SetPartOffset("shield",  0.48,  0.04, 12.0)
+                    local stride = math.sin(f * 0.95)
+                    character:SetPartOffset("body",       0.08,  0.05,  20.0)
+                    character:SetPartOffset("head",       0.12, -0.24,   6.0)
+                    character:SetPartOffset("left_leg",  -0.24 - stride * 0.14, 0.34,  18.0 + stride * 18.0)
+                    character:SetPartOffset("right_leg",  0.22 + stride * 0.14, 0.34, -18.0 - stride * 18.0)
+                    character:SetPartOffset("shield",     0.48,  0.04,  12.0)
                 else
-                    character:SetPartOffset("body",    0.02,  0.02,  6.0)
-                    character:SetPartOffset("shield", -0.38,  0.06, -6.0)
+                    local t = (f - 16) / 17.0
+                    LerpPart(character, "body",       0.08,  0.05,  20.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.12, -0.24,   6.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.34,  24.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.34, -22.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",     0.48,  0.04,  12.0, -0.44,  0.06,  -6.0, t)
                 end
 
                 if f == 2 then
                     PlaySkillSfx(player, SFX.tackle_charge)
+                elseif f == 8 then
+                    SpawnVFX(player, {
+                        preset       = "Shockwave",
+                        shader       = "titan_tackle_ram",
+                        x_offset_pct = 0.08,
+                        y_offset_pct = 0.0,
+                        scale        = 1.45,
+                        lifetime     = 0.26,
+                        color        = { 56, 224, 255 }
+                    })
                 end
 
                 if f < 16 then
@@ -532,16 +652,29 @@ MOVE LIST:
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorHammer(character)
+
                 if f <= 6 then
-                    character:SetPartOffset("body",   -0.02,  0.04, -4.0)
-                    character:SetPartOffset("shield", -0.52,  0.02, -20.0)
-                elseif f <= 10 then
-                    character:SetPartOffset("body",    0.06,  0.05, 16.0)
-                    character:SetPartOffset("head",    0.08, -0.25,  4.0)
-                    character:SetPartOffset("shield",  0.36,  0.04, 10.0)
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.04,  0.04,  -6.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0,  0.00, -0.28,  -2.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.28,  0.34,  18.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.24,  0.34, -14.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0, -0.56,  0.02, -24.0, t)
+                elseif f <= 11 then
+                    local t = (f - 6) / 5.0
+                    LerpPart(character, "body",      -0.04,  0.04,  -6.0,  0.08,  0.05,  18.0, t)
+                    LerpPart(character, "head",       0.00, -0.28,  -2.0,  0.10, -0.25,   5.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.34,  18.0, -0.32,  0.35,  26.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34, -14.0,  0.30,  0.35, -24.0, t)
+                    LerpPart(character, "shield",    -0.56,  0.02, -24.0,  0.38,  0.04,  12.0, t)
                 else
-                    character:SetPartOffset("body",    0.02,  0.02,  6.0)
-                    character:SetPartOffset("shield", -0.44,  0.06, -6.0)
+                    local t = (f - 11) / 22.0
+                    LerpPart(character, "body",       0.08,  0.05,  18.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.10, -0.25,   5.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.32,  0.35,  26.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.30,  0.35, -24.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",     0.38,  0.04,  12.0, -0.44,  0.06,  -6.0, t)
                 end
 
                 if f == 6 then
@@ -551,7 +684,14 @@ MOVE LIST:
             on_hit = function(attacker, defender, skill)
                 ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
                 PlaySkillSfx(attacker, SFX.grab_slam)
-                SpawnVFX(attacker, { preset = "Explosion", spawn_at_target = true, scale = 1.30, color = { 56, 224, 255 } })
+                SpawnVFX(attacker, {
+                    preset          = "Explosion",
+                    shader          = "titan_cataclysm_crater",
+                    spawn_at_target = true,
+                    scale           = 1.50,
+                    lifetime        = 0.36,
+                    color           = { 56, 224, 255 }
+                })
                 SetHitstop(9)
                 TriggerImpactFrame(5, 1)
                 TriggerScreenShake(14, 16, 14)
@@ -583,28 +723,42 @@ MOVE LIST:
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorHammer(character)
+
                 if f <= 5 then
-                    character:SetPartOffset("body",    0.02,  0.07, 14.0)
-                    character:SetPartOffset("shield", -0.34,  0.10, -18.0)
-                elseif f <= 13 then
-                    character:SetPartOffset("body",    0.03, -0.04, -10.0)
-                    character:SetPartOffset("head",    0.04, -0.33,  -6.0)
-                    character:SetPartOffset("shield", -0.46, -0.08, -24.0)
+                    local t = f / 5.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0,  0.02,  0.07,  16.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0,  0.03, -0.24,   3.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.28,  0.35,  20.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.28,  0.35, -20.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0, -0.34,  0.10, -20.0, t)
+                elseif f <= 14 then
+                    local t = (f - 5) / 9.0
+                    LerpPart(character, "body",       0.02,  0.07,  16.0,  0.02, -0.05, -12.0, t)
+                    LerpPart(character, "head",       0.03, -0.24,   3.0,  0.04, -0.34,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.35,  20.0, -0.20,  0.32,  10.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.35, -20.0,  0.22,  0.32, -12.0, t)
+                    LerpPart(character, "shield",    -0.34,  0.10, -20.0, -0.48, -0.06, -26.0, t)
                 else
-                    character:SetPartOffset("body",    0.01,  0.02,  4.0)
-                    character:SetPartOffset("shield", -0.44,  0.06, -6.0)
+                    local t = (f - 14) / 18.0
+                    LerpPart(character, "body",       0.02, -0.05, -12.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.04, -0.34,  -6.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.20,  0.32,  10.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.32, -12.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",    -0.48, -0.06, -26.0, -0.44,  0.06,  -6.0, t)
                 end
 
                 if f == 6 then
                     PlaySkillSfx(player, SFX.snatch_swing)
                     SpawnVFX(player, {
                         preset       = "SlashArc",
+                        shader       = "titan_hammer_arc",
                         x_offset_pct = 0.05,
                         y_offset_pct = -0.05,
-                        scale        = 1.35,
-                        lifetime     = 0.24,
+                        scale        = 1.55,
+                        lifetime     = 0.26,
                         flip_y       = true,
-                        rotation     = -14,
+                        rotation     = -12,
                         color        = { 56, 224, 255 }
                     })
                 end
@@ -637,11 +791,15 @@ MOVE LIST:
             on_customlogic    = function(player, character, dt)
                 local dir = player.FacingRight and 1 or -1
                 local f = character.CurrentActionFrame
+                AnchorHammer(character)
 
                 if f < 10 then
-                    character:SetPartOffset("body",   -0.02, -0.03, -12.0)
-                    character:SetPartOffset("head",    0.00, -0.32,  -6.0)
-                    character:SetPartOffset("shield", -0.48, -0.06, -24.0)
+                    local t = f / 10.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.03, -0.04, -14.0, t)
+                    LerpPart(character, "head",       0.02, -0.29,   0.0,  0.00, -0.33,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,   8.0, -0.24,  0.27,  22.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34,  -8.0,  0.22,  0.25, -24.0, t)
+                    LerpPart(character, "shield",    -0.44,  0.06,  -6.0, -0.50, -0.06, -26.0, t)
 
                     if f == 1 then
                         PlaySkillSfx(player, SFX.cataclysm_leap)
@@ -651,17 +809,23 @@ MOVE LIST:
                     player.IsGrounded = false
                     player:Translate(dir * character.WalkSpeed * 1.1 * dt, -character.WalkSpeed * 2.1 * dt)
                 elseif f < 20 then
-                    character:SetPartOffset("body",    0.06,  0.06,  24.0)
-                    character:SetPartOffset("head",    0.10, -0.23,   8.0)
-                    character:SetPartOffset("shield", -0.36,  0.10,  14.0)
+                    local t = (f - 10) / 10.0
+                    LerpPart(character, "body",      -0.03, -0.04, -14.0,  0.08,  0.06,  24.0, t)
+                    LerpPart(character, "head",       0.00, -0.33,  -6.0,  0.12, -0.22,   9.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.27,  22.0, -0.30,  0.32,  28.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.25, -24.0,  0.28,  0.32, -24.0, t)
+                    LerpPart(character, "shield",    -0.50, -0.06, -26.0, -0.36,  0.10,  14.0, t)
 
                     player:Translate(dir * character.WalkSpeed * 1.8 * dt, character.WalkSpeed * 2.9 * dt)
                     if f % 2 == 0 then
                         character:SpawnAfterimage(35, 145, 255)
                     end
                 elseif f == 20 then
-                    character:SetPartOffset("body",    0.04,  0.05,  14.0)
-                    character:SetPartOffset("shield", -0.42,  0.06,  -4.0)
+                    character:SetPartOffset("body",       0.06,  0.08,  18.0)
+                    character:SetPartOffset("head",       0.10, -0.21,   6.0)
+                    character:SetPartOffset("left_leg",  -0.30,  0.35,  26.0)
+                    character:SetPartOffset("right_leg",  0.30,  0.35, -24.0)
+                    character:SetPartOffset("shield",    -0.42,  0.08,  -4.0)
 
                     PlaySkillSfx(player, SFX.cataclysm_impact, {
                         duck_world    = 0.04,
@@ -670,8 +834,24 @@ MOVE LIST:
                     })
                     TriggerScreenShake(16, 22, 18)
                     TriggerImpactFrame(6, 2)
-                    SpawnVFX(player, { preset = "Explosion", x_offset_pct = 0.06, y_offset_pct = 0.06, scale = 1.50, color = { 56, 224, 255 } })
-                    SpawnVFX(player, { preset = "Shockwave", x_offset_pct = 0.06, y_offset_pct = 0.06, scale = 1.70, color = { 40, 145, 255 } })
+                    SpawnVFX(player, {
+                        preset       = "Explosion",
+                        shader       = "titan_cataclysm_crater",
+                        x_offset_pct = 0.06,
+                        y_offset_pct = 0.06,
+                        scale        = 1.95,
+                        lifetime     = 0.42,
+                        color        = { 56, 224, 255 }
+                    })
+                    SpawnVFX(player, {
+                        preset       = "Shockwave",
+                        shader       = "titan_aegis_barrier",
+                        x_offset_pct = 0.06,
+                        y_offset_pct = 0.06,
+                        scale        = 1.75,
+                        lifetime     = 0.32,
+                        color        = { 40, 145, 255 }
+                    })
                     SpawnVFX(player, { preset = "Dust", scale = 1.5 })
 
                     CreateProjectile(player, {
@@ -688,8 +868,12 @@ MOVE LIST:
                         color              = { 255, 255, 255 }
                     })
                 else
-                    character:SetPartOffset("body",    0.02,  0.02,   6.0)
-                    character:SetPartOffset("shield", -0.44,  0.06,  -6.0)
+                    local t = (f - 20) / 27.0
+                    LerpPart(character, "body",       0.06,  0.08,  18.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.10, -0.21,   6.0,  0.02, -0.29,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.35,  26.0, -0.24,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.30,  0.35, -24.0,  0.24,  0.34,  -8.0, t)
+                    LerpPart(character, "shield",    -0.42,  0.08,  -4.0, -0.44,  0.06,  -6.0, t)
                 end
             end,
             on_hit = function(attacker, defender, skill)
