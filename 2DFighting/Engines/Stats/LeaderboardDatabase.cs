@@ -29,6 +29,7 @@ public class LeaderboardDatabase
 
     private readonly ModManager _modManager;
     private readonly SteamLeaderboardSync _leaderboardSync;
+    private readonly string? _databasePathOverride;
 
     private readonly object _sync = new();
     private readonly Dictionary<LeaderboardKey, LeaderboardEntry> _entries = new();
@@ -46,10 +47,11 @@ public class LeaderboardDatabase
     private int _unsavedEvalMatches = 0;
     private int _version = 0;
 
-    public LeaderboardDatabase(ModManager modManager, SteamLeaderboardSync leaderboardSync)
+    public LeaderboardDatabase(ModManager modManager, SteamLeaderboardSync leaderboardSync, string? databasePathOverride = null)
     {
         _modManager = modManager;
         _leaderboardSync = leaderboardSync;
+        _databasePathOverride = string.IsNullOrWhiteSpace(databasePathOverride) ? null : databasePathOverride;
     }
 
     public int Version
@@ -63,7 +65,7 @@ public class LeaderboardDatabase
         }
     }
 
-    private string DatabasePath => Path.Combine(_modManager.CacheDir, "leaderboard_db.json");
+    private string DatabasePath => _databasePathOverride ?? Path.Combine(_modManager.CacheDir, "leaderboard_db.json");
 
     public void Initialize()
     {

@@ -1,8 +1,21 @@
 using Raylib_cs;
 
-if (args.Length > 0 && string.Equals(args[0], "--run-online-tests", StringComparison.OrdinalIgnoreCase))
+if (args.Length > 0)
 {
-    return OnlineMatchTests.RunAll();
+    if (string.Equals(args[0], "--run-online-tests", StringComparison.OrdinalIgnoreCase))
+    {
+        return OnlineMatchTests.RunAll();
+    }
+    if (string.Equals(args[0], "--run-ga-tests", StringComparison.OrdinalIgnoreCase))
+    {
+        return GeneticBalanceTests.RunAll();
+    }
+    if (string.Equals(args[0], "--run-all-tests", StringComparison.OrdinalIgnoreCase))
+    {
+        int onlineExit = OnlineMatchTests.RunAll();
+        int gaExit = GeneticBalanceTests.RunAll();
+        return (onlineExit == 0 && gaExit == 0) ? 0 : 1;
+    }
 }
 
 const int TrainingModeSubSteps = 10;

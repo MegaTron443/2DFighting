@@ -135,10 +135,21 @@ public static class BalanceOverrideStore
     private static volatile bool _isEnabled = true;
     private static string _cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Cache");
 
+    internal static string CacheDir
+    {
+        get { lock (_sync) return _cacheDir; }
+    }
+
     public static void Initialize(string cacheDir)
     {
-        if (!string.IsNullOrWhiteSpace(cacheDir))
+        if (string.IsNullOrWhiteSpace(cacheDir))
+            return;
+
+        lock (_sync)
+        {
             _cacheDir = cacheDir;
+            _cache.Clear();
+        }
     }
 
     public static bool IsEnabled

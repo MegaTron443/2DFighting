@@ -13,22 +13,22 @@ public class GeneticBalanceTrainer
     public const int MatchesPerCandidate = 6;
     public const int MaxTicksPerRound = 3600;
 
-    private const int MinDamage = 4;
-    private const int MaxDamage = 65;
-    private const int MinStartupFrames = 2;
-    private const int MaxStartupFrames = 30;
-    private const int MinActiveFrames = 2;
-    private const int MaxActiveFrames = 20;
-    private const int MinRecoveryFrames = 4;
-    private const int MaxRecoveryFrames = 40;
-    private const float MinHitStun = 0.10f;
-    private const float MaxHitStun = 1.60f;
-    private const float MinCooldown = 0.0f;
-    private const float MaxCooldown = 12.0f;
-    private const float MinWalkSpeedPct = 0.12f;
-    private const float MaxWalkSpeedPct = 0.50f;
-    private const float MinJumpForcePct = -1.05f;
-    private const float MaxJumpForcePct = -0.42f;
+    internal const int MinDamage = 4;
+    internal const int MaxDamage = 65;
+    internal const int MinStartupFrames = 2;
+    internal const int MaxStartupFrames = 30;
+    internal const int MinActiveFrames = 2;
+    internal const int MaxActiveFrames = 20;
+    internal const int MinRecoveryFrames = 4;
+    internal const int MaxRecoveryFrames = 40;
+    internal const float MinHitStun = 0.10f;
+    internal const float MaxHitStun = 1.60f;
+    internal const float MinCooldown = 0.0f;
+    internal const float MaxCooldown = 12.0f;
+    internal const float MinWalkSpeedPct = 0.12f;
+    internal const float MaxWalkSpeedPct = 0.50f;
+    internal const float MinJumpForcePct = -1.05f;
+    internal const float MaxJumpForcePct = -0.42f;
     private const float MutationRate = 0.35f;
     private const float MaxMutationPct = 0.15f;
 
@@ -87,7 +87,10 @@ public class GeneticBalanceTrainer
         get { lock (_stateLock) return _completedVersion; }
     }
 
-    public bool StartAsync(IReadOnlyList<string> rosterIds, int generations = DefaultGenerations)
+    public bool StartAsync(IReadOnlyList<string> rosterIds, int generations = DefaultGenerations) =>
+        StartAsync(rosterIds, generations, PopulationSize, MatchesPerCandidate);
+
+    internal bool StartAsync(IReadOnlyList<string> rosterIds, int generations, int populationSize, int matchesPerCandidate)
     {
         if (rosterIds == null || rosterIds.Count == 0)
             return false;
@@ -102,6 +105,10 @@ public class GeneticBalanceTrainer
         if (rosterCopy.Count == 0)
             return false;
 
+        int gens = Math.Max(1, generations);
+        int popSize = Math.Max(1, populationSize);
+        int matchCount = Math.Max(1, matchesPerCandidate);
+
         lock (_stateLock)
         {
             if (_isRunning)
@@ -114,11 +121,11 @@ public class GeneticBalanceTrainer
             _isRunning = true;
             _currentCharacter = rosterCopy[0].ToUpperInvariant();
             _currentGeneration = 0;
-            _totalGenerations = Math.Max(1, generations);
+            _totalGenerations = gens;
             _bestFitness = 0f;
-            _statusMessage = $"GA STARTING | {rosterCopy.Count} FIGHTERS | {generations} GENS";
+            _statusMessage = $"GA STARTING | {rosterCopy.Count} FIGHTERS | {gens} GENS";
 
-            _activeTask = Task.Run(() => RunEvolutionLoop(rosterCopy, Math.Max(1, generations), token), token);
+            _activeTask = Task.Run(() => RunEvolutionLoop(rosterCopy, gens, popSize, matchCount, token), token);
             return true;
         }
     }
@@ -249,7 +256,7 @@ public class GeneticBalanceTrainer
         return seed;
     }
 
-    private void RunEvolutionLoop(List<string> rosterIds, int generations, CancellationToken ct)
+    private void RunEvolutionLoop(List<string> rosterIds, int generations, int populationSize, int matchesPerCandidate, CancellationToken ct)
     {
         var headlessPhysics = new PhysicsEngine(services: null, setAsMainInstance: false);
         PhysicsEngine.BindHeadlessInstance(headlessPhysics);
@@ -312,9 +319,9 @@ public class GeneticBalanceTrainer
                 List<string> opponents = BuildOpponentList(charId, rosterIds);
 
                 CharacterBalanceGenome seed = SeedFromRecentTelemetry(charId, templateChar);
-                var population = new List<CharacterBalanceGenome>(PopulationSize) { seed.Clone() };
+                var population = new List<CharacterBalanceGenome>(populationSize) { seed.Clone() };
 
-                for (int i = 1; i < PopulationSize; i++)
+                for (int i = 1; i < populationSize; i++)
                 {
                     population.Add(MutateGenome(seed, baseGenome, templateChar, rng));
                 }
@@ -344,7 +351,8 @@ public class GeneticBalanceTrainer
                             p2,
                             gameData,
                             rng,
-                            ct);
+                            ct,
+                            matchesPerCandidate);
                     }
 
                     population.Sort((a, b) => b.FitnessScore.CompareTo(a.FitnessScore));
@@ -366,13 +374,13 @@ public class GeneticBalanceTrainer
 
                     if (gen < generations)
                     {
-                        var nextGen = new List<CharacterBalanceGenome>(PopulationSize);
+                        var nextGen = new List<CharacterBalanceGenome>(populationSize);
                         for (int e = 0; e < ElitismCount && e < population.Count; e++)
                         {
                             nextGen.Add(population[e].Clone());
                         }
 
-                        while (nextGen.Count < PopulationSize)
+                        while (nextGen.Count < populationSize)
                         {
                             CharacterBalanceGenome parentA = SelectTournament(population, rng);
                             CharacterBalanceGenome parentB = SelectTournament(population, rng);
@@ -428,7 +436,7 @@ public class GeneticBalanceTrainer
         }
     }
 
-    private static void EvaluateCandidate(
+    internal static void EvaluateCandidate(
         string candidateId,
         CharacterBalanceGenome candidate,
         List<string> usableSkills,
@@ -439,11 +447,12 @@ public class GeneticBalanceTrainer
         Player p2,
         GameData data,
         DeterministicRng rng,
-        CancellationToken ct)
+        CancellationToken ct,
+        int matchesPerCandidate = MatchesPerCandidate)
     {
-        var collectedStats = new List<FighterMatchStats>(MatchesPerCandidate);
+        var collectedStats = new List<FighterMatchStats>(matchesPerCandidate);
 
-        for (int matchIdx = 0; matchIdx < MatchesPerCandidate; matchIdx++)
+        for (int matchIdx = 0; matchIdx < matchesPerCandidate; matchIdx++)
         {
             ct.ThrowIfCancellationRequested();
 
@@ -665,7 +674,7 @@ public class GeneticBalanceTrainer
         fitnessScore = (0.50f * balanceTerm) + (0.25f * comboTerm) + (0.35f * entropyNorm) - spamPenalty - deadMovePenalty;
     }
 
-    private static CharacterBalanceGenome SelectTournament(List<CharacterBalanceGenome> population, DeterministicRng rng)
+    internal static CharacterBalanceGenome SelectTournament(List<CharacterBalanceGenome> population, DeterministicRng rng)
     {
         CharacterBalanceGenome best = population[rng.Next(population.Count)];
         for (int i = 1; i < TournamentSize; i++)
@@ -677,7 +686,7 @@ public class GeneticBalanceTrainer
         return best;
     }
 
-    private static CharacterBalanceGenome Crossover(CharacterBalanceGenome a, CharacterBalanceGenome b, DeterministicRng rng)
+    internal static CharacterBalanceGenome Crossover(CharacterBalanceGenome a, CharacterBalanceGenome b, DeterministicRng rng)
     {
         var child = a.Clone();
         if (rng.NextDouble() < 0.5)
@@ -700,7 +709,7 @@ public class GeneticBalanceTrainer
         return child;
     }
 
-    private static CharacterBalanceGenome MutateGenome(
+    internal static CharacterBalanceGenome MutateGenome(
         CharacterBalanceGenome source,
         CharacterBalanceGenome baseGenome,
         Character baseChar,
@@ -805,7 +814,7 @@ public class GeneticBalanceTrainer
         return (float)(Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Sin(2.0 * Math.PI * u2));
     }
 
-    private static List<string> GetUsableSkillNames(Character character)
+    internal static List<string> GetUsableSkillNames(Character character)
     {
         var names = new List<string>(character.Skills.Count);
         foreach (var kvp in character.Skills)
@@ -816,7 +825,7 @@ public class GeneticBalanceTrainer
         return names;
     }
 
-    private static List<string> BuildOpponentList(string candidateId, List<string> rosterIds)
+    internal static List<string> BuildOpponentList(string candidateId, List<string> rosterIds)
     {
         var list = new List<string>(rosterIds.Count);
         for (int i = 0; i < rosterIds.Count; i++)
