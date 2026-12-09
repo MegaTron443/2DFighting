@@ -85,6 +85,20 @@ local function Clamp(v, lo, hi)
     return v
 end
 
+local function Lerp(a, b, t)
+    return a + (b - a) * Clamp(t, 0.0, 1.0)
+end
+
+local function SmoothStep(t)
+    local c = Clamp(t, 0.0, 1.0)
+    return c * c * (3.0 - 2.0 * c)
+end
+
+local function LerpPart(character, partName, x0, y0, r0, x1, y1, r1, t)
+    local u = SmoothStep(t)
+    character:SetPartOffset(partName, Lerp(x0, x1, u), Lerp(y0, y1, u), Lerp(r0, r1, u))
+end
+
 local function AddGauntletHeat(character, amount)
     local heat = Clamp((character.CustomData["heat"] or 0.0) + amount, 0.0, MAX_GAUNTLET_HEAT)
     character.CustomData["heat"] = heat
@@ -179,11 +193,11 @@ MOVE LIST:
                 sprite_sheet    = "Assets/Characters/brawler/Left_gauntlet.png",
                 shader          = "brawler_overdrive",
                 z_order         = 1,
-                x_offset_pct    = -0.42,
-                y_offset_pct    = 0.04,
-                width_pct       = 0.44,
-                height_pct      = 0.30,
-                rotation        = -30,
+                x_offset_pct    = -0.34,
+                y_offset_pct    = 0.02,
+                width_pct       = 0.60,
+                height_pct      = 0.28,
+                rotation        = -52,
                 color           = { 150, 158, 172 },
                 secondary_color = { 54, 58, 68 },
                 glow_color      = { 255, 165, 45 }
@@ -194,7 +208,7 @@ MOVE LIST:
                 z_order         = 2,
                 x_offset_pct    = -0.22,
                 y_offset_pct    = 0.34,
-                width_pct       = 0.30,
+                width_pct       = 0.34,
                 height_pct      = 0.32,
                 rotation        = 12,
                 color           = { 48, 52, 66 },
@@ -207,7 +221,7 @@ MOVE LIST:
                 z_order         = 3,
                 x_offset_pct    = 0.22,
                 y_offset_pct    = 0.34,
-                width_pct       = 0.30,
+                width_pct       = 0.34,
                 height_pct      = 0.32,
                 rotation        = -12,
                 color           = { 48, 52, 66 },
@@ -246,11 +260,11 @@ MOVE LIST:
                 z_order         = 6,
                 is_socket       = true,
                 visible         = true,
-                x_offset_pct    = 0.44,
+                x_offset_pct    = 0.34,
                 y_offset_pct    = 0.06,
-                width_pct       = 0.48,
-                height_pct      = 0.32,
-                rotation        = -52,
+                width_pct       = 0.64,
+                height_pct      = 0.30,
+                rotation        = -45,
                 color           = { 165, 174, 188 },
                 secondary_color = { 58, 62, 74 },
                 glow_color      = { 255, 165, 45 }
@@ -262,66 +276,66 @@ MOVE LIST:
         idle = { start_frame = 0, frame_count = 1, speed = 8.0 },
         walk = { start_frame = 0, frame_count = 1, speed = 12.0 },
 
-        -- Fast straight punch
+        -- Fast straight punch (additive to right_gauntlet -45 deg horizontal punch axis)
         Brawler_Jab = {
             keyframes = {
-                { frame = 0, duration = 3, afterimage = false, weapon_x = -0.18, weapon_y =  0.04, weapon_angle = -12 },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.66, weapon_y = -0.02, weapon_angle =   6 },
-                { frame = 0, duration = 6, afterimage = false, weapon_x =  0.22, weapon_y =  0.04, weapon_angle =  -6 }
+                { frame = 0, duration = 3, afterimage = false, weapon_x = -0.20, weapon_y =  0.03, weapon_angle = -14 },
+                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.66, weapon_y = -0.02, weapon_angle =   2 },
+                { frame = 0, duration = 6, afterimage = false, weapon_x =  0.14, weapon_y =  0.02, weapon_angle = -10 }
             }
         },
 
         -- Concussive palm/fist thrust for Kinetic Blast
         Brawler_Blast = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.26, weapon_y =  0.02, weapon_angle = -24 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.54, weapon_y = -0.02, weapon_angle =   2 },
-                { frame = 0, duration = 11, afterimage = false, weapon_x =  0.24, weapon_y =  0.04, weapon_angle = -10 }
+                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.28, weapon_y =  0.02, weapon_angle = -22 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.54, weapon_y = -0.02, weapon_angle =   0 },
+                { frame = 0, duration = 11, afterimage = false, weapon_x =  0.16, weapon_y =  0.02, weapon_angle = -12 }
             }
         },
 
         -- Low crouching leg sweep (gauntlets brace low while lead leg sweeps)
         Brawler_Sweep = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.16, weapon_y = 0.12, weapon_angle = -18 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x = -0.24, weapon_y = 0.16, weapon_angle = -32 },
-                { frame = 0, duration = 12, afterimage = false, weapon_x =  0.10, weapon_y = 0.12, weapon_angle = -12 }
+                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.14, weapon_y = 0.12, weapon_angle = -18 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x = -0.24, weapon_y = 0.16, weapon_angle = -28 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x =  0.06, weapon_y = 0.10, weapon_angle = -14 }
             }
         },
 
         -- Defensive cross-gauntlet guard
         Brawler_Parry = {
             keyframes = {
-                { frame = 0, duration = 2,  afterimage = false, weapon_x = 0.15, weapon_y = -0.08, weapon_angle = -55 },
-                { frame = 0, duration = 12, afterimage = false, weapon_x = 0.28, weapon_y = -0.12, weapon_angle = -72 },
-                { frame = 0, duration = 12, afterimage = false, weapon_x = 0.18, weapon_y =  0.02, weapon_angle = -25 }
+                { frame = 0, duration = 2,  afterimage = false, weapon_x = -0.12, weapon_y = -0.08, weapon_angle = -42 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x = -0.04, weapon_y = -0.12, weapon_angle = -54 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x =  0.02, weapon_y = -0.02, weapon_angle = -22 }
             }
         },
 
         -- Two-handed overhead gauntlet slam
         Brawler_Crush = {
             keyframes = {
-                { frame = 0, duration = 11, afterimage = false, weapon_x = -0.25, weapon_y = -0.44, weapon_angle = -75 },
-                { frame = 0, duration = 5,  afterimage = true,  weapon_x =  0.65, weapon_y =  0.18, weapon_angle =  42 },
-                { frame = 0, duration = 14, afterimage = false, weapon_x =  0.32, weapon_y =  0.16, weapon_angle =  22 }
+                { frame = 0, duration = 11, afterimage = false, weapon_x = -0.22, weapon_y = -0.36, weapon_angle = -68 },
+                { frame = 0, duration = 5,  afterimage = true,  weapon_x =  0.54, weapon_y =  0.16, weapon_angle =  58 },
+                { frame = 0, duration = 14, afterimage = false, weapon_x =  0.22, weapon_y =  0.12, weapon_angle =  28 }
             }
         },
 
         -- Shoryuken rising uppercut
         Brawler_Uppercut = {
             keyframes = {
-                { frame = 0, duration = 4,  afterimage = false, weapon_x = 0.12, weapon_y =  0.22, weapon_angle =  35 },
-                { frame = 0, duration = 8,  afterimage = true,  weapon_x = 0.36, weapon_y = -0.46, weapon_angle = -78 },
-                { frame = 0, duration = 14, afterimage = false, weapon_x = 0.24, weapon_y = -0.18, weapon_angle = -35 }
+                { frame = 0, duration = 4,  afterimage = false, weapon_x = -0.04, weapon_y =  0.20, weapon_angle =  26 },
+                { frame = 0, duration = 8,  afterimage = true,  weapon_x =  0.28, weapon_y = -0.38, weapon_angle = -88 },
+                { frame = 0, duration = 14, afterimage = false, weapon_x =  0.14, weapon_y = -0.14, weapon_angle = -42 }
             }
         },
 
         -- Aerial meteor plunge
         Brawler_Meteor = {
             keyframes = {
-                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.05, weapon_y = -0.38, weapon_angle = -80 },
-                { frame = 0, duration = 10, afterimage = true,  weapon_x = 0.52, weapon_y =  0.34, weapon_angle =  55 },
-                { frame = 0, duration = 16, afterimage = false, weapon_x = 0.28, weapon_y =  0.14, weapon_angle =  15 }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.04, weapon_y = -0.34, weapon_angle = -72 },
+                { frame = 0, duration = 10, afterimage = true,  weapon_x =  0.44, weapon_y =  0.28, weapon_angle =  62 },
+                { frame = 0, duration = 16, afterimage = false, weapon_x =  0.18, weapon_y =  0.10, weapon_angle =  18 }
             }
         }
     },
@@ -331,8 +345,8 @@ MOVE LIST:
             character.CustomData["shader_init"] = 1.0
             character:SetPartShaderFloat("left_gauntlet",  "u_PartMode", 2.0)
             character:SetPartShaderFloat("right_gauntlet", "u_PartMode", 2.0)
-            character:SetPartShaderFloat("left_leg",       "u_PartMode", 0.0)
-            character:SetPartShaderFloat("right_leg",      "u_PartMode", 0.0)
+            character:SetPartShaderFloat("left_leg",       "u_PartMode", 3.0)
+            character:SetPartShaderFloat("right_leg",      "u_PartMode", 3.0)
             character:SetPartShaderFloat("body",           "u_PartMode", 0.0)
             character:SetPartShaderFloat("head",           "u_PartMode", 1.0)
         end
@@ -359,46 +373,49 @@ MOVE LIST:
         end
         UpdateGauntletVisuals(character, dt)
 
-        -- Procedural idle / walk / crouch / airborne body & limb animation
+        -- Procedural idle / walk / crouch / airborne boxer locomotion
         local animT = (character.CustomData["anim_t"] or 0.0) + dt
         character.CustomData["anim_t"] = animT
 
-        local bounce = math.abs(math.sin(animT * 5.2)) * 0.015
+        local bob = math.sin(animT * 5.6)
+        local bounce = math.abs(bob) * 0.016
+        local swayX = math.cos(animT * 2.8) * 0.012
         local speedX = math.abs(player.Velocity.X)
         local isWalking = player.IsGrounded and speedX > 15.0
 
         if character.ActiveSkill == nil then
-            local lean = isWalking and 12.0 or 6.0
-            character:SetPartOffset("body", 0.0,  0.02 - bounce, lean)
-            character:SetPartOffset("head", 0.04, -0.27 - bounce * 1.1, 0.0)
-
             if player.IsCrouching then
-                character:SetPartOffset("body",           0.04,  0.06,  16.0)
-                character:SetPartOffset("head",           0.08, -0.23,   0.0)
-                character:SetPartOffset("left_leg",      -0.28,  0.34,  24.0)
-                character:SetPartOffset("right_leg",      0.28,  0.34, -24.0)
-                character:SetPartOffset("left_gauntlet", -0.30,  0.08, -25.0)
-                character:SetPartOffset("right_gauntlet", 0.38,  0.10, -28.0)
+                character:SetPartOffset("body",           0.03,  0.07,  17.0)
+                character:SetPartOffset("head",           0.07, -0.22,   3.0)
+                character:SetPartOffset("left_leg",      -0.27,  0.34,  24.0)
+                character:SetPartOffset("right_leg",      0.27,  0.34, -24.0)
+                character:SetPartOffset("left_gauntlet", -0.24,  0.07, -46.0)
+                character:SetPartOffset("right_gauntlet", 0.30,  0.09, -62.0)
             elseif not player.IsGrounded then
-                local airTilt = Clamp(player.Velocity.Y * 0.02, -14.0, 14.0)
-                character:SetPartOffset("body",           0.02,  0.01,  8.0 + airTilt * 0.4)
-                character:SetPartOffset("head",           0.05, -0.28,  airTilt * 0.25)
-                character:SetPartOffset("left_leg",      -0.24,  0.31,  22.0)
-                character:SetPartOffset("right_leg",      0.16,  0.29, -28.0)
-                character:SetPartOffset("left_gauntlet", -0.36, -0.02,  18.0)
-                character:SetPartOffset("right_gauntlet", 0.42,  0.00, -20.0)
+                local airU = SmoothStep((player.Velocity.Y + 420.0) / 840.0)
+                LerpPart(character, "body",          0.02,  0.00,  4.0,  0.03,  0.03,  16.0, airU)
+                LerpPart(character, "head",          0.04, -0.28, -4.0,  0.06, -0.25,   6.0, airU)
+                LerpPart(character, "left_leg",     -0.22,  0.29, 32.0, -0.26,  0.33,  18.0, airU)
+                LerpPart(character, "right_leg",     0.14,  0.26,-36.0,  0.22,  0.32, -16.0, airU)
+                LerpPart(character, "left_gauntlet",-0.30, -0.02,-58.0, -0.34,  0.02, -40.0, airU)
+                LerpPart(character, "right_gauntlet",0.32,  0.02,-72.0,  0.34,  0.07, -52.0, airU)
             elseif isWalking then
                 local stride = math.sin(animT * 15.0)
-                character:SetPartOffset("left_leg",      -0.18 - stride * 0.18, 0.34,  stride * 24.0)
-                character:SetPartOffset("right_leg",      0.18 + stride * 0.18, 0.34, -stride * 24.0)
-                character:SetPartOffset("left_gauntlet", -0.38 + stride * 0.10, 0.02,  10.0 - stride * 18.0)
-                character:SetPartOffset("right_gauntlet", 0.42 - stride * 0.10, 0.04, -14.0 + stride * 18.0)
+                local walkBob = math.abs(math.cos(animT * 15.0)) * 0.018
+                character:SetPartOffset("body",           0.02,  0.02 - walkBob, 12.0 + stride * 3.0)
+                character:SetPartOffset("head",           0.06, -0.26 - walkBob,  2.0)
+                character:SetPartOffset("left_leg",      -0.18 - stride * 0.20, 0.33 - math.max(0.0, -stride) * 0.04,  stride * 28.0)
+                character:SetPartOffset("right_leg",      0.18 + stride * 0.20, 0.33 - math.max(0.0,  stride) * 0.04, -stride * 28.0)
+                character:SetPartOffset("left_gauntlet", -0.30 + stride * 0.14, 0.02 - walkBob, -48.0 - stride * 20.0)
+                character:SetPartOffset("right_gauntlet", 0.34 - stride * 0.14, 0.05 - walkBob, -62.0 + stride * 20.0)
             else
-                local guardPump = math.sin(animT * 5.2) * 0.02
-                character:SetPartOffset("left_leg",      -0.22, 0.34,  12.0)
-                character:SetPartOffset("right_leg",      0.22, 0.34, -12.0)
-                character:SetPartOffset("left_gauntlet", -0.38, 0.02 + guardPump,  12.0)
-                character:SetPartOffset("right_gauntlet", 0.44, 0.04 - guardPump, -14.0)
+                local guardPump = math.sin(animT * 5.6) * 0.022
+                character:SetPartOffset("body",           swayX,        0.02 - bounce,        6.0 + bob * 2.2)
+                character:SetPartOffset("head",           0.04 + swayX, -0.27 - bounce * 1.1, -bob * 1.5)
+                character:SetPartOffset("left_leg",      -0.22,         0.34,                 12.0)
+                character:SetPartOffset("right_leg",      0.22,         0.34,                -12.0)
+                character:SetPartOffset("left_gauntlet", -0.34 + swayX, 0.01 + guardPump,   -52.0 + bob * 6.0)
+                character:SetPartOffset("right_gauntlet", 0.34 + swayX, 0.04 - guardPump,   -64.0 - bob * 6.0)
             end
         end
     end,
@@ -419,20 +436,30 @@ MOVE LIST:
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
                 local dir = player.FacingRight and 1 or -1
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
 
-                -- Twist torso forward and pull left guard back as right straight extends
+                -- Smooth twist torso & left guard pullback into snapping right straight
                 if f <= 2 then
-                    character:SetPartOffset("body",          -0.02,  0.02,  2.0)
-                    character:SetPartOffset("left_gauntlet", -0.34,  0.00,  16.0)
+                    local t = f / 2.0
+                    LerpPart(character, "body",          0.00,  0.02,   6.0, -0.03,  0.02,  -4.0, t)
+                    LerpPart(character, "head",          0.04, -0.27,   0.0,  0.02, -0.27,  -4.0, t)
+                    LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.28,  0.00, -36.0, t)
+                    LerpPart(character, "left_leg",     -0.22,  0.34,  12.0, -0.25,  0.34,  18.0, t)
+                    LerpPart(character, "right_leg",     0.22,  0.34, -12.0,  0.24,  0.34, -14.0, t)
                 elseif f <= 5 then
-                    character:SetPartOffset("body",           0.05,  0.02,  15.0)
-                    character:SetPartOffset("head",           0.08, -0.26,   3.0)
-                    character:SetPartOffset("left_gauntlet", -0.48,  0.06,  28.0)
-                    character:SetPartOffset("left_leg",      -0.28,  0.34,  22.0)
-                    character:SetPartOffset("right_leg",      0.26,  0.34, -18.0)
+                    local t = (f - 2) / 3.0
+                    LerpPart(character, "body",         -0.03,  0.02,  -4.0,  0.06,  0.02,  16.0, t)
+                    LerpPart(character, "head",          0.02, -0.27,  -4.0,  0.09, -0.26,   4.0, t)
+                    LerpPart(character, "left_gauntlet",-0.28,  0.00, -36.0, -0.46,  0.06, -12.0, t)
+                    LerpPart(character, "left_leg",     -0.25,  0.34,  18.0, -0.30,  0.34,  24.0, t)
+                    LerpPart(character, "right_leg",     0.24,  0.34, -14.0,  0.28,  0.34, -20.0, t)
                 else
-                    character:SetPartOffset("body",           0.02,  0.02,  8.0)
-                    character:SetPartOffset("left_gauntlet", -0.40,  0.03,  15.0)
+                    local t = (f - 5) / 7.0
+                    LerpPart(character, "body",          0.06,  0.02,  16.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          0.09, -0.26,   4.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_gauntlet",-0.46,  0.06, -12.0, -0.34,  0.02, -52.0, t)
+                    LerpPart(character, "left_leg",     -0.30,  0.34,  24.0, -0.22,  0.34,  12.0, t)
+                    LerpPart(character, "right_leg",     0.28,  0.34, -20.0,  0.22,  0.34, -12.0, t)
                 end
 
                 if f >= 2 and f <= 4 and player.IsGrounded then
@@ -440,6 +467,7 @@ MOVE LIST:
                 end
                 if f == 3 then
                     PlaySkillSfx(player, SFX.jab_swing)
+                    SpawnVFX(player, { preset = "HitSpark", shader = "brawler_punch_burst", x_offset_pct = 0.06, y_offset_pct = -0.01, scale = 0.78, lifetime = 0.16, color = { 255, 175, 55 } })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -466,29 +494,35 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
+
                 if f <= 6 then
-                    character:SetPartOffset("body",          -0.02,  0.08,  10.0)
-                    character:SetPartOffset("head",           0.01, -0.21,   0.0)
-                    character:SetPartOffset("left_leg",      -0.26,  0.34,  22.0)
-                    character:SetPartOffset("right_leg",      0.14,  0.33,  10.0)
-                    character:SetPartOffset("left_gauntlet", -0.34,  0.10, -18.0)
+                    local t = f / 6.0
+                    LerpPart(character, "body",           0.00,  0.02,   6.0, -0.03,  0.08,  10.0, t)
+                    LerpPart(character, "head",           0.04, -0.27,   0.0,  0.01, -0.21,  -2.0, t)
+                    LerpPart(character, "left_leg",      -0.22,  0.34,  12.0, -0.26,  0.34,  22.0, t)
+                    LerpPart(character, "right_leg",      0.22,  0.34, -12.0,  0.14,  0.33,  12.0, t)
+                    LerpPart(character, "left_gauntlet", -0.34,  0.02, -52.0, -0.34,  0.09, -22.0, t)
                 elseif f <= 10 then
-                    character:SetPartOffset("body",          -0.04,  0.10, -12.0)
-                    character:SetPartOffset("head",          -0.02, -0.19,  -6.0)
-                    character:SetPartOffset("left_leg",      -0.30,  0.34,  28.0)
-                    character:SetPartOffset("right_leg",      0.56,  0.35, -72.0)
-                    character:SetPartOffset("left_gauntlet", -0.44,  0.08,  20.0)
+                    local t = (f - 6) / 4.0
+                    LerpPart(character, "body",          -0.03,  0.08,  10.0, -0.05,  0.10, -14.0, t)
+                    LerpPart(character, "head",           0.01, -0.21,  -2.0, -0.03, -0.19,  -8.0, t)
+                    LerpPart(character, "left_leg",      -0.26,  0.34,  22.0, -0.30,  0.34,  28.0, t)
+                    LerpPart(character, "right_leg",      0.14,  0.33,  12.0,  0.58,  0.35, -76.0, t)
+                    LerpPart(character, "left_gauntlet", -0.34,  0.09, -22.0, -0.44,  0.07, -10.0, t)
                 else
-                    character:SetPartOffset("body",           0.02,  0.06,  12.0)
-                    character:SetPartOffset("head",           0.04, -0.23,   0.0)
-                    character:SetPartOffset("left_leg",      -0.25,  0.34,  18.0)
-                    character:SetPartOffset("right_leg",      0.26,  0.34, -22.0)
-                    character:SetPartOffset("left_gauntlet", -0.34,  0.06,  -8.0)
+                    local t = (f - 10) / 13.0
+                    LerpPart(character, "body",          -0.05,  0.10, -14.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          -0.03, -0.19,  -8.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_leg",      -0.30,  0.34,  28.0, -0.22,  0.34,  12.0, t)
+                    LerpPart(character, "right_leg",      0.58,  0.35, -76.0,  0.22,  0.34, -12.0, t)
+                    LerpPart(character, "left_gauntlet", -0.44,  0.07, -10.0, -0.34,  0.02, -52.0, t)
                 end
 
                 if f == 7 then
                     PlaySkillSfx(player, SFX.sweep_swing)
                     SpawnVFX(player, { preset = "Dust", x_offset_pct = 0.06, scale = 0.90 })
+                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_sweep_arc", x_offset_pct = 0.06, y_offset_pct = 0.07, scale = 1.05, lifetime = 0.22, color = { 255, 165, 50 } })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -515,16 +549,25 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
-                if f >= 2 and f <= 13 then
-                    character:SetPartOffset("body",          -0.02,  0.04,  -4.0)
-                    character:SetPartOffset("head",           0.01, -0.25,   0.0)
-                    character:SetPartOffset("left_gauntlet", -0.06, -0.10, -68.0)
-                    character:SetPartOffset("left_leg",      -0.25,  0.34,  16.0)
-                    character:SetPartOffset("right_leg",      0.25,  0.34, -16.0)
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
+                if f <= 13 then
+                    local t = SmoothStep(f / 3.0)
+                    LerpPart(character, "body",          0.00,  0.02,   6.0, -0.02,  0.04,  -6.0, t)
+                    LerpPart(character, "head",          0.04, -0.27,   0.0,  0.01, -0.25,  -2.0, t)
+                    LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.08, -0.08, -82.0, t)
+                    LerpPart(character, "left_leg",     -0.22,  0.34,  12.0, -0.25,  0.34,  16.0, t)
+                    LerpPart(character, "right_leg",     0.22,  0.34, -12.0,  0.25,  0.34, -16.0, t)
+                else
+                    local t = (f - 13) / 13.0
+                    LerpPart(character, "body",         -0.02,  0.04,  -6.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          0.01, -0.25,  -2.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_gauntlet",-0.08, -0.08, -82.0, -0.34,  0.02, -52.0, t)
+                    LerpPart(character, "left_leg",     -0.25,  0.34,  16.0, -0.22,  0.34,  12.0, t)
+                    LerpPart(character, "right_leg",     0.25,  0.34, -16.0,  0.22,  0.34, -12.0, t)
                 end
                 if f == 2 then
                     PlaySkillSfx(player, SFX.parry_stance)
-                    SpawnVFX(player, { preset = "BlockSpark", scale = 1.05, lifetime = 0.22, color = { 255, 185, 65 } })
+                    SpawnVFX(player, { preset = "BlockSpark", shader = "brawler_parry_shield", x_offset_pct = 0.03, scale = 1.15, lifetime = 0.26, color = { 255, 185, 65 } })
                 end
             end,
             on_counter = function(defender, attacker)
@@ -535,6 +578,7 @@ MOVE LIST:
                 PlaySkillSfx(defender, SFX.parry_counter)
                 PlaySkillSfx(defender, SFX.parry_heal)
 
+                SpawnVFX(defender, { preset = "Shockwave", shader = "brawler_punch_burst", x_offset_pct = 0.05, scale = 1.25, lifetime = 0.24, color = { 255, 200, 75 } })
                 SpawnVFX(defender, { preset = "CounterFlash", spawn_at_target = true, scale = 1.2, color = { 255, 195, 70 } })
                 SpawnVFX(defender, { preset = "HealGlow", scale = 1.0, color = { 255, 210, 80 } })
                 SetHitstop(7)
@@ -556,16 +600,22 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
                 if f <= 6 then
-                    character:SetPartOffset("body",          -0.03,  0.03,  -4.0)
-                    character:SetPartOffset("left_gauntlet", -0.28, -0.02, -18.0)
+                    local t = f / 6.0
+                    LerpPart(character, "body",          0.00,  0.02,   6.0, -0.04,  0.03,  -8.0, t)
+                    LerpPart(character, "head",          0.04, -0.27,   0.0,  0.02, -0.27,  -4.0, t)
+                    LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.26, -0.02, -62.0, t)
                 elseif f <= 10 then
-                    character:SetPartOffset("body",           0.05,  0.03,  16.0)
-                    character:SetPartOffset("head",           0.08, -0.26,   2.0)
-                    character:SetPartOffset("left_gauntlet",  0.34,  0.02, -14.0)
+                    local t = (f - 6) / 4.0
+                    LerpPart(character, "body",         -0.04,  0.03,  -8.0,  0.06,  0.03,  18.0, t)
+                    LerpPart(character, "head",          0.02, -0.27,  -4.0,  0.09, -0.26,   4.0, t)
+                    LerpPart(character, "left_gauntlet",-0.26, -0.02, -62.0,  0.26,  0.02, -45.0, t)
                 else
-                    character:SetPartOffset("body",           0.02,  0.02,   8.0)
-                    character:SetPartOffset("left_gauntlet", -0.34,  0.03,   8.0)
+                    local t = (f - 10) / 12.0
+                    LerpPart(character, "body",          0.06,  0.03,  18.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          0.09, -0.26,   4.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_gauntlet", 0.26,  0.02, -45.0, -0.34,  0.02, -52.0, t)
                 end
 
                 if f == 7 then
@@ -574,18 +624,19 @@ MOVE LIST:
 
                     if isOverdrive then
                         PlaySkillSfx(player, SFX.blast_overdrive)
-                        SpawnVFX(player, { preset = "Shockwave", x_offset_pct = 0.06, scale = 0.95, color = { 255, 130, 35 } })
+                        SpawnVFX(player, { preset = "Shockwave", shader = "brawler_punch_burst", x_offset_pct = 0.06, scale = 1.05, lifetime = 0.22, color = { 255, 130, 35 } })
                         TriggerScreenShake(5, 3, 6)
                     else
                         PlaySkillSfx(player, SFX.blast_fire)
-                        SpawnVFX(player, { preset = "HitSpark", x_offset_pct = 0.06, scale = 0.85, color = { 255, 155, 45 } })
+                        SpawnVFX(player, { preset = "HitSpark", shader = "brawler_punch_burst", x_offset_pct = 0.06, scale = 0.90, lifetime = 0.18, color = { 255, 155, 45 } })
                     end
 
                     local projDmg = isOverdrive and 18 or 14
                     local projKb  = isOverdrive and 0.22 or 0.16
 
                     CreateProjectile(player, {
-                        shader        = "fireball",
+                        shader        = "brawler_kinetic_orb",
+                        scroll_speed  = isOverdrive and 2.2 or 1.4,
                         x_offset_pct  = 0.06,
                         y_offset_pct  = -0.01,
                         speed_x_pct   = isOverdrive and 0.62 or 0.52,
@@ -632,20 +683,27 @@ MOVE LIST:
             on_customlogic    = function(player, character, dt)
                 local f = character.CurrentActionFrame
                 local dir = player.FacingRight and 1 or -1
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
 
                 if f <= 11 then
-                    character:SetPartOffset("body",          -0.02, -0.02, -10.0)
-                    character:SetPartOffset("head",           0.00, -0.30,  -6.0)
-                    character:SetPartOffset("left_gauntlet", -0.20, -0.42, -72.0)
+                    local t = f / 11.0
+                    LerpPart(character, "body",          0.00,  0.02,   6.0, -0.03, -0.02, -14.0, t)
+                    LerpPart(character, "head",          0.04, -0.27,   0.0,  0.00, -0.30,  -8.0, t)
+                    LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.18, -0.36,-112.0, t)
                 elseif f <= 16 then
-                    character:SetPartOffset("body",           0.06,  0.06,  22.0)
-                    character:SetPartOffset("head",           0.10, -0.22,   8.0)
-                    character:SetPartOffset("left_gauntlet",  0.55,  0.16,  40.0)
-                    character:SetPartOffset("left_leg",      -0.28,  0.34,  24.0)
-                    character:SetPartOffset("right_leg",      0.28,  0.34, -22.0)
+                    local t = (f - 11) / 5.0
+                    LerpPart(character, "body",         -0.03, -0.02, -14.0,  0.07,  0.07,  24.0, t)
+                    LerpPart(character, "head",          0.00, -0.30,  -8.0,  0.10, -0.22,  10.0, t)
+                    LerpPart(character, "left_gauntlet",-0.18, -0.36,-112.0,  0.48,  0.16,  14.0, t)
+                    LerpPart(character, "left_leg",     -0.22,  0.34,  12.0, -0.28,  0.34,  26.0, t)
+                    LerpPart(character, "right_leg",     0.22,  0.34, -12.0,  0.28,  0.34, -22.0, t)
                 else
-                    character:SetPartOffset("body",           0.03,  0.04,  12.0)
-                    character:SetPartOffset("left_gauntlet",  0.22,  0.12,  18.0)
+                    local t = (f - 16) / 16.0
+                    LerpPart(character, "body",          0.07,  0.07,  24.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          0.10, -0.22,  10.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_gauntlet", 0.48,  0.16,  14.0, -0.34,  0.02, -52.0, t)
+                    LerpPart(character, "left_leg",     -0.28,  0.34,  26.0, -0.22,  0.34,  12.0, t)
+                    LerpPart(character, "right_leg",     0.28,  0.34, -22.0,  0.22,  0.34, -12.0, t)
                 end
 
                 if f == 1 then
@@ -655,7 +713,7 @@ MOVE LIST:
                     character:SpawnAfterimage(255, 150, 45)
                 elseif f == 12 then
                     PlaySkillSfx(player, SFX.crush_impact)
-                    SpawnVFX(player, { preset = "Shockwave", x_offset_pct = 0.06, scale = 1.15, color = { 255, 155, 45 } })
+                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_ground_slam", x_offset_pct = 0.07, y_offset_pct = 0.05, scale = 1.35, lifetime = 0.28, color = { 255, 155, 45 } })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -694,25 +752,32 @@ MOVE LIST:
             on_customlogic  = function(player, character, dt)
                 local dir = player.FacingRight and 1 or -1
                 local frame = character.CurrentActionFrame
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
 
                 if frame <= 3 then
-                    character:SetPartOffset("body",           0.02,  0.07,  14.0)
-                    character:SetPartOffset("head",           0.04, -0.22,   0.0)
-                    character:SetPartOffset("left_gauntlet", -0.26,  0.12, -20.0)
-                    character:SetPartOffset("left_leg",      -0.26,  0.34,  20.0)
-                    character:SetPartOffset("right_leg",      0.26,  0.34, -20.0)
+                    local t = frame / 3.0
+                    LerpPart(character, "body",          0.00,  0.02,   6.0,  0.02,  0.07,  16.0, t)
+                    LerpPart(character, "head",          0.04, -0.27,   0.0,  0.05, -0.22,   2.0, t)
+                    LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.24,  0.12, -26.0, t)
+                    LerpPart(character, "left_leg",     -0.22,  0.34,  12.0, -0.26,  0.34,  22.0, t)
+                    LerpPart(character, "right_leg",     0.22,  0.34, -12.0,  0.26,  0.34, -22.0, t)
                 elseif frame <= 11 then
-                    character:SetPartOffset("body",           0.03, -0.03,  -8.0)
-                    character:SetPartOffset("head",           0.05, -0.32,  -6.0)
-                    character:SetPartOffset("left_gauntlet", -0.36,  0.14,  34.0)
-                    character:SetPartOffset("left_leg",      -0.22,  0.32,  24.0)
-                    character:SetPartOffset("right_leg",      0.16,  0.24, -46.0)
+                    local t = (frame - 3) / 8.0
+                    LerpPart(character, "body",          0.02,  0.07,  16.0,  0.03, -0.04, -10.0, t)
+                    LerpPart(character, "head",          0.05, -0.22,   2.0,  0.05, -0.32,  -8.0, t)
+                    LerpPart(character, "left_gauntlet",-0.24,  0.12, -26.0, -0.36,  0.14,  10.0, t)
+                    LerpPart(character, "left_leg",     -0.26,  0.34,  22.0, -0.20,  0.31,  26.0, t)
+                    LerpPart(character, "right_leg",     0.26,  0.34, -22.0,  0.16,  0.22, -48.0, t)
                     if frame % 2 == 0 then
                         character:SpawnAfterimage(255, 145, 42)
                     end
                 else
-                    character:SetPartOffset("body",           0.01,  0.01,   2.0)
-                    character:SetPartOffset("left_gauntlet", -0.34,  0.04,  12.0)
+                    local t = (frame - 11) / 10.0
+                    LerpPart(character, "body",          0.03, -0.04, -10.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          0.05, -0.32,  -8.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_gauntlet",-0.36,  0.14,  10.0, -0.34,  0.02, -52.0, t)
+                    LerpPart(character, "left_leg",     -0.20,  0.31,  26.0, -0.22,  0.34,  12.0, t)
+                    LerpPart(character, "right_leg",     0.16,  0.22, -48.0,  0.22,  0.34, -12.0, t)
                 end
 
                 if frame == UPPERCUT_LAUNCH_FRAME then
@@ -722,12 +787,11 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.uppercut_launch)
                     SpawnVFX(player, {
                         preset       = "SlashArc",
-                        x_offset_pct = 0.04,
-                        y_offset_pct = -0.04,
-                        scale        = 1.25,
-                        lifetime     = 0.24,
-                        flip_y       = true,
-                        rotation     = -14,
+                        shader       = "brawler_uppercut_arc",
+                        x_offset_pct = 0.05,
+                        y_offset_pct = -0.05,
+                        scale        = 1.35,
+                        lifetime     = 0.26,
                         color        = { 255, 165, 45 }
                     })
                 end
@@ -766,22 +830,29 @@ MOVE LIST:
             on_customlogic    = function(player, character, dt)
                 local dir = player.FacingRight and 1 or -1
                 local f = character.CurrentActionFrame
+                character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
 
                 if f <= 7 then
-                    character:SetPartOffset("body",          -0.02, -0.02, -12.0)
-                    character:SetPartOffset("head",           0.00, -0.30,  -6.0)
-                    character:SetPartOffset("left_gauntlet", -0.14, -0.36, -76.0)
-                    character:SetPartOffset("left_leg",      -0.22,  0.30,  26.0)
-                    character:SetPartOffset("right_leg",      0.18,  0.26, -34.0)
+                    local t = f / 7.0
+                    LerpPart(character, "body",          0.00,  0.02,   6.0, -0.03, -0.02, -14.0, t)
+                    LerpPart(character, "head",          0.04, -0.27,   0.0,  0.00, -0.30,  -8.0, t)
+                    LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.14, -0.34,-116.0, t)
+                    LerpPart(character, "left_leg",     -0.22,  0.34,  12.0, -0.22,  0.29,  28.0, t)
+                    LerpPart(character, "right_leg",     0.22,  0.34, -12.0,  0.18,  0.25, -36.0, t)
                 elseif f <= 17 then
-                    character:SetPartOffset("body",           0.06,  0.06,  26.0)
-                    character:SetPartOffset("head",           0.10, -0.22,  10.0)
-                    character:SetPartOffset("left_gauntlet",  0.46,  0.28,  50.0)
-                    character:SetPartOffset("left_leg",      -0.30,  0.32,  32.0)
-                    character:SetPartOffset("right_leg",      0.24,  0.32, -26.0)
+                    local t = (f - 7) / 10.0
+                    LerpPart(character, "body",         -0.03, -0.02, -14.0,  0.07,  0.07,  28.0, t)
+                    LerpPart(character, "head",          0.00, -0.30,  -8.0,  0.10, -0.22,  12.0, t)
+                    LerpPart(character, "left_gauntlet",-0.14, -0.34,-116.0,  0.44,  0.26,  16.0, t)
+                    LerpPart(character, "left_leg",     -0.22,  0.29,  28.0, -0.30,  0.32,  34.0, t)
+                    LerpPart(character, "right_leg",     0.18,  0.25, -36.0,  0.24,  0.32, -26.0, t)
                 else
-                    character:SetPartOffset("body",           0.03,  0.05,  14.0)
-                    character:SetPartOffset("left_gauntlet",  0.18,  0.12,  14.0)
+                    local t = (f - 17) / 19.0
+                    LerpPart(character, "body",          0.07,  0.07,  28.0,  0.00,  0.02,   6.0, t)
+                    LerpPart(character, "head",          0.10, -0.22,  12.0,  0.04, -0.27,   0.0, t)
+                    LerpPart(character, "left_gauntlet", 0.44,  0.26,  16.0, -0.34,  0.02, -52.0, t)
+                    LerpPart(character, "left_leg",     -0.30,  0.32,  34.0, -0.22,  0.34,  12.0, t)
+                    LerpPart(character, "right_leg",     0.24,  0.32, -26.0,  0.22,  0.34, -12.0, t)
                 end
 
                 if f == 1 then
@@ -793,6 +864,7 @@ MOVE LIST:
                 elseif f == 8 then
                     player:SetVelocityPct(dir * METEOR_DIVE_VEL_X_PCT, METEOR_DIVE_VEL_Y_PCT)
                     character:SpawnAfterimage(255, 110, 35)
+                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_punch_burst", x_offset_pct = 0.04, y_offset_pct = 0.02, rotation = 55, scale = 1.15, lifetime = 0.20, color = { 255, 145, 40 } })
                 elseif f >= 9 and f <= 18 and (character.CustomData["meteor_landed"] or 0) == 0 then
                     character:SpawnAfterimage(255, 130, 40)
                     if player.IsGrounded or f == 17 then
@@ -806,7 +878,7 @@ MOVE LIST:
                         })
                         TriggerScreenShake(14, 18, 16)
                         SpawnVFX(player, { preset = "Explosion", x_offset_pct = 0.04, y_offset_pct = 0.06, scale = 1.35, color = { 255, 135, 35 } })
-                        SpawnVFX(player, { preset = "Shockwave", x_offset_pct = 0.04, y_offset_pct = 0.06, scale = 1.50, color = { 255, 195, 65 } })
+                        SpawnVFX(player, { preset = "Shockwave", shader = "brawler_meteor_impact", x_offset_pct = 0.04, y_offset_pct = 0.05, scale = 1.65, lifetime = 0.34, color = { 255, 160, 45 } })
                         SpawnVFX(player, { preset = "Dust", scale = 1.4 })
                     end
                 end
