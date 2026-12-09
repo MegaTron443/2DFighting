@@ -29,6 +29,7 @@ public class SceneLayer : IDisposable
 
     public bool LoadTexture(string relativeOrFullPath)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return false;
         UnloadTexture();
 
         string? resolved = _modManager?.ResolveFile(relativeOrFullPath)

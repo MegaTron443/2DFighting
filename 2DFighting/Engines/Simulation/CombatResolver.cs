@@ -188,7 +188,7 @@ public class CombatResolver
 
         attacker.AssistHasHit = true;
 
-        if (!PhysicsEngine.IsHeadlessThread)
+        if (!PhysicsEngine.IsPresentationSuppressed)
         {
             _matchManager.AddHitstop(LightHitstopDuration);
         }
@@ -246,7 +246,7 @@ public class CombatResolver
         float hitstop = attackSkill.Damage >= HeavyHitstopDamageThreshold
             ? HeavyHitstopDuration
             : LightHitstopDuration;
-        if (!PhysicsEngine.IsHeadlessThread)
+        if (!PhysicsEngine.IsPresentationSuppressed)
         {
             _matchManager.AddHitstop(hitstop);
         }

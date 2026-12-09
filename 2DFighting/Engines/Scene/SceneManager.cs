@@ -138,28 +138,37 @@ public class SceneManager : IDisposable
     public void DrawPlatforms() => CurrentScene?.DrawPlatforms();
     public void DrawForeground(Vector2 cameraTarget) => CurrentScene?.DrawForeground(cameraTarget);
 
-    public void Dispose()
+    public void ClearScene()
     {
         CurrentScene?.Dispose();
         CurrentScene = null;
         SceneLayer.DisposeShared();
     }
 
+    public void Dispose()
+    {
+        ClearScene();
+    }
+
 
     public SceneLayer? AddLayerFromLua(string name, string? texturePath = null, string? shaderId = null, bool isForeground = false)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return null;
         return CurrentScene?.AddLayer(name, texturePath, shaderId ?? "none", isForeground);
     }
 
-    public SceneLayer? GetLayerFromLua(string name) => CurrentScene?.GetLayer(name);
+    public SceneLayer? GetLayerFromLua(string name) =>
+        PhysicsEngine.IsPresentationSuppressed ? null : CurrentScene?.GetLayer(name);
 
     public void SetLayerTextureFromLua(string layerName, string texturePath)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         CurrentScene?.GetLayer(layerName)?.LoadTexture(texturePath);
     }
 
     public void SetLayerShaderFromLua(string layerName, string shaderId)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         var layer = CurrentScene?.GetLayer(layerName);
         if (layer != null)
             layer.Material.ShaderId = string.IsNullOrEmpty(shaderId) ? "none" : shaderId;
@@ -167,21 +176,25 @@ public class SceneManager : IDisposable
 
     public void SetLayerFloatFromLua(string layerName, string uniform, float value)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         CurrentScene?.GetLayer(layerName)?.Material.SetFloat(uniform, value);
     }
 
     public void SetLayerVec2FromLua(string layerName, string uniform, float x, float y)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         CurrentScene?.GetLayer(layerName)?.Material.SetVec2(uniform, x, y);
     }
 
     public void SetLayerColorFromLua(string layerName, string uniform, float r, float g, float b)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         CurrentScene?.GetLayer(layerName)?.Material.SetColor(uniform, r, g, b);
     }
 
     public void SetLayerTintFromLua(string layerName, int r, int g, int b, int a)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         var layer = CurrentScene?.GetLayer(layerName);
         if (layer != null)
             layer.Tint = new Color((byte)r, (byte)g, (byte)b, (byte)a);

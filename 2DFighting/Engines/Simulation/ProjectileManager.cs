@@ -118,7 +118,7 @@ public class ProjectileManager
                 }
                 else
                 {
-                    if (!PhysicsEngine.IsHeadlessThread)
+                    if (!PhysicsEngine.IsPresentationSuppressed)
                     {
                         matchManager.AddHitstop(CombatResolver.LightHitstopDuration);
                     }

@@ -8,6 +8,7 @@ using Raylib_cs;
 public static class CharacterLoader
 {
     private static readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
+    public static int LoadedTextureCount => _textureCache.Count;
 
     private static readonly string[] ForwardedGlobals =
     {
@@ -21,6 +22,9 @@ public static class CharacterLoader
 
     public static Texture2D GetOrLoadSpriteSheet(string fullPath)
     {
+        if (PhysicsEngine.IsPresentationSuppressed)
+            return default;
+
         if (_textureCache.TryGetValue(fullPath, out Texture2D cached))
             return cached;
 
@@ -99,7 +103,7 @@ public static class CharacterLoader
         character.Description = string.IsNullOrWhiteSpace(desc) ? "No description provided." : desc.Trim();
         character.OnPassive = t.Get("on_passive");
 
-        bool headless = skipGpuAssets || PhysicsEngine.IsHeadlessThread;
+        bool headless = skipGpuAssets || PhysicsEngine.IsPresentationSuppressed;
         ParsePhysics(character, t.Get("physics").Table);
         ParseRendering(character, t.Get("rendering").Table, modManager, headless);
         ParseAnimations(character, t.Get("animations").Table);

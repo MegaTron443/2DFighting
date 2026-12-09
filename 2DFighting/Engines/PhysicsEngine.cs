@@ -55,6 +55,11 @@ public class PhysicsEngine
         IsHeadlessThread = instance != null;
     }
 
+    public static bool IsPresentationSuppressed =>
+        IsHeadlessThread ||
+        SuppressPresentation ||
+        (IsTrainingMode && GameState.CurrentState == State.Playing);
+
     // --- Static Compatibility Facade (Lua / Legacy Callers) ---
     public static bool IsTrainingMode
     {
@@ -226,62 +231,80 @@ public class PhysicsEngine
         if (data.Player1?.CurrentCharacter == null || data.Player2?.CurrentCharacter == null) return;
 
         bool isLobby = GameState.CurrentState == State.MainMenu;
+        bool isTrainingTick = !isLobby && Match.IsTrainingMode;
         float dt = Timer.FixedDeltaTime;
         Player p1 = data.Player1;
         Player p2 = data.Player2;
 
-        if (!isLobby && Match.TickRoundTransition(data, Projectiles, dt))
-            return;
+        bool prevSuppress = SuppressPresentation;
+        if (isTrainingTick)
+            SuppressPresentation = true;
 
-        if (!Match.IsTrainingMode)
+        try
         {
-            data.SoundHandler?.UpdateTick(dt);
+            if (!isLobby && Match.TickRoundTransition(data, Projectiles, dt))
+                return;
+
+            if (!isTrainingTick)
+            {
+                data.SoundHandler?.UpdateTick(dt);
+                _services?.PostFXManager.UpdateTick(dt);
+            }
+
+            if (Match.TickHitstop(p1, p2, dt))
+                return;
+
+            p1.SavePreviousState();
+            p2.SavePreviousState();
+
+            p1.Update(dt);
+            p2.Update(dt);
+
+            if (!isTrainingTick)
+            {
+                TryPlaySkillStartSound(data, p1);
+                TryPlaySkillStartSound(data, p2);
+            }
+
+            ClampPlayer(p1, allowExtendedBounds: isLobby);
+            ClampPlayer(p2, allowExtendedBounds: false);
+
+            ResolvePushback(p1, p2);
+
+            if (isLobby)
+            {
+                UpdateLobbyPlayerFacing(p1);
+            }
+            else
+            {
+                UpdateAutoFacing(p1, p2);
+            }
+            UpdateAutoFacing(p2, p1);
+
+            Combat.ResolveSimultaneousHits(data, p1, p2);
+
+            Projectiles.Update(dt, Match);
+            if (!isTrainingTick)
+            {
+                _services?.VFXManager.Update(dt);
+            }
+
+            if (!p1.IsInHitstun) p2.ComboCount = 0;
+            if (!p2.IsInHitstun) p1.ComboCount = 0;
+
+            if (isLobby)
+            {
+                UpdateLobbyAutoRegen(data, p1, p2);
+            }
+            else
+            {
+                Match.TickRoundTimer(dt);
+                Match.CheckRoundEndCondition(data, p1, p2);
+            }
         }
-        _services?.PostFXManager.UpdateTick(dt);
-
-        if (Match.TickHitstop(p1, p2, dt))
-            return;
-
-        p1.SavePreviousState();
-        p2.SavePreviousState();
-
-        p1.Update(dt);
-        p2.Update(dt);
-
-        TryPlaySkillStartSound(data, p1);
-        TryPlaySkillStartSound(data, p2);
-
-        ClampPlayer(p1, allowExtendedBounds: isLobby);
-        ClampPlayer(p2, allowExtendedBounds: false);
-
-        ResolvePushback(p1, p2);
-
-        if (isLobby)
+        finally
         {
-            UpdateLobbyPlayerFacing(p1);
-        }
-        else
-        {
-            UpdateAutoFacing(p1, p2);
-        }
-        UpdateAutoFacing(p2, p1);
-
-        Combat.ResolveSimultaneousHits(data, p1, p2);
-
-        Projectiles.Update(dt, Match);
-        _services?.VFXManager.Update(dt);
-
-        if (!p1.IsInHitstun) p2.ComboCount = 0;
-        if (!p2.IsInHitstun) p1.ComboCount = 0;
-
-        if (isLobby)
-        {
-            UpdateLobbyAutoRegen(data, p1, p2);
-        }
-        else
-        {
-            Match.TickRoundTimer(dt);
-            Match.CheckRoundEndCondition(data, p1, p2);
+            SuppressPresentation = prevSuppress;
         }
     }
 

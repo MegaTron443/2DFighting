@@ -97,6 +97,9 @@ public class EngineServices
 
     public void EnsureMatchSoundHandler()
     {
+        if (Match.IsTrainingMode)
+            return;
+
         if (GameState.IsLiveArena && Sound == null &&
             Player1?.CurrentCharacter != null && Player2?.CurrentCharacter != null)
         {
@@ -180,6 +183,7 @@ public class EngineServices
             return;
 
         Match.IsTrainingMode = false;
+        ShaderManager.ResumeFromLogicOnlyMode();
         SceneManager.LoadLobbyScene();
 
         string[] fighters = FilteredFighters;
@@ -229,6 +233,15 @@ public class EngineServices
         IsLobbySession = true;
     }
 
+    private void SuspendPresentationForTraining()
+    {
+        SceneManager.ClearScene();
+        PostFXManager.Dispose();
+        VFXManager.Dispose();
+        Projectile.UnloadAllSprites();
+        ShaderManager.SuspendForLogicOnlyMode();
+    }
+
     public void StartMatchFromLobby(
         bool p1AI,
         bool p2AI,
@@ -239,10 +252,18 @@ public class EngineServices
         string matchMode = "1v1_Local")
     {
         OnlineSession.Disconnect();
-        DisposeMatchSession(unloadTextures: false);
+        DisposeMatchSession(unloadTextures: isTrainingMode);
         Match.IsTrainingMode = isTrainingMode;
         Match.CurrentMatchMode = string.IsNullOrWhiteSpace(matchMode) ? "1v1_Local" : matchMode;
-        SceneManager.LoadMatchScene();
+        if (isTrainingMode)
+        {
+            SuspendPresentationForTraining();
+        }
+        else
+        {
+            ShaderManager.ResumeFromLogicOnlyMode();
+            SceneManager.LoadMatchScene();
+        }
 
         int sw = PhysicsEngine.LogicalWidth;
         Vector2 spawnP1 = new Vector2(sw * 0.15f, PhysicsEngine.GroundY * 0.9f);
@@ -254,14 +275,17 @@ public class EngineServices
         p2.SetOpponent(p1);
 
         if (!string.IsNullOrEmpty(p1CharId))
-            p1.ChangeCharacter(Lua.CreateCharacter(p1CharId, slot: 0));
+            p1.ChangeCharacter(Lua.CreateCharacter(p1CharId, slot: 0, skipGpuAssets: isTrainingMode));
 
         if (!string.IsNullOrEmpty(p2CharId))
-            p2.ChangeCharacter(Lua.CreateCharacter(p2CharId, slot: 1));
+            p2.ChangeCharacter(Lua.CreateCharacter(p2CharId, slot: 1, skipGpuAssets: isTrainingMode));
 
         Player1 = p1;
         Player2 = p2;
-        PruneUnusedCharacterSpriteSheets();
+        if (!isTrainingMode)
+        {
+            PruneUnusedCharacterSpriteSheets();
+        }
 
         if (startImmediately)
         {
@@ -279,6 +303,7 @@ public class EngineServices
         OnlineSession.Disconnect();
         DisposeMatchSession(unloadTextures: false);
         Match.IsTrainingMode = false;
+        ShaderManager.ResumeFromLogicOnlyMode();
         Match.CurrentMatchMode = string.IsNullOrWhiteSpace(matchMode) ? "1v1_Online" : matchMode;
         SceneManager.LoadMatchScene();
 
@@ -377,6 +402,7 @@ public class EngineServices
             return;
 
         Match.IsTrainingMode = false;
+        ShaderManager.ResumeFromLogicOnlyMode();
         SceneManager.LoadMatchScene();
         Match.ResetMatch(Player1, Player2, Projectiles, Identity, matchSeed);
         Match.Telemetry.SetSlotIdentity(localSlot, Identity.SteamId, Identity.DisplayName);
@@ -457,6 +483,7 @@ public class EngineServices
         SceneManager.Dispose();
         ShaderManager.Dispose();
         SharedTextures.Dispose();
+        Projectile.UnloadAllSprites();
         Character.UnloadAllSpriteSheets();
         Sound?.Dispose();
         Sound = null;

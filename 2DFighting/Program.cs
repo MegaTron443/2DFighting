@@ -85,7 +85,7 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
 
     float alpha = services.Timer.Alpha;
 
-    if (isLiveArena)
+    if (isLiveArena && !isTraining)
     {
         if (GameState.CurrentState == State.MainMenu)
         {
@@ -97,7 +97,10 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
         }
     }
 
-    services.ShaderManager.BeginFrame();
+    if (!isTraining)
+    {
+        services.ShaderManager.BeginFrame();
+    }
 
     bool usePostFx = isLiveArena && !isTraining && services.PostFXManager.HasActiveEffects;
     if (usePostFx)
@@ -108,9 +111,9 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
     }
 
     Raylib.BeginDrawing();
-    Raylib.ClearBackground(Color.RAYWHITE);
+    Raylib.ClearBackground(isTraining ? new Color(14, 16, 22, 255) : Color.RAYWHITE);
 
-    if (isLiveArena)
+    if (isLiveArena && !isTraining)
     {
         if (usePostFx)
         {
@@ -119,16 +122,14 @@ while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
         else
         {
             DrawArenaScene(p1!, p2!, services.Projectiles, data, alpha);
-            if (isTraining)
-            {
-                string trainText = $"Episodes Learned: {MacroTacticalModel.SharedInstance.EpisodesTrained}";
-                Raylib.DrawText(trainText, 20, Raylib.GetScreenHeight() - 40, 22, Color.DARKGREEN);
-            }
         }
     }
 
     services.GUIEngine.Draw(data);
-    services.ShaderManager.EndShader();
+    if (!isTraining)
+    {
+        services.ShaderManager.EndShader();
+    }
     Raylib.EndDrawing();
 }
 

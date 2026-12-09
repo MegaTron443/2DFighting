@@ -133,6 +133,7 @@ public class LuaEngine
 
             ScriptRuntime.Globals["Log"] = (Action<DynValue>)(msg =>
             {
+                if (PhysicsEngine.IsPresentationSuppressed) return;
                 DiagnosticsLogger.LogSilentIssueOnce(
                     $"lua_log_{Guid.NewGuid()}",
                     msg.ToPrintString(),
@@ -149,7 +150,11 @@ public class LuaEngine
             ScriptRuntime.Globals["TriggerImpactFrame"] = (Action<int, int>)_services!.PostFXManager.TriggerImpactFrameFromLua;
             ScriptRuntime.Globals["TriggerPaletteShift"] = (Action<float, float, float, float, int, float>)_services!.PostFXManager.TriggerPaletteShiftFromLua;
             ScriptRuntime.Globals["TriggerGravityPinch"] = (Action<float, int, float, float, float>)_services!.PostFXManager.TriggerGravityPinchFromLua;
-            ScriptRuntime.Globals["SetHitstop"] = (Action<float>)(frames => PhysicsEngine.HitstopTimer = MathF.Max(PhysicsEngine.HitstopTimer, frames * Timer.FixedDeltaTime));
+            ScriptRuntime.Globals["SetHitstop"] = (Action<float>)(frames =>
+            {
+                if (!PhysicsEngine.IsPresentationSuppressed)
+                    PhysicsEngine.HitstopTimer = MathF.Max(PhysicsEngine.HitstopTimer, frames * Timer.FixedDeltaTime);
+            });
 
             ScriptRuntime.Globals["SpawnVFX"] = (Action<Player, Table>)_services!.VFXManager.SpawnFromLua;
 
@@ -359,12 +364,14 @@ public class LuaEngine
             throw new ScriptRuntimeException("Module loading is disabled in the Lua sandbox.");
     }
 
-    public Character CreateCharacter(string characterId, int slot = 0)
+    public Character CreateCharacter(string characterId, int slot = 0, bool skipGpuAssets = false)
     {
+        bool skipGpu = skipGpuAssets || PhysicsEngine.IsPresentationSuppressed;
         string cacheKey = $"{characterId}_{slot}";
         if (_characterCache.TryGetValue(cacheKey, out Character? cached))
         {
-            cached.EnsureTexturesLoaded();
+            if (!skipGpu)
+                cached.EnsureTexturesLoaded();
             cached.ResetCombatState();
             return cached;
         }
@@ -375,7 +382,7 @@ public class LuaEngine
         if (!File.Exists(resolvedPath))
             throw new FileNotFoundException($"Character script '{characterId}.lua' not found.");
 
-        var character = new Character(resolvedPath, ScriptRuntime, _modManager);
+        var character = new Character(resolvedPath, ScriptRuntime, _modManager, skipGpuAssets: skipGpu);
         _characterCache[cacheKey] = character;
         return character;
     }

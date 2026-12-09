@@ -12,6 +12,7 @@ public class Projectile
 
     public static Texture2D? LoadSprite(string? path)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return null;
         if (string.IsNullOrWhiteSpace(path)) return null;
 
         if (_spriteCache.TryGetValue(path, out Texture2D cached))
@@ -28,6 +29,16 @@ public class Projectile
         Raylib.SetTextureFilter(tex, TextureFilter.TEXTURE_FILTER_BILINEAR);
         _spriteCache[path] = tex;
         return tex;
+    }
+
+    public static void UnloadAllSprites()
+    {
+        foreach (var tex in _spriteCache.Values)
+        {
+            if (tex.id > 0)
+                Raylib.UnloadTexture(tex);
+        }
+        _spriteCache.Clear();
     }
 
     public Player Owner { get; }
@@ -326,6 +337,7 @@ public static class ProjectileFactory
         }
 
         string? spritePath = config.Get("sprite_sheet").String ?? config.Get("sprite").String;
+        bool suppressPresentation = PhysicsEngine.IsPresentationSuppressed;
 
         var proj = new Projectile(owner, target, spawnPos, vel)
         {
@@ -341,13 +353,13 @@ public static class ProjectileFactory
             FillColor = fill,
             SpinSpeed = (float)(config.Get("spin_speed").CastToNumber() ?? 0.0),
             SpritePath = spritePath,
-            SpriteTexture = Projectile.LoadSprite(spritePath),
+            SpriteTexture = suppressPresentation ? null : Projectile.LoadSprite(spritePath),
             Trajectory = config.Get("trajectory"),
             OnHit = config.Get("on_hit")
         };
 
         string? shaderId = config.Get("shader").String;
-        if (!string.IsNullOrEmpty(shaderId))
+        if (!suppressPresentation && !string.IsNullOrEmpty(shaderId))
         {
             proj.Material.ShaderId = shaderId;
             proj.Material.SetColor("u_AccentColor", fill.r, fill.g, fill.b);

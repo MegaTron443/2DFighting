@@ -80,13 +80,13 @@ public class MatchManager
             {
                 if (IsTrainingMode)
                 {
-                    if (!Telemetry.HasRecordedCurrentMatch && !PhysicsEngine.SuppressPresentation)
+                    if (!Telemetry.HasRecordedCurrentMatch && !PhysicsEngine.IsHeadlessThread)
                     {
                         _services?.LeaderboardDatabase.RecordMatch(Telemetry.FinalizeMatch(p1, p2));
                     }
                     string[] roster = data.Services?.AvailableFighters ?? _services?.AvailableFighters ?? EngineServices.DefaultFighters;
-                    p1.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 0));
-                    p2.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 1));
+                    p1.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 0, skipGpuAssets: true));
+                    p2.ChangeCharacter(data.LuaEngine.CreateCharacter(roster[Rng.NextInt(roster.Length)], slot: 1, skipGpuAssets: true));
                     ResetMatch(p1, p2, projectiles);
                 }
                 else
@@ -143,7 +143,7 @@ public class MatchManager
         bool p2Dead = !p2.IsTeamAlive;
         bool timeOut = RoundTimer <= 0f;
 
-        if (!PhysicsEngine.SuppressPresentation)
+        if (!PhysicsEngine.IsPresentationSuppressed)
         {
             if (p1Dead) data.SoundHandler?.PlaySound(p1, SoundType.Death);
             else if (p2Dead) data.SoundHandler?.PlaySound(p2, SoundType.Death);
@@ -221,7 +221,7 @@ public class MatchManager
         RoundAnnouncement = "";
         p1.ResetState(faceRight: true);
         p2.ResetState(faceRight: false);
-        if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation && _services != null)
+        if (!PhysicsEngine.IsPresentationSuppressed && !IsTrainingMode && _services != null)
         {
             _services.PostFXManager.ResetAll();
             _services.VFXManager.Clear();

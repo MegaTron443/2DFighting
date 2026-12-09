@@ -89,7 +89,7 @@ public class CharacterRenderer
         if (resolved != null && System.IO.File.Exists(resolved))
         {
             part.TexturePath = resolved;
-            if (!PhysicsEngine.IsHeadlessThread)
+            if (!PhysicsEngine.IsPresentationSuppressed)
             {
                 part.Texture = CharacterLoader.GetOrLoadSpriteSheet(resolved);
             }
@@ -111,6 +111,9 @@ public class CharacterRenderer
 
     public void EnsureTexturesLoaded()
     {
+        if (PhysicsEngine.IsPresentationSuppressed)
+            return;
+
         if (!string.IsNullOrEmpty(SpriteSheetPath))
             SpriteSheet = CharacterLoader.GetOrLoadSpriteSheet(SpriteSheetPath);
 

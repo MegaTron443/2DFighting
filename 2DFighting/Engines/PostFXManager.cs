@@ -28,6 +28,7 @@ public class PostFXManager : IDisposable
     private bool _hasCapturedFrame = false;
 
     public bool HasActiveEffects =>
+        !PhysicsEngine.IsPresentationSuppressed &&
         !PhysicsEngine.IsTrainingMode &&
         (GameState.IsLiveArena ||
          _impactFramesRemaining > 0 ||
@@ -133,7 +134,7 @@ public class PostFXManager : IDisposable
 
     public void UpdateTick(float dt)
     {
-        if (PhysicsEngine.IsTrainingMode) return;
+        if (PhysicsEngine.IsPresentationSuppressed || PhysicsEngine.IsTrainingMode) return;
         if (!HasActiveEffects && !_activePasses.ContainsKey(BuiltInShaders.PostFxCosmicId)) return;
 
         var pass = GetOrCreateDefaultPass();
@@ -209,7 +210,7 @@ public class PostFXManager : IDisposable
 
     public void BeginSceneCapture()
     {
-        if (!HasActiveEffects)
+        if (PhysicsEngine.IsPresentationSuppressed || !HasActiveEffects)
         {
             _hasCapturedFrame = false;
             return;
@@ -293,6 +294,7 @@ public class PostFXManager : IDisposable
 
     public void EnablePassFromLua(string shaderId, int priority = 0)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         _shaders.LoadOrGet(shaderId);
         if (shaderId.Equals(BuiltInShaders.PostFxCosmicId, StringComparison.OrdinalIgnoreCase))
         {
@@ -309,6 +311,7 @@ public class PostFXManager : IDisposable
 
     public void DisablePassFromLua(string shaderId)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         if (_activePasses.Remove(shaderId))
         {
             if (shaderId.Equals(BuiltInShaders.PostFxCosmicId, StringComparison.OrdinalIgnoreCase))
@@ -320,6 +323,7 @@ public class PostFXManager : IDisposable
 
     public void SetUniformFloatFromLua(string shaderId, string uniformName, float value)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         if (!_activePasses.TryGetValue(shaderId, out var pass))
         {
             EnablePassFromLua(shaderId);
@@ -330,6 +334,7 @@ public class PostFXManager : IDisposable
 
     public void SetUniformVec2FromLua(string shaderId, string uniformName, float x, float y)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         if (!_activePasses.TryGetValue(shaderId, out var pass))
         {
             EnablePassFromLua(shaderId);
@@ -340,6 +345,7 @@ public class PostFXManager : IDisposable
 
     public void SetUniformColorFromLua(string shaderId, string uniformName, float r, float g, float b)
     {
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         if (!_activePasses.TryGetValue(shaderId, out var pass))
         {
             EnablePassFromLua(shaderId);
@@ -350,7 +356,7 @@ public class PostFXManager : IDisposable
 
     public void TriggerScreenShakeFromLua(float xPixels, float yPixels, int durationFrames = 10)
     {
-        if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         GetOrCreateDefaultPass();
         float sw = Math.Max(1f, Raylib.GetScreenWidth());
         float sh = Math.Max(1f, Raylib.GetScreenHeight());
@@ -362,7 +368,7 @@ public class PostFXManager : IDisposable
 
     public void TriggerImpactFrameFromLua(int frameCount = 5, int mode = 1)
     {
-        if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         GetOrCreateDefaultPass();
         _impactFramesRemaining = Math.Max(_impactFramesRemaining, frameCount);
         _impactMode = mode; // 1 = Monochrome Black/White, 2 = Inverted Void
@@ -370,7 +376,7 @@ public class PostFXManager : IDisposable
 
     public void TriggerPaletteShiftFromLua(float r, float g, float b, float intensity = 0.85f, int holdFrames = 10, float fadeOutSeconds = 0.45f)
     {
-        if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         GetOrCreateDefaultPass();
         if (r > 1f || g > 1f || b > 1f)
             _paletteTint = new Vector3(r / 255f, g / 255f, b / 255f);
@@ -384,7 +390,7 @@ public class PostFXManager : IDisposable
 
     public void TriggerGravityPinchFromLua(float pinchAmount = 0.45f, int holdFrames = 8, float fadeOutSeconds = 0.35f, float centerX = 0.5f, float centerY = 0.5f)
     {
-        if (PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation) return;
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         GetOrCreateDefaultPass();
         _pinchAmount = Math.Clamp(pinchAmount, -0.8f, 0.85f);
         _pinchHoldFrames = Math.Max(_pinchHoldFrames, holdFrames);

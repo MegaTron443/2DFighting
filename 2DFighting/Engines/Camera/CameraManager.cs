@@ -197,7 +197,7 @@ public class CameraManager
 
     public void TriggerFocusFromLua(float x, float y, float zoom, float durationSec)
     {
-        if (PhysicsEngine.SuppressPresentation) return;
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         _overrideTarget = new Vector2(x, y);
         _overrideZoom = Math.Clamp(zoom, Config.MinZoom, Config.MaxZoom);
         _overrideTimer = durationSec;
@@ -205,7 +205,7 @@ public class CameraManager
 
     public void ClearFocusFromLua()
     {
-        if (PhysicsEngine.SuppressPresentation) return;
+        if (PhysicsEngine.IsPresentationSuppressed) return;
         ClearOverride();
     }
 

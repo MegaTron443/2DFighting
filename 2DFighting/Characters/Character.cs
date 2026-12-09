@@ -102,9 +102,9 @@ public class Character
     {
     }
 
-    public Character(string luaFilePath, Script script, ModManager modManager)
+    public Character(string luaFilePath, Script script, ModManager modManager, bool skipGpuAssets = false)
     {
-        CharacterLoader.LoadFromLua(this, luaFilePath, script, modManager);
+        CharacterLoader.LoadFromLua(this, luaFilePath, script, modManager, skipGpuAssets: skipGpuAssets);
     }
 
     public static Character CreateHeadless(string luaFilePath, Script script, ModManager modManager)
@@ -132,7 +132,7 @@ public class Character
     public void SetShaderFloat(string uniform, float val) => Renderer.SetShaderFloat(uniform, val);
     public void SpawnAfterimage(float r = 165f, float g = 50f, float b = 255f)
     {
-        if (!PhysicsEngine.IsHeadlessThread)
+        if (!PhysicsEngine.IsPresentationSuppressed)
             Afterimages.RequestAfterimage(r, g, b);
     }
     public void SetPartShaderVec2(string partName, string uniform, float x, float y) =>
@@ -181,7 +181,7 @@ public class Character
             Afterimages.StopEmission();
         }
 
-        if (!PhysicsEngine.IsHeadlessThread)
+        if (!PhysicsEngine.IsPresentationSuppressed)
         {
             UpdateAnimationState(p);
             Animator.Update(dt, Animations);

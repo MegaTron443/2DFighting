@@ -20,6 +20,8 @@ public class ShaderManager
 
     public string? CurrentShaderId => _currentShaderId;
     public int FrameUniformUploadCount => _frameUniformUploadCount;
+    public bool IsSuspended { get; private set; }
+    public int LoadedShaderCount => _shaders.Count;
     private readonly ModManager _modManager;
     private readonly CameraManager _cameraManager;
 
@@ -31,6 +33,9 @@ public class ShaderManager
 
     public void BeginFrame()
     {
+        if (IsSuspended || PhysicsEngine.IsPresentationSuppressed)
+            return;
+
         _frameIndex++;
         _frameTime = (float)Raylib.GetTime();
         _frameResolution = new Vector2(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
@@ -40,6 +45,12 @@ public class ShaderManager
 
     public bool BeginShader(string shaderId, out Shader shader)
     {
+        if (IsSuspended || PhysicsEngine.IsPresentationSuppressed)
+        {
+            shader = default;
+            return false;
+        }
+
         if (!TryGetShader(shaderId, out shader))
         {
             EndShader();
@@ -89,11 +100,30 @@ public class ShaderManager
     public void Initialize()
     {
         Dispose();
+        if (IsSuspended || PhysicsEngine.IsHeadlessThread)
+            return;
         RegisterBuiltInShaders();
+    }
+
+    public void SuspendForLogicOnlyMode()
+    {
+        IsSuspended = true;
+        Dispose();
+    }
+
+    public void ResumeFromLogicOnlyMode()
+    {
+        if (!IsSuspended && _shaders.Count > 0)
+            return;
+        IsSuspended = false;
+        Initialize();
     }
 
     public Shader LoadOrGet(string id, string? fragRelativePath = null, string? vertRelativePath = null)
     {
+        if (IsSuspended || PhysicsEngine.IsPresentationSuppressed)
+            return default;
+
         if (_shaders.TryGetValue(id, out Shader existing))
             return existing;
 
@@ -123,6 +153,12 @@ public class ShaderManager
 
     public bool TryGetShader(string id, out Shader shader)
     {
+        if (IsSuspended || PhysicsEngine.IsPresentationSuppressed)
+        {
+            shader = default;
+            return false;
+        }
+
         if (string.IsNullOrEmpty(id) || id.Equals("none", StringComparison.OrdinalIgnoreCase))
         {
             shader = default;
