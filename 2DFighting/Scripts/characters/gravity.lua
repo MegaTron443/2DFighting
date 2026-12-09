@@ -45,6 +45,31 @@ local function PlaySkillSfx(player, entry, overrides)
     PlaySound(player, payload)
 end
 
+local function Clamp(v, lo, hi)
+    if v < lo then return lo end
+    if v > hi then return hi end
+    return v
+end
+
+local function Lerp(a, b, t)
+    return a + (b - a) * Clamp(t, 0.0, 1.0)
+end
+
+local function SmoothStep(t)
+    t = Clamp(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+end
+
+local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
+    local s = SmoothStep(t)
+    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
+end
+
+local function AnchorSwords(character)
+    character:SetPartOffset("sword",   0.62, 0.16, -62.0)
+    character:SetPartOffset("sword_2", 0.62, 0.16, -62.0)
+end
+
 local COUNTER_UPFLING_Y_PCT     = -0.88
 local COUNTER_SLAM_VEL_Y_PCT    = 1.65
 local AIR_PULL_SLAM_VEL_Y_PCT   = 1.55
@@ -91,6 +116,7 @@ end
 
 local function SetStance(character, stance)
     character.CustomData["stance"] = stance
+    character:SetShaderFloat("u_Stance", stance)
 
     local sNormal  = character.Skills["Normal_Slash"]
     local sUpper   = character.Skills["Gravity_Upper"]
@@ -103,8 +129,13 @@ local function SetStance(character, stance)
         character.GravityPct   = 1.50
         character:SetPartVisible("sword", true)
         character:SetPartVisible("sword_2", true)
-        character:SetPartShaderColor("sword",   "u_GlowColor", 195, 110, 255)
-        character:SetPartShaderColor("sword_2", "u_GlowColor", 195, 110, 255)
+        character:SetPartShaderColor("sword",     "u_GlowColor", 195, 110, 255)
+        character:SetPartShaderColor("sword_2",   "u_GlowColor", 195, 110, 255)
+        character:SetPartShaderColor("head",      "u_GlowColor", 175, 95,  255)
+        character:SetPartShaderColor("body",      "u_GlowColor", 190, 105, 255)
+        character:SetPartShaderColor("hat",       "u_GlowColor", 190, 105, 255)
+        character:SetPartShaderColor("left_leg",  "u_GlowColor", 190, 105, 255)
+        character:SetPartShaderColor("right_leg", "u_GlowColor", 190, 105, 255)
 
         ApplySkillStats(sNormal, {
             clip = "Heavy_Overhead", damage = 26, startup = 13, active = 5, recovery = 12,
@@ -119,7 +150,7 @@ local function SetStance(character, stance)
             hitstun = 0.38, cooldown = 1.80, hb = { 0.45, -0.08, 2.20, 0.82 }
         })
         ApplySkillStats(sCounter, {
-            clip = "Heavy_Overhead", damage = 0, startup = 2, active = 22, recovery = 10,
+            clip = "Anchor_Parry", damage = 0, startup = 2, active = 22, recovery = 10,
             hitstun = 0.70, cooldown = 2.40, hb = { 0.0, 0.0, 0.0, 0.0 }
         })
         ApplySkillStats(sUlt, {
@@ -131,7 +162,12 @@ local function SetStance(character, stance)
         character.GravityPct   = 0.92
         character:SetPartVisible("sword", true)
         character:SetPartVisible("sword_2", false)
-        character:SetPartShaderColor("sword", "u_GlowColor", 130, 225, 255)
+        character:SetPartShaderColor("sword",     "u_GlowColor", 130, 225, 255)
+        character:SetPartShaderColor("head",      "u_GlowColor", 115, 230, 255)
+        character:SetPartShaderColor("body",      "u_GlowColor", 120, 225, 255)
+        character:SetPartShaderColor("hat",       "u_GlowColor", 120, 225, 255)
+        character:SetPartShaderColor("left_leg",  "u_GlowColor", 120, 225, 255)
+        character:SetPartShaderColor("right_leg", "u_GlowColor", 120, 225, 255)
 
         ApplySkillStats(sNormal, {
             clip = "Light_Slash", damage = 11, startup = 5, active = 3, recovery = 6,
@@ -196,93 +232,93 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
 
         parts = {
             left_leg = {
-                sprite_sheet = "Assets/Characters/gravity/left_leg.png",
-                shader       = "gravity_ink",
-                z_order      = 1,
-                x_offset_pct = -0.24,
-                y_offset_pct = 0.34,
-                width_pct    = 0.30,
-                height_pct   = 0.31,
-                rotation     = 10,
+                sprite_sheet    = "Assets/Characters/gravity/left_leg.png",
+                shader          = "gravity_ink",
+                z_order         = 1,
+                x_offset_pct    = -0.24,
+                y_offset_pct    = 0.34,
+                width_pct       = 0.30,
+                height_pct      = 0.31,
+                rotation        = 10,
                 color           = { 42, 46, 62 },
                 secondary_color = { 18, 20, 30 },
                 glow_color      = { 255, 175, 70 }
             },
             right_leg = {
-                sprite_sheet = "Assets/Characters/gravity/right_leg.png",
-                shader       = "gravity_ink",
-                z_order      = 1,
-                x_offset_pct = 0.24,
-                y_offset_pct = 0.34,
-                width_pct    = 0.30,
-                height_pct   = 0.31,
-                rotation     = -10,
+                sprite_sheet    = "Assets/Characters/gravity/right_leg.png",
+                shader          = "gravity_ink",
+                z_order         = 1,
+                x_offset_pct    = 0.24,
+                y_offset_pct    = 0.34,
+                width_pct       = 0.30,
+                height_pct      = 0.31,
+                rotation        = -10,
                 color           = { 42, 46, 62 },
                 secondary_color = { 18, 20, 30 },
                 glow_color      = { 255, 175, 70 }
             },
             body = {
-                sprite_sheet = "Assets/Characters/gravity/body.png",
-                shader       = "gravity_ink",
-                z_order      = 2,
-                x_offset_pct = 0.0,
-                y_offset_pct = 0.02,
-                width_pct    = 0.96,
-                height_pct   = 0.43,
-                rotation     = 4,
+                sprite_sheet    = "Assets/Characters/gravity/body.png",
+                shader          = "gravity_ink",
+                z_order         = 2,
+                x_offset_pct    = 0.0,
+                y_offset_pct    = 0.02,
+                width_pct       = 0.96,
+                height_pct      = 0.43,
+                rotation        = 4,
                 color           = { 68, 52, 118 },
                 secondary_color = { 24, 22, 44 },
                 glow_color      = { 255, 185, 75 }
             },
             head = {
-                sprite_sheet = "Assets/Characters/gravity/head.png",
-                shader       = "gravity_ink",
-                z_order      = 3,
-                x_offset_pct = 0.03,
-                y_offset_pct = -0.27,
-                width_pct    = 0.56,
-                height_pct   = 0.18,
-                glow_color      = { 155, 95, 255 }
+                sprite_sheet    = "Assets/Characters/gravity/head.png",
+                shader          = "gravity_ink",
+                z_order         = 3,
+                x_offset_pct    = 0.03,
+                y_offset_pct    = -0.27,
+                width_pct       = 0.56,
+                height_pct      = 0.18,
+                glow_color      = { 175, 95, 255 }
             },
             hat = {
-                sprite_sheet = "Assets/Characters/gravity/hat.png",
-                shader       = "gravity_ink",
-                z_order      = 4,
-                x_offset_pct = 0.02,
-                y_offset_pct = -0.38,
-                width_pct    = 1.55,
-                height_pct   = 0.13,
-                rotation     = -4,
+                sprite_sheet    = "Assets/Characters/gravity/hat.png",
+                shader          = "gravity_ink",
+                z_order         = 4,
+                x_offset_pct    = 0.02,
+                y_offset_pct    = -0.37,
+                width_pct       = 1.52,
+                height_pct      = 0.17,
+                rotation        = -4,
                 color           = { 34, 36, 52 },
                 secondary_color = { 14, 15, 24 },
                 glow_color      = { 255, 190, 85 }
             },
             sword = {
-                sprite_sheet = "Assets/Characters/gravity/sword_1.png",
-                shader       = "gravity_ink",
-                z_order      = 5,
-                is_socket    = true,
-                visible      = true,
-                x_offset_pct = 0.62,
-                y_offset_pct = 0.16,
-                width_pct    = 1.55,
-                height_pct   = 0.62,
-                rotation     = -62,
+                sprite_sheet    = "Assets/Characters/gravity/sword_1.png",
+                shader          = "gravity_ink",
+                z_order         = 5,
+                is_socket       = true,
+                visible         = true,
+                x_offset_pct    = 0.62,
+                y_offset_pct    = 0.16,
+                width_pct       = 1.38,
+                height_pct      = 0.72,
+                rotation        = -62,
                 color           = { 58, 64, 82 },
                 secondary_color = { 20, 22, 32 },
                 glow_color      = { 195, 105, 255 }
             },
             sword_2 = {
-                sprite_sheet = "Assets/Characters/gravity/sword_2.png",
-                shader       = "gravity_ink",
-                z_order      = 6,
-                is_socket    = true,
-                visible      = true,
-                x_offset_pct = 0.62,
-                y_offset_pct = 0.16,
-                width_pct    = 1.55,
-                height_pct   = 0.62,
-                rotation     = -62,
+                sprite_sheet    = "Assets/Characters/gravity/sword_2.png",
+                shader          = "gravity_ink",
+                z_order         = 6,
+                is_socket       = true,
+                visible         = true,
+                x_offset_pct    = 0.62,
+                y_offset_pct    = 0.16,
+                width_pct       = 1.38,
+                height_pct      = 0.72,
+                rotation        = -62,
                 color           = { 180, 75, 255 },
                 glow_color      = { 195, 90, 255 }
             }
@@ -293,51 +329,82 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
         idle = { start_frame = 0, frame_count = 1, speed = 6.0 },
         walk = { start_frame = 0, frame_count = 1, speed = 10.0 },
 
+        -- Heavy Overhead (12 + 3 + 3 + 12 = 30)
         Heavy_Overhead = {
             keyframes = {
-                { frame = 0, duration = 11, afterimage = false, weapon_x = -0.45, weapon_y = -0.48, weapon_angle = -65 },
-                { frame = 0, duration = 2,  afterimage = true,  weapon_x = 0.30,  weapon_y = -0.22, weapon_angle = 20  },
-                { frame = 0, duration = 3,  afterimage = true,  weapon_x = 0.50,  weapon_y = 0.12,  weapon_angle = 88  },
-                { frame = 0, duration = 10, afterimage = false, weapon_x = 0.35,  weapon_y = 0.20,  weapon_angle = 96  }
+                { frame = 0, duration = 12, afterimage = false, weapon_x = -0.42, weapon_y = -0.46, weapon_angle = -64 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.28, weapon_y = -0.20, weapon_angle =  16 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.46, weapon_y =  0.12, weapon_angle =  84 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x =  0.30, weapon_y =  0.18, weapon_angle =  92 }
             }
         },
 
+        -- Light Slash (5 + 3 + 6 = 14)
         Light_Slash = {
             keyframes = {
-                { frame = 0, duration = 4, afterimage = false, weapon_x = -0.20, weapon_y = -0.15, weapon_angle = -25 },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x = 0.42,  weapon_y = 0.05,  weapon_angle = 65  },
-                { frame = 0, duration = 5, afterimage = false, weapon_x = 0.22,  weapon_y = 0.12,  weapon_angle = 78  }
+                { frame = 0, duration = 5, afterimage = false, weapon_x = -0.22, weapon_y = -0.12, weapon_angle = -22 },
+                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.42, weapon_y =  0.04, weapon_angle =  64 },
+                { frame = 0, duration = 6, afterimage = false, weapon_x =  0.18, weapon_y =  0.10, weapon_angle =  74 }
             }
         },
 
+        -- Upper Slash (7 + 3 + 3 + 10 = 23)
         Upper_Slash = {
             keyframes = {
-                { frame = 0, duration = 6, afterimage = false, weapon_x = 0.15,  weapon_y = 0.30,  weapon_angle = 115 },
-                { frame = 0, duration = 2, afterimage = true,  weapon_x = 0.42,  weapon_y = -0.20, weapon_angle = 10  },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x = 0.28,  weapon_y = -0.48, weapon_angle = -50 },
-                { frame = 0, duration = 7, afterimage = false, weapon_x = 0.15,  weapon_y = -0.40, weapon_angle = -35 }
+                { frame = 0, duration = 7,  afterimage = false, weapon_x =  0.14, weapon_y =  0.28, weapon_angle = 108 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.40, weapon_y = -0.18, weapon_angle =  12 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.26, weapon_y = -0.46, weapon_angle = -52 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.14, weapon_y = -0.36, weapon_angle = -36 }
             }
         },
 
+        -- Heavy Execution Stab Thrust (8 + 9 + 16 = 33, horizontal angle total -48°)
         Stab_Thrust = {
             keyframes = {
-                { frame = 0, duration = 5,  afterimage = false, weapon_x = -0.40, weapon_y = 0.04, weapon_angle = 72 },
-                { frame = 0, duration = 10, afterimage = true,  weapon_x = 0.68,  weapon_y = 0.02, weapon_angle = 72 },
-                { frame = 0, duration = 10, afterimage = false, weapon_x = 0.30,  weapon_y = 0.06, weapon_angle = 72 }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.42, weapon_y = 0.04, weapon_angle = 14 },
+                { frame = 0, duration = 9,  afterimage = true,  weapon_x =  0.62, weapon_y = 0.02, weapon_angle = 14 },
+                { frame = 0, duration = 16, afterimage = false, weapon_x =  0.24, weapon_y = 0.06, weapon_angle = 14 }
             }
         },
 
+        -- Light Ground Stab (8 + 18 + 10 = 36, straight downward plunge total +42°)
         Ground_Stab = {
             keyframes = {
-                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.05, weapon_y = -0.35, weapon_angle = 162 },
-                { frame = 0, duration = 14, afterimage = true,  weapon_x = 0.10, weapon_y = 0.38,  weapon_angle = 162 },
-                { frame = 0, duration = 12, afterimage = false, weapon_x = 0.08, weapon_y = 0.22,  weapon_angle = 162 }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.04, weapon_y = -0.34, weapon_angle = 104 },
+                { frame = 0, duration = 18, afterimage = true,  weapon_x =  0.02, weapon_y =  0.34, weapon_angle = 104 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.02, weapon_y =  0.18, weapon_angle = 104 }
+            }
+        },
+
+        -- Heavy Anchor Counter Parry Guard (2 + 22 + 10 = 34)
+        Anchor_Parry = {
+            keyframes = {
+                { frame = 0, duration = 2,  afterimage = false, weapon_x = -0.24, weapon_y = -0.10, weapon_angle = -38 },
+                { frame = 0, duration = 22, afterimage = false, weapon_x = -0.22, weapon_y = -0.12, weapon_angle = -44 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x = -0.08, weapon_y = -0.04, weapon_angle = -18 }
+            }
+        },
+
+        -- Stance Switch Burst Cut (5 + 4 + 7 = 16)
+        Stance_Shift = {
+            keyframes = {
+                { frame = 0, duration = 5, afterimage = false, weapon_x = -0.30, weapon_y = -0.08, weapon_angle = -30 },
+                { frame = 0, duration = 4, afterimage = true,  weapon_x =  0.36, weapon_y =  0.04, weapon_angle =  48 },
+                { frame = 0, duration = 7, afterimage = false, weapon_x =  0.12, weapon_y =  0.06, weapon_angle =  20 }
             }
         }
     },
 
     on_passive = function(player, character, dt)
         if character.CustomData["stance"] == nil then
+            character:SetPartShaderFloat("left_leg",  "u_PartMode", 0.0)
+            character:SetPartShaderFloat("right_leg", "u_PartMode", 0.0)
+            character:SetPartShaderFloat("head",      "u_PartMode", 1.0)
+            character:SetPartShaderFloat("body",      "u_PartMode", 2.0)
+            character:SetPartShaderFloat("hat",       "u_PartMode", 3.0)
+            character:SetPartShaderFloat("sword",     "u_PartMode", 4.0)
+            character:SetPartShaderFloat("sword_2",   "u_PartMode", 5.0)
+
             SetStance(character, 0)
 
             character:SetPartShaderVec2("sword", "u_SingularityUV", 0.21, 0.21)
@@ -364,6 +431,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
         character:SetShaderVec2("u_CharacterPos", player.PosX, player.PosY)
         character:SetShaderVec2("u_CharacterVelocity", player.Velocity.X, player.Velocity.Y)
 
+        local targetArmor = character.IsHyperArmorActive and 1.0 or 0.0
+        local curArmor = character.CustomData["armor_flash"] or 0.0
+        curArmor = curArmor + (targetArmor - curArmor) * math.min(1.0, dt * 24.0)
+        character.CustomData["armor_flash"] = curArmor
+        character:SetShaderFloat("u_ArmorFlash", curArmor)
+
         local targetFlare = (character.ActiveSkill ~= nil) and 1.35 or 0.0
         local curFlare = character.CustomData["flare"] or 0.0
         curFlare = curFlare + (targetFlare - curFlare) * math.min(1.0, dt * 12.0)
@@ -373,39 +446,83 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
         local animT = (character.CustomData["anim_t"] or 0.0) + dt
         character.CustomData["anim_t"] = animT
 
-        local breathe = math.sin(animT * 3.5) * 0.014
-        local speedX = math.abs(player.Velocity.X)
-        local isWalking = player.IsGrounded and speedX > 15.0
-
-        local lean = isWalking and 9.0 or 4.0
-        character:SetPartOffset("body", 0.0, 0.02 + breathe, lean)
-        character:SetPartOffset("head", 0.03, -0.27 + breathe * 1.1, 0.0)
-        character:SetPartOffset("hat",  0.02, -0.38 + breathe * 1.2, isWalking and -8.0 or -4.0)
-
-        if player.IsCrouching then
-            character:SetPartOffset("body",      0.02,  0.04, 14.0)
-            character:SetPartOffset("head",      0.06, -0.25, 0.0)
-            character:SetPartOffset("hat",       0.05, -0.37, -10.0)
-            character:SetPartOffset("left_leg",  -0.30, 0.34, 22.0)
-            character:SetPartOffset("right_leg",  0.30, 0.34, -22.0)
-            if character.ActiveSkill == nil then
-                character:SetPartOffset("sword",   0.55, 0.22, -38.0)
-                character:SetPartOffset("sword_2", 0.55, 0.22, -38.0)
-            end
-        elseif isWalking then
-            local stride = math.sin(animT * 14.0)
-            character:SetPartOffset("left_leg",  -0.18 - stride * 0.18, 0.34, stride * 24.0)
-            character:SetPartOffset("right_leg",  0.18 + stride * 0.18, 0.34, -stride * 24.0)
-        else
-            character:SetPartOffset("left_leg",  -0.24, 0.34, 10.0)
-            character:SetPartOffset("right_leg",  0.24, 0.34, -10.0)
-        end
-
         if character.ActiveSkill == nil then
-            local swordBob = math.sin(animT * 2.8 + 1.0) * 0.02
-            local swordTilt = -62.0 + math.sin(animT * 2.2) * 3.5
-            character:SetPartOffset("sword",   0.62, 0.16 + swordBob, swordTilt)
-            character:SetPartOffset("sword_2", 0.62, 0.16 + swordBob, swordTilt)
+            local stance = character.CustomData["stance"] or 0
+            local speedX = math.abs(player.Velocity.X)
+            local isWalking = player.IsGrounded and speedX > 15.0
+            local breathe = math.sin(animT * 3.5) * 0.013
+
+            if not player.IsGrounded then
+                local airBlend = Clamp((player.Velocity.Y + 320.0) / 640.0, 0.0, 1.0)
+                local headY = Lerp(-0.29, -0.26, SmoothStep(airBlend))
+                LerpPart(character, "body",       0.00,  0.00,  -4.0,  0.03,  0.03,  10.0, airBlend)
+                LerpPart(character, "head",       0.02, -0.29,  -3.0,  0.05, -0.26,   4.0, airBlend)
+                LerpPart(character, "hat",        0.01, -0.40,  -7.0,  0.04, -0.37,  -1.0, airBlend)
+                LerpPart(character, "left_leg",  -0.20,  0.30,  18.0, -0.26,  0.34,  24.0, airBlend)
+                LerpPart(character, "right_leg",  0.22,  0.27, -20.0,  0.24,  0.32, -16.0, airBlend)
+                local swRot = Lerp(-68.0, -52.0, SmoothStep(airBlend))
+                character:SetPartOffset("sword",   0.60, 0.14, swRot)
+                character:SetPartOffset("sword_2", 0.60, 0.14, swRot)
+            elseif player.IsCrouching then
+                character:SetPartOffset("body",       0.02,  0.04,  14.0)
+                character:SetPartOffset("head",       0.06, -0.25,   2.0)
+                character:SetPartOffset("hat",        0.05, -0.36, -10.0)
+                character:SetPartOffset("left_leg",  -0.30,  0.34,  22.0)
+                character:SetPartOffset("right_leg",  0.30,  0.34, -22.0)
+                character:SetPartOffset("sword",      0.55,  0.22, -38.0)
+                character:SetPartOffset("sword_2",    0.55,  0.22, -38.0)
+            elseif isWalking then
+                if stance == 1 then
+                    -- Weightless astral hover-stride
+                    local hover = math.sin(animT * 5.0) * 0.018
+                    local headY = -0.27 + hover * 0.8
+                    character:SetPartOffset("body",       0.03,  0.00 + hover, 13.0)
+                    character:SetPartOffset("head",       0.06,  headY,         2.0)
+                    character:SetPartOffset("hat",        0.05,  headY - 0.11, -10.0)
+                    character:SetPartOffset("left_leg",  -0.25,  0.31 + hover,  24.0)
+                    character:SetPartOffset("right_leg",  0.20,  0.29 + hover,  -4.0)
+                    character:SetPartOffset("sword",      0.56,  0.16 + hover, -50.0)
+                    character:SetPartOffset("sword_2",    0.56,  0.16 + hover, -50.0)
+                else
+                    -- Heavy imposing samurai march
+                    local stride = math.sin(animT * 12.0)
+                    local bob = math.abs(stride) * 0.012
+                    local headY = -0.27 - bob * 0.5
+                    character:SetPartOffset("body",       0.01,  0.02 - bob, 8.0)
+                    character:SetPartOffset("head",       0.04,  headY,      1.0)
+                    character:SetPartOffset("hat",        0.03,  headY - 0.11, -7.0)
+                    character:SetPartOffset("left_leg",  -0.18 - stride * 0.17, 0.34,  stride * 22.0)
+                    character:SetPartOffset("right_leg",  0.18 + stride * 0.17, 0.34, -stride * 22.0)
+                    character:SetPartOffset("sword",      0.62,  0.16 - bob * 0.5, -62.0 + math.sin(animT * 6.0) * 2.5)
+                    character:SetPartOffset("sword_2",    0.62,  0.16 - bob * 0.5, -62.0 + math.sin(animT * 6.0) * 2.5)
+                end
+            else
+                if stance == 1 then
+                    -- Lightweight floating poise
+                    local floatY = math.sin(animT * 4.2) * 0.018
+                    local headY = -0.27 + floatY * 1.1
+                    character:SetPartOffset("body",       0.01,  0.00 + floatY,  6.0)
+                    character:SetPartOffset("head",       0.04,  headY,          0.0)
+                    character:SetPartOffset("hat",        0.03,  headY - 0.11,  -6.0)
+                    character:SetPartOffset("left_leg",  -0.23,  0.31 + floatY * 0.7,  14.0)
+                    character:SetPartOffset("right_leg",  0.23,  0.30 + floatY * 0.7, -14.0)
+                    local swordTilt = -54.0 + math.sin(animT * 2.6) * 3.5
+                    character:SetPartOffset("sword",      0.60,  0.15 + floatY, swordTilt)
+                    character:SetPartOffset("sword_2",    0.60,  0.15 + floatY, swordTilt)
+                else
+                    -- Heavy grounded samurai stance
+                    local headY = -0.27 + breathe * 1.1
+                    character:SetPartOffset("body",       0.00,  0.02 + breathe, 4.0)
+                    character:SetPartOffset("head",       0.03,  headY,          0.0)
+                    character:SetPartOffset("hat",        0.02,  headY - 0.11,  -4.0)
+                    character:SetPartOffset("left_leg",  -0.24,  0.34,  10.0)
+                    character:SetPartOffset("right_leg",  0.24,  0.34, -10.0)
+                    local swordBob  = math.sin(animT * 2.8 + 1.0) * 0.016
+                    local swordTilt = -62.0 + math.sin(animT * 2.2) * 3.0
+                    character:SetPartOffset("sword",      0.62,  0.16 + swordBob, swordTilt)
+                    character:SetPartOffset("sword_2",    0.62,  0.16 + swordBob, swordTilt)
+                end
+            end
         end
 
         local lowGravTimer = character.CustomData["low_grav_timer"] or 0.0
@@ -436,9 +553,11 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     TriggerScreenShake(0, 24, 14)
                     SpawnVFX(player, {
                         preset          = "Explosion",
+                        shader          = "gravity_collapse_burst",
                         spawn_at_target = true,
-                        scale           = 1.25,
-                        color           = { 155, 45, 255 }
+                        scale           = 1.45,
+                        lifetime        = 0.36,
+                        color           = { 165, 55, 255 }
                     })
                     PlaySkillSfx(player, SFX.counter_slam, {
                         duck_world    = 0.04,
@@ -465,10 +584,61 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
-                if stance == 0 and character.CurrentActionFrame == 12 then
-                    SpawnCosmicSlashTrail(player, true, false)
-                elseif stance == 1 and character.CurrentActionFrame == 4 then
-                    SpawnCosmicSlashTrail(player, false, false)
+                local f = character.CurrentActionFrame
+                AnchorSwords(character)
+
+                if stance == 0 then
+                    if f <= 12 then
+                        local t = f / 12.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0, -0.06,  0.00, -14.0, t)
+                        LerpPart(character, "head",       0.03, -0.27,   0.0, -0.02, -0.29,  -8.0, t)
+                        LerpPart(character, "hat",        0.02, -0.38,  -4.0, -0.04, -0.40, -14.0, t)
+                        LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.28,  0.34,  18.0, t)
+                        LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.22,  0.34, -12.0, t)
+                    elseif f <= 18 then
+                        local t = (f - 12) / 6.0
+                        LerpPart(character, "body",      -0.06,  0.00, -14.0,  0.08,  0.05,  22.0, t)
+                        LerpPart(character, "head",      -0.02, -0.29,  -8.0,  0.12, -0.23,  10.0, t)
+                        LerpPart(character, "hat",       -0.04, -0.40, -14.0,  0.11, -0.34,   8.0, t)
+                        LerpPart(character, "left_leg",  -0.28,  0.34,  18.0, -0.32,  0.35,  26.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.34, -12.0,  0.30,  0.35, -24.0, t)
+                    else
+                        local t = (f - 18) / 12.0
+                        LerpPart(character, "body",       0.08,  0.05,  22.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.12, -0.23,  10.0,  0.03, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.11, -0.34,   8.0,  0.02, -0.38,  -4.0, t)
+                        LerpPart(character, "left_leg",  -0.32,  0.35,  26.0, -0.24,  0.34,  10.0, t)
+                        LerpPart(character, "right_leg",  0.30,  0.35, -24.0,  0.24,  0.34, -10.0, t)
+                    end
+                    if f == 12 then
+                        SpawnCosmicSlashTrail(player, true, false)
+                    end
+                else
+                    if f <= 5 then
+                        local t = f / 5.0
+                        LerpPart(character, "body",       0.01,  0.00,   6.0, -0.04,  0.01,  -6.0, t)
+                        LerpPart(character, "head",       0.04, -0.27,   0.0,  0.00, -0.28,  -4.0, t)
+                        LerpPart(character, "hat",        0.03, -0.38,  -6.0, -0.01, -0.39, -10.0, t)
+                        LerpPart(character, "left_leg",  -0.23,  0.31,  14.0, -0.26,  0.32,  18.0, t)
+                        LerpPart(character, "right_leg",  0.23,  0.30, -14.0,  0.22,  0.31, -12.0, t)
+                    elseif f <= 8 then
+                        local t = (f - 5) / 3.0
+                        LerpPart(character, "body",      -0.04,  0.01,  -6.0,  0.07,  0.02,  16.0, t)
+                        LerpPart(character, "head",       0.00, -0.28,  -4.0,  0.10, -0.26,   6.0, t)
+                        LerpPart(character, "hat",       -0.01, -0.39, -10.0,  0.09, -0.37,   2.0, t)
+                        LerpPart(character, "left_leg",  -0.26,  0.32,  18.0, -0.30,  0.32,  24.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.31, -12.0,  0.28,  0.31, -20.0, t)
+                    else
+                        local t = (f - 8) / 6.0
+                        LerpPart(character, "body",       0.07,  0.02,  16.0,  0.01,  0.00,   6.0, t)
+                        LerpPart(character, "head",       0.10, -0.26,   6.0,  0.04, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.09, -0.37,   2.0,  0.03, -0.38,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.30,  0.32,  24.0, -0.23,  0.31,  14.0, t)
+                        LerpPart(character, "right_leg",  0.28,  0.31, -20.0,  0.23,  0.30, -14.0, t)
+                    end
+                    if f == 4 then
+                        SpawnCosmicSlashTrail(player, false, false)
+                    end
                 end
             end,
             on_hit = function(owner, hit_player, skill)
@@ -500,12 +670,59 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
+                local f = character.CurrentActionFrame
+                AnchorSwords(character)
+
                 if stance == 0 then
-                    if character.CurrentActionFrame == 7 then
+                    if f <= 7 then
+                        local t = f / 7.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0,  0.02,  0.06,  14.0, t)
+                        LerpPart(character, "head",       0.03, -0.27,   0.0,  0.05, -0.23,   4.0, t)
+                        LerpPart(character, "hat",        0.02, -0.38,  -4.0,  0.04, -0.34,  -8.0, t)
+                        LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.28,  0.35,  22.0, t)
+                        LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.28,  0.35, -22.0, t)
+                    elseif f <= 13 then
+                        local t = (f - 7) / 6.0
+                        LerpPart(character, "body",       0.02,  0.06,  14.0, -0.02, -0.04, -10.0, t)
+                        LerpPart(character, "head",       0.05, -0.23,   4.0,  0.00, -0.32,  -6.0, t)
+                        LerpPart(character, "hat",        0.04, -0.34,  -8.0, -0.02, -0.43, -12.0, t)
+                        LerpPart(character, "left_leg",  -0.28,  0.35,  22.0, -0.18,  0.32,   8.0, t)
+                        LerpPart(character, "right_leg",  0.28,  0.35, -22.0,  0.22,  0.32, -10.0, t)
+                    else
+                        local t = (f - 13) / 10.0
+                        LerpPart(character, "body",      -0.02, -0.04, -10.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.00, -0.32,  -6.0,  0.03, -0.27,   0.0, t)
+                        LerpPart(character, "hat",       -0.02, -0.43, -12.0,  0.02, -0.38,  -4.0, t)
+                        LerpPart(character, "left_leg",  -0.18,  0.32,   8.0, -0.24,  0.34,  10.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.32, -10.0,  0.24,  0.34, -10.0, t)
+                    end
+                    if f == 7 then
                         SpawnCosmicSlashTrail(player, true, true)
                     end
                 else
-                    if character.CurrentActionFrame == 6 then
+                    if f <= 6 then
+                        local t = f / 6.0
+                        LerpPart(character, "body",       0.01,  0.00,   6.0,  0.02,  0.04,  12.0, t)
+                        LerpPart(character, "head",       0.04, -0.27,   0.0,  0.05, -0.24,   2.0, t)
+                        LerpPart(character, "hat",        0.03, -0.38,  -6.0,  0.04, -0.35,  -8.0, t)
+                        LerpPart(character, "left_leg",  -0.23,  0.31,  14.0, -0.26,  0.33,  18.0, t)
+                        LerpPart(character, "right_leg",  0.23,  0.30, -14.0,  0.26,  0.32, -18.0, t)
+                    elseif f <= 10 then
+                        local t = (f - 6) / 4.0
+                        LerpPart(character, "body",       0.02,  0.04,  12.0, -0.02, -0.03,  -8.0, t)
+                        LerpPart(character, "head",       0.05, -0.24,   2.0,  0.01, -0.30,  -5.0, t)
+                        LerpPart(character, "hat",        0.04, -0.35,  -8.0, -0.01, -0.41, -10.0, t)
+                        LerpPart(character, "left_leg",  -0.26,  0.33,  18.0, -0.20,  0.29,  10.0, t)
+                        LerpPart(character, "right_leg",  0.26,  0.32, -18.0,  0.22,  0.28, -12.0, t)
+                    else
+                        local t = (f - 10) / 9.0
+                        LerpPart(character, "body",      -0.02, -0.03,  -8.0,  0.01,  0.00,   6.0, t)
+                        LerpPart(character, "head",       0.01, -0.30,  -5.0,  0.04, -0.27,   0.0, t)
+                        LerpPart(character, "hat",       -0.01, -0.41, -10.0,  0.03, -0.38,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.20,  0.29,  10.0, -0.23,  0.31,  14.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.28, -12.0,  0.23,  0.30, -14.0, t)
+                    end
+                    if f == 6 then
                         SpawnCosmicSlashTrail(player, false, true)
                         PlaySkillSfx(player, SFX.light_upper_cast)
 
@@ -513,7 +730,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         local dropped = false
 
                         local proj = CreateProjectile(player, {
-                            shader        = "cosmic_projectile",
+                            shader        = "gravity_meteor_anchor",
                             x_offset_pct  = 0.0,
                             y_offset_pct  = -0.58,
                             speed_x_pct   = 0.0,
@@ -547,6 +764,14 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                                     scale           = 1.1,
                                     color           = { 130, 215, 255 }
                                 })
+                                SpawnVFX(owner, {
+                                    preset          = "Explosion",
+                                    shader          = "gravity_collapse_burst",
+                                    spawn_at_target = true,
+                                    scale           = 1.05,
+                                    lifetime        = 0.26,
+                                    color           = { 125, 225, 255 }
+                                })
                             end
                         })
 
@@ -556,10 +781,11 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                             end)
                             SpawnVFX(player, {
                                 preset          = "Shockwave",
+                                shader          = "gravity_pulse_ring",
                                 spawn_at_target = true,
                                 y_offset_pct    = -0.55,
-                                scale           = 0.9,
-                                lifetime        = 0.24,
+                                scale           = 1.05,
+                                lifetime        = 0.26,
                                 color           = { 130, 225, 255 }
                             })
                         end
@@ -607,15 +833,40 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
+                local f = character.CurrentActionFrame
+                AnchorSwords(character)
+
                 if stance == 0 then
-                    if character.CurrentActionFrame == 10 then
+                    if f <= 10 then
+                        local t = f / 10.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0, -0.06,  0.00, -14.0, t)
+                        LerpPart(character, "head",       0.03, -0.27,   0.0, -0.02, -0.29,  -8.0, t)
+                        LerpPart(character, "hat",        0.02, -0.38,  -4.0, -0.04, -0.40, -14.0, t)
+                        LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.28,  0.34,  18.0, t)
+                        LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.22,  0.34, -12.0, t)
+                    elseif f <= 15 then
+                        local t = (f - 10) / 5.0
+                        LerpPart(character, "body",      -0.06,  0.00, -14.0,  0.09,  0.04,  20.0, t)
+                        LerpPart(character, "head",      -0.02, -0.29,  -8.0,  0.13, -0.24,   8.0, t)
+                        LerpPart(character, "hat",       -0.04, -0.40, -14.0,  0.12, -0.35,   4.0, t)
+                        LerpPart(character, "left_leg",  -0.28,  0.34,  18.0, -0.32,  0.35,  26.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.34, -12.0,  0.30,  0.35, -24.0, t)
+                    else
+                        local t = (f - 15) / 12.0
+                        LerpPart(character, "body",       0.09,  0.04,  20.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.13, -0.24,   8.0,  0.03, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.12, -0.35,   4.0,  0.02, -0.38,  -4.0, t)
+                        LerpPart(character, "left_leg",  -0.32,  0.35,  26.0, -0.24,  0.34,  10.0, t)
+                        LerpPart(character, "right_leg",  0.30,  0.35, -24.0,  0.24,  0.34, -10.0, t)
+                    end
+                    if f == 10 then
                         SpawnCosmicSlashTrail(player, true, false)
                         PlaySkillSfx(player, SFX.heavy_wave_fire)
                         TriggerScreenShake(6, 6, 8)
 
                         local inAir = not player.IsGrounded
                         CreateProjectile(player, {
-                            shader       = "cosmic_projectile",
+                            shader       = "gravity_crescent_wave",
                             x_offset_pct = 0.06,
                             y_offset_pct = inAir and 0.04 or 0.0,
                             speed_x_pct  = inAir and 0.40 or 0.50,
@@ -628,13 +879,35 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         })
                     end
                 else
-                    if character.CurrentActionFrame == 6 then
+                    if f <= 6 then
+                        local t = f / 6.0
+                        LerpPart(character, "body",       0.01,  0.00,   6.0, -0.05,  0.01,  -8.0, t)
+                        LerpPart(character, "head",       0.04, -0.27,   0.0, -0.01, -0.28,  -4.0, t)
+                        LerpPart(character, "hat",        0.03, -0.38,  -6.0, -0.02, -0.39, -10.0, t)
+                        LerpPart(character, "left_leg",  -0.23,  0.31,  14.0, -0.26,  0.32,  18.0, t)
+                        LerpPart(character, "right_leg",  0.23,  0.30, -14.0,  0.22,  0.31, -12.0, t)
+                    elseif f <= 9 then
+                        local t = (f - 6) / 3.0
+                        LerpPart(character, "body",      -0.05,  0.01,  -8.0,  0.08,  0.02,  15.0, t)
+                        LerpPart(character, "head",      -0.01, -0.28,  -4.0,  0.11, -0.26,   5.0, t)
+                        LerpPart(character, "hat",       -0.02, -0.39, -10.0,  0.10, -0.37,   0.0, t)
+                        LerpPart(character, "left_leg",  -0.26,  0.32,  18.0, -0.29,  0.32,  22.0, t)
+                        LerpPart(character, "right_leg",  0.22,  0.31, -12.0,  0.27,  0.31, -18.0, t)
+                    else
+                        local t = (f - 9) / 8.0
+                        LerpPart(character, "body",       0.08,  0.02,  15.0,  0.01,  0.00,   6.0, t)
+                        LerpPart(character, "head",       0.11, -0.26,   5.0,  0.04, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.10, -0.37,   0.0,  0.03, -0.38,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.29,  0.32,  22.0, -0.23,  0.31,  14.0, t)
+                        LerpPart(character, "right_leg",  0.27,  0.31, -18.0,  0.23,  0.30, -14.0, t)
+                    end
+                    if f == 6 then
                         SpawnCosmicSlashTrail(player, false, false)
                         PlaySkillSfx(player, SFX.light_orb_fire)
 
                         local tickAcc = 0.0
                         CreateProjectile(player, {
-                            shader         = "cosmic_projectile",
+                            shader         = "gravity_singularity_orb",
                             x_offset_pct   = 0.07,
                             y_offset_pct   = 0.0,
                             speed_x_pct    = 0.14,
@@ -671,7 +944,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
 
         Anchor_Counter = {
             input_trigger   = Keys.KeyBottom,
-            animation       = "Heavy_Overhead",
+            animation       = "Anchor_Parry",
             damage          = 0,
             startup_frames  = 2,
             active_frames   = 22,
@@ -683,37 +956,109 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
-                if stance == 1 and character.CurrentActionFrame == 8 then
-                    SpawnCosmicSlashTrail(player, false, false)
-                    PlaySkillSfx(player, SFX.light_pull_cast)
+                local f = character.CurrentActionFrame
+                AnchorSwords(character)
 
-                    local opp = player.TargetOpponent
-                    local proj = CreateProjectile(player, {
-                        shader        = "cosmic_projectile",
-                        x_offset_pct  = -0.35,
-                        y_offset_pct  = 0.0,
-                        speed_x_pct   = -0.42,
-                        width_pct     = 0.055,
-                        height_pct    = 0.075,
-                        damage        = 12,
-                        hitStun       = 0.85,
-                        is_blockbreak = false,
-                        lifetime      = 1.4,
-                        color         = { 150, 225, 255 },
-                        on_hit        = function(owner, target, p)
-                            local pullDir = owner.FacingRight and -1 or 1
-                            ApplyHitForce(owner, target, 12, 0.85, 0.0)
-                            target:SetVelocityPct(pullDir * LIGHT_PULL_VEL_X_PCT, -0.14)
-                            TriggerGravityPinch(0.30, 6, 0.25, 0.5, 0.5)
-                            PlaySkillSfx(owner, SFX.light_pull_hit)
+                if stance == 0 then
+                    if f <= 2 then
+                        local t = f / 2.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0, -0.02,  0.02,  -6.0, t)
+                        LerpPart(character, "head",       0.03, -0.27,   0.0,  0.01, -0.27,  -2.0, t)
+                        LerpPart(character, "hat",        0.02, -0.38,  -4.0,  0.00, -0.38,  -8.0, t)
+                        LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.26,  0.34,  14.0, t)
+                        LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.26,  0.34, -14.0, t)
+                    elseif f <= 24 then
+                        local pulse = math.sin(f * 0.35) * 0.005
+                        character:SetPartOffset("body",      -0.02,  0.02 + pulse, -6.0)
+                        character:SetPartOffset("head",       0.01, -0.27 + pulse, -2.0)
+                        character:SetPartOffset("hat",        0.00, -0.38 + pulse, -8.0)
+                        character:SetPartOffset("left_leg",  -0.26,  0.34,  14.0)
+                        character:SetPartOffset("right_leg",  0.26,  0.34, -14.0)
+                    else
+                        local t = (f - 24) / 10.0
+                        LerpPart(character, "body",      -0.02,  0.02,  -6.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.01, -0.27,  -2.0,  0.03, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.00, -0.38,  -8.0,  0.02, -0.38,  -4.0, t)
+                        LerpPart(character, "left_leg",  -0.26,  0.34,  14.0, -0.24,  0.34,  10.0, t)
+                        LerpPart(character, "right_leg",  0.26,  0.34, -14.0,  0.24,  0.34, -10.0, t)
+                    end
+
+                    if f == 2 then
+                        SpawnVFX(player, {
+                            preset       = "Shockwave",
+                            shader       = "gravity_pulse_ring",
+                            x_offset_pct = 0.02,
+                            y_offset_pct = -0.01,
+                            scale        = 1.25,
+                            lifetime     = 0.34,
+                            color        = { 175, 85, 255 }
+                        })
+                    end
+                else
+                    if f <= 8 then
+                        local t = f / 8.0
+                        LerpPart(character, "body",       0.01,  0.00,   6.0, -0.05,  0.01, -10.0, t)
+                        LerpPart(character, "head",       0.04, -0.27,   0.0, -0.01, -0.28,  -5.0, t)
+                        LerpPart(character, "hat",        0.03, -0.38,  -6.0, -0.02, -0.39, -11.0, t)
+                        LerpPart(character, "left_leg",  -0.23,  0.31,  14.0, -0.28,  0.32,  20.0, t)
+                        LerpPart(character, "right_leg",  0.23,  0.30, -14.0,  0.24,  0.31, -14.0, t)
+                    elseif f <= 11 then
+                        local t = (f - 8) / 3.0
+                        LerpPart(character, "body",      -0.05,  0.01, -10.0,  0.06,  0.02,  14.0, t)
+                        LerpPart(character, "head",      -0.01, -0.28,  -5.0,  0.09, -0.26,   4.0, t)
+                        LerpPart(character, "hat",       -0.02, -0.39, -11.0,  0.08, -0.37,  -2.0, t)
+                        LerpPart(character, "left_leg",  -0.28,  0.32,  20.0, -0.30,  0.32,  24.0, t)
+                        LerpPart(character, "right_leg",  0.24,  0.31, -14.0,  0.26,  0.31, -18.0, t)
+                    else
+                        local t = (f - 11) / 11.0
+                        LerpPart(character, "body",       0.06,  0.02,  14.0,  0.01,  0.00,   6.0, t)
+                        LerpPart(character, "head",       0.09, -0.26,   4.0,  0.04, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.08, -0.37,  -2.0,  0.03, -0.38,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.30,  0.32,  24.0, -0.23,  0.31,  14.0, t)
+                        LerpPart(character, "right_leg",  0.26,  0.31, -18.0,  0.23,  0.30, -14.0, t)
+                    end
+
+                    if f == 8 then
+                        SpawnCosmicSlashTrail(player, false, false)
+                        PlaySkillSfx(player, SFX.light_pull_cast)
+
+                        local opp = player.TargetOpponent
+                        local proj = CreateProjectile(player, {
+                            shader        = "gravity_meteor_anchor",
+                            x_offset_pct  = -0.35,
+                            y_offset_pct  = 0.0,
+                            speed_x_pct   = -0.42,
+                            width_pct     = 0.055,
+                            height_pct    = 0.075,
+                            damage        = 12,
+                            hitStun       = 0.85,
+                            is_blockbreak = false,
+                            lifetime      = 1.4,
+                            color         = { 150, 225, 255 },
+                            on_hit        = function(owner, target, p)
+                                local pullDir = owner.FacingRight and -1 or 1
+                                ApplyHitForce(owner, target, 12, 0.85, 0.0)
+                                target:SetVelocityPct(pullDir * LIGHT_PULL_VEL_X_PCT, -0.14)
+                                TriggerGravityPinch(0.30, 6, 0.25, 0.5, 0.5)
+                                PlaySkillSfx(owner, SFX.light_pull_hit)
+                            end
+                        })
+
+                        if proj ~= nil and opp ~= nil then
+                            local behindOffset = player.FacingRight and 300 or -300
+                            pcall(function()
+                                proj.Position = NewVec2(opp.PosX + behindOffset, opp.PosY)
+                            end)
+                            SpawnVFX(player, {
+                                preset          = "Shockwave",
+                                shader          = "gravity_pulse_ring",
+                                spawn_at_target = true,
+                                x_offset_pct    = player.FacingRight and 0.14 or -0.14,
+                                scale           = 0.95,
+                                lifetime        = 0.24,
+                                color           = { 140, 225, 255 }
+                            })
                         end
-                    })
-
-                    if proj ~= nil and opp ~= nil then
-                        local behindOffset = player.FacingRight and 300 or -300
-                        pcall(function()
-                            proj.Position = NewVec2(opp.PosX + behindOffset, opp.PosY)
-                        end)
                     end
                 end
             end,
@@ -734,7 +1079,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
 
         Stance_Switch = {
             input_trigger   = Keys.KeyTop + Keys.KeyRight,
-            animation       = "Light_Slash",
+            animation       = "Stance_Shift",
             damage          = 10,
             startup_frames  = 5,
             active_frames   = 4,
@@ -744,18 +1089,44 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             hitbox = { x_offset_pct = 0.45, y_offset_pct = 0.05, width_pct = 1.65, height_pct = 0.55 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 5 then
+                local f = character.CurrentActionFrame
+                AnchorSwords(character)
+
+                if f <= 5 then
+                    local t = f / 5.0
+                    LerpPart(character, "body",       0.00,  0.02,   4.0, -0.03,  0.04, -10.0, t)
+                    LerpPart(character, "head",       0.03, -0.27,   0.0,  0.01, -0.25,  -4.0, t)
+                    LerpPart(character, "hat",        0.02, -0.38,  -4.0,  0.00, -0.36, -10.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.26,  0.34,  18.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.26,  0.34, -18.0, t)
+                elseif f <= 9 then
+                    local t = (f - 5) / 4.0
+                    LerpPart(character, "body",      -0.03,  0.04, -10.0,  0.06, -0.01,  14.0, t)
+                    LerpPart(character, "head",       0.01, -0.25,  -4.0,  0.09, -0.28,   4.0, t)
+                    LerpPart(character, "hat",        0.00, -0.36, -10.0,  0.08, -0.39,  -2.0, t)
+                    LerpPart(character, "left_leg",  -0.26,  0.34,  18.0, -0.22,  0.32,  12.0, t)
+                    LerpPart(character, "right_leg",  0.26,  0.34, -18.0,  0.22,  0.32, -12.0, t)
+                else
+                    local t = (f - 9) / 7.0
+                    LerpPart(character, "body",       0.06, -0.01,  14.0,  0.00,  0.02,   4.0, t)
+                    LerpPart(character, "head",       0.09, -0.28,   4.0,  0.03, -0.27,   0.0, t)
+                    LerpPart(character, "hat",        0.08, -0.39,  -2.0,  0.02, -0.38,  -4.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.32,  12.0, -0.24,  0.34,  10.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.32, -12.0,  0.24,  0.34, -10.0, t)
+                end
+
+                if f == 5 then
                     local stance = character.CustomData["stance"] or 0
                     if stance == 0 then
                         SetStance(character, 1)
                         SpawnCosmicSlashTrail(player, false, false)
-                        SpawnVFX(player, { preset = "Shockwave", scale = 1.1, color = { 130, 225, 255 } })
+                        SpawnVFX(player, { preset = "Shockwave", shader = "gravity_pulse_ring", scale = 1.25, lifetime = 0.28, color = { 130, 225, 255 } })
                         TriggerScreenShake(8, 0, 6)
                         PlaySkillSfx(player, SFX.to_light_stance)
                     else
                         SetStance(character, 0)
                         SpawnCosmicSlashTrail(player, true, false)
-                        SpawnVFX(player, { preset = "Shockwave", scale = 1.3, color = { 180, 65, 255 } })
+                        SpawnVFX(player, { preset = "Shockwave", shader = "gravity_pulse_ring", scale = 1.40, lifetime = 0.30, color = { 180, 65, 255 } })
                         character:SpawnAfterimage(180, 60, 255)
                         TriggerScreenShake(10, 4, 8)
                         PlaySkillSfx(player, SFX.to_heavy_stance)
@@ -783,8 +1154,32 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             on_customlogic    = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
                 local frame = character.CurrentActionFrame
+                AnchorSwords(character)
 
                 if stance == 0 then
+                    if frame <= 8 then
+                        local t = frame / 8.0
+                        LerpPart(character, "body",       0.00,  0.02,   4.0, -0.06,  0.05, -14.0, t)
+                        LerpPart(character, "head",       0.03, -0.27,   0.0, -0.02, -0.24,  -6.0, t)
+                        LerpPart(character, "hat",        0.02, -0.38,  -4.0, -0.04, -0.35, -14.0, t)
+                        LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.30,  0.35,  24.0, t)
+                        LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.26,  0.35, -18.0, t)
+                    elseif frame <= 17 then
+                        local t = (frame - 8) / 9.0
+                        LerpPart(character, "body",      -0.06,  0.05, -14.0,  0.12,  0.06,  26.0, t)
+                        LerpPart(character, "head",      -0.02, -0.24,  -6.0,  0.16, -0.22,  10.0, t)
+                        LerpPart(character, "hat",       -0.04, -0.35, -14.0,  0.15, -0.33,   6.0, t)
+                        LerpPart(character, "left_leg",  -0.30,  0.35,  24.0, -0.36,  0.35,  32.0, t)
+                        LerpPart(character, "right_leg",  0.26,  0.35, -18.0,  0.32,  0.35, -26.0, t)
+                    else
+                        local t = (frame - 17) / 16.0
+                        LerpPart(character, "body",       0.12,  0.06,  26.0,  0.00,  0.02,   4.0, t)
+                        LerpPart(character, "head",       0.16, -0.22,  10.0,  0.03, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.15, -0.33,   6.0,  0.02, -0.38,  -4.0, t)
+                        LerpPart(character, "left_leg",  -0.36,  0.35,  32.0, -0.24,  0.34,  10.0, t)
+                        LerpPart(character, "right_leg",  0.32,  0.35, -26.0,  0.24,  0.34, -10.0, t)
+                    end
+
                     if frame >= 4 and frame <= 13 then
                         local dir = player.FacingRight and 1 or -1
                         player:SetVelocityPct(dir * COLLAPSE_DASH_VEL_X_PCT, 0)
@@ -794,6 +1189,29 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         SpawnCosmicSlashTrail(player, true, false)
                     end
                 else
+                    if frame <= 8 then
+                        local t = frame / 8.0
+                        LerpPart(character, "body",       0.01,  0.00,   6.0, -0.02, -0.06,  -8.0, t)
+                        LerpPart(character, "head",       0.04, -0.27,   0.0,  0.01, -0.33,  -6.0, t)
+                        LerpPart(character, "hat",        0.03, -0.38,  -6.0,  0.00, -0.44, -10.0, t)
+                        LerpPart(character, "left_leg",  -0.23,  0.31,  14.0, -0.20,  0.27,  16.0, t)
+                        LerpPart(character, "right_leg",  0.23,  0.30, -14.0,  0.20,  0.26, -16.0, t)
+                    elseif frame <= 26 then
+                        local t = (frame - 8) / 18.0
+                        LerpPart(character, "body",      -0.02, -0.06,  -8.0,  0.04,  0.06,  16.0, Clamp(t * 2.5, 0.0, 1.0))
+                        LerpPart(character, "head",       0.01, -0.33,  -6.0,  0.08, -0.23,   6.0, Clamp(t * 2.5, 0.0, 1.0))
+                        LerpPart(character, "hat",        0.00, -0.44, -10.0,  0.07, -0.34,   2.0, Clamp(t * 2.5, 0.0, 1.0))
+                        LerpPart(character, "left_leg",  -0.20,  0.27,  16.0, -0.28,  0.34,  24.0, Clamp(t * 2.5, 0.0, 1.0))
+                        LerpPart(character, "right_leg",  0.20,  0.26, -16.0,  0.28,  0.34, -24.0, Clamp(t * 2.5, 0.0, 1.0))
+                    else
+                        local t = (frame - 26) / 10.0
+                        LerpPart(character, "body",       0.04,  0.06,  16.0,  0.01,  0.00,   6.0, t)
+                        LerpPart(character, "head",       0.08, -0.23,   6.0,  0.04, -0.27,   0.0, t)
+                        LerpPart(character, "hat",        0.07, -0.34,   2.0,  0.03, -0.38,  -6.0, t)
+                        LerpPart(character, "left_leg",  -0.28,  0.34,  24.0, -0.23,  0.31,  14.0, t)
+                        LerpPart(character, "right_leg",  0.28,  0.34, -24.0,  0.23,  0.30, -14.0, t)
+                    end
+
                     if frame >= 8 and frame <= 24 and ((frame - 8) % 4 == 0) then
                         local pulseIdx = ((frame - 8) / 4) + 1
                         PlaySkillSfx(player, SFX.light_ult_pulse, {
@@ -807,10 +1225,11 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
 
                         SpawnVFX(player, {
                             preset       = "Shockwave",
+                            shader       = "gravity_pulse_ring",
                             x_offset_pct = 0.02,
                             y_offset_pct = 0.08,
                             scale        = 0.75 + (pulseIdx * 0.32),
-                            lifetime     = 0.24,
+                            lifetime     = 0.26,
                             color        = { 110 + (pulseIdx * 20), 215, 255 }
                         })
 
@@ -843,6 +1262,14 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     TriggerScreenShake(18, 26, 22)
                     TriggerGravityPinch(0.75, 14, 0.55, 0.5, 0.5)
                     TriggerPaletteShift(145, 25, 255, 0.95, 16, 0.75)
+                    SpawnVFX(owner, {
+                        preset          = "Explosion",
+                        shader          = "gravity_collapse_burst",
+                        spawn_at_target = true,
+                        scale           = 2.10,
+                        lifetime        = 0.45,
+                        color           = { 195, 70, 255 }
+                    })
                     PlaySkillSfx(owner, SFX.heavy_ult_execute, {
                         duck_world    = 0.0,
                         duck_frames   = 18,
@@ -855,6 +1282,14 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     TriggerScreenShake(10, 20, 16)
                     TriggerGravityPinch(0.45, 10, 0.40, 0.5, 0.5)
                     TriggerPaletteShift(145, 35, 255, 0.75, 10, 0.45)
+                    SpawnVFX(owner, {
+                        preset          = "Explosion",
+                        shader          = "gravity_collapse_burst",
+                        spawn_at_target = true,
+                        scale           = 1.45,
+                        lifetime        = 0.34,
+                        color           = { 175, 65, 255 }
+                    })
                     PlaySkillSfx(owner, SFX.heavy_ult_hit, {
                         duck_world    = 0.04,
                         duck_frames   = 14,
