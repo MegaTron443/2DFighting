@@ -46,6 +46,30 @@ local function PlaySkillSfx(player, entry, overrides)
     PlaySound(player, payload)
 end
 
+local function Clamp(v, lo, hi)
+    if v < lo then return lo end
+    if v > hi then return hi end
+    return v
+end
+
+local function Lerp(a, b, t)
+    return a + (b - a) * Clamp(t, 0.0, 1.0)
+end
+
+local function SmoothStep(t)
+    t = Clamp(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+end
+
+local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
+    local s = SmoothStep(t)
+    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
+end
+
+local function AnchorLance(character)
+    character:SetPartOffset("lance", 0.64, 0.46, -65.0)
+end
+
 local POKE_KNOCKBACK_PCT         = 0.16
 local VORTEX_KNOCKBACK_X_PCT     = 0.42
 local VORTEX_KNOCKBACK_Y_PCT     = -0.30
@@ -106,8 +130,8 @@ MOVE LIST:
                 z_order         = 1,
                 x_offset_pct    = -0.06,
                 y_offset_pct    = 0.06,
-                width_pct       = 1.00,
-                height_pct      = 0.56,
+                width_pct       = 1.14,
+                height_pct      = 0.52,
                 rotation        = 5,
                 color           = { 34, 145, 84 },
                 secondary_color = { 15, 72, 42 },
@@ -132,7 +156,7 @@ MOVE LIST:
                 z_order         = 3,
                 x_offset_pct    = -0.18,
                 y_offset_pct    = 0.33,
-                width_pct       = 0.27,
+                width_pct       = 0.30,
                 height_pct      = 0.34,
                 rotation        = 8,
                 color           = { 172, 184, 200 },
@@ -145,7 +169,7 @@ MOVE LIST:
                 z_order         = 4,
                 x_offset_pct    = 0.18,
                 y_offset_pct    = 0.33,
-                width_pct       = 0.27,
+                width_pct       = 0.30,
                 height_pct      = 0.34,
                 rotation        = -8,
                 color           = { 64, 70, 82 },
@@ -171,8 +195,8 @@ MOVE LIST:
                 z_order         = 6,
                 x_offset_pct    = 0.02,
                 y_offset_pct    = -0.28,
-                width_pct       = 0.62,
-                height_pct      = 0.25,
+                width_pct       = 0.68,
+                height_pct      = 0.23,
                 rotation        = 0,
                 color           = { 34, 145, 84 },
                 secondary_color = { 15, 72, 42 },
@@ -182,10 +206,10 @@ MOVE LIST:
                 sprite_sheet    = "Assets/Characters/lancer/Hair.png",
                 shader          = "lancer_wind",
                 z_order         = 7,
-                x_offset_pct    = 0.00,
-                y_offset_pct    = -0.38,
-                width_pct       = 0.68,
-                height_pct      = 0.17,
+                x_offset_pct    = -0.01,
+                y_offset_pct    = -0.39,
+                width_pct       = 0.72,
+                height_pct      = 0.16,
                 rotation        = 0,
                 color           = { 242, 246, 252 },
                 secondary_color = { 195, 204, 218 },
@@ -199,7 +223,7 @@ MOVE LIST:
                 visible         = true,
                 x_offset_pct    = 0.64,
                 y_offset_pct    = 0.46,
-                width_pct       = 1.65,
+                width_pct       = 1.72,
                 height_pct      = 0.72,
                 rotation        = -65,
                 color           = { 188, 200, 216 },
@@ -226,43 +250,66 @@ MOVE LIST:
         idle = { start_frame = 0, frame_count = 1, speed = 6.0 },
         walk = { start_frame = 0, frame_count = 1, speed = 10.0 },
 
-        Lance_Vertical_Poke = {
-            keyframes = {
-                { frame = 0, duration = 5, afterimage = false, weapon_x = -0.50, weapon_y =  0.04, weapon_angle = -45 },
-                { frame = 0, duration = 4, afterimage = true,  weapon_x = -0.46, weapon_y = -0.78, weapon_angle = -60 },
-                { frame = 0, duration = 8, afterimage = false, weapon_x = -0.22, weapon_y = -0.28, weapon_angle = -60 }
-            }
-        },
-
+        -- Spear Poke (4 + 3 + 7 = 14)
         Lance_Poke = {
             keyframes = {
-                { frame = 0, duration = 4, afterimage = false, weapon_x = -0.35, weapon_y = -0.18, weapon_angle = 18 },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.55, weapon_y = -0.22, weapon_angle = 20 },
-                { frame = 0, duration = 6, afterimage = false, weapon_x =  0.15, weapon_y = -0.10, weapon_angle = 10 }
+                { frame = 0, duration = 4, afterimage = false, weapon_x = -0.38, weapon_y = -0.16, weapon_angle = 20 },
+                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.52, weapon_y = -0.18, weapon_angle = 20 },
+                { frame = 0, duration = 7, afterimage = false, weapon_x =  0.12, weapon_y = -0.06, weapon_angle = 8  }
             }
         },
 
+        -- Gale Launcher (6 + 5 + 11 = 22)
+        Lance_Vertical_Poke = {
+            keyframes = {
+                { frame = 0, duration = 6,  afterimage = false, weapon_x = -0.46, weapon_y =  0.06, weapon_angle = -48 },
+                { frame = 0, duration = 5,  afterimage = true,  weapon_x = -0.42, weapon_y = -0.62, weapon_angle = -70 },
+                { frame = 0, duration = 11, afterimage = false, weapon_x = -0.18, weapon_y = -0.20, weapon_angle = -40 }
+            }
+        },
+
+        -- Wind Vortex Slash (7 + 6 + 13 = 26)
         Lance_Sweep = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x = 0.44, weapon_y = 0.14, weapon_angle = -95 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x = 0.92, weapon_y = 0.42, weapon_angle = -20 },
-                { frame = 0, duration = 10, afterimage = false, weapon_x = 0.64, weapon_y = 0.34, weapon_angle = -55 }
+                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.52, weapon_y = -0.04, weapon_angle = -40 },
+                { frame = 0, duration = 6,  afterimage = true,  weapon_x =  0.22, weapon_y =  0.04, weapon_angle =  42 },
+                { frame = 0, duration = 13, afterimage = false, weapon_x = -0.04, weapon_y = -0.02, weapon_angle =  12 }
             }
         },
 
+        -- Royal Deflect (2 + 14 + 12 = 28)
+        Lance_Deflect = {
+            keyframes = {
+                { frame = 0, duration = 2,  afterimage = false, weapon_x = -0.34, weapon_y = -0.04, weapon_angle = -35 },
+                { frame = 0, duration = 14, afterimage = false, weapon_x = -0.28, weapon_y = -0.08, weapon_angle = -55 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x = -0.10, weapon_y = -0.02, weapon_angle = -20 }
+            }
+        },
+
+        -- Sky Crescent (6 + 7 + 14 = 27)
         Lance_Sky = {
             keyframes = {
-                { frame = 0, duration = 5,  afterimage = false, weapon_x = 0.50, weapon_y = 0.36,  weapon_angle = -35  },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x = 0.60, weapon_y = -0.06, weapon_angle = -115 },
-                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.58, weapon_y = 0.16,  weapon_angle = -85  }
+                { frame = 0, duration = 6,  afterimage = false, weapon_x = -0.20, weapon_y =  0.08, weapon_angle =  35 },
+                { frame = 0, duration = 7,  afterimage = true,  weapon_x = -0.18, weapon_y = -0.44, weapon_angle = -62 },
+                { frame = 0, duration = 14, afterimage = false, weapon_x = -0.06, weapon_y = -0.14, weapon_angle = -25 }
             }
         },
 
+        -- Tempest Shot (9 + 4 + 12 = 25)
+        Lance_Tempest = {
+            keyframes = {
+                { frame = 0, duration = 9,  afterimage = false, weapon_x = -0.46, weapon_y = -0.14, weapon_angle = 10 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.46, weapon_y = -0.18, weapon_angle = 20 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x =  0.12, weapon_y = -0.06, weapon_angle = 8  }
+            }
+        },
+
+        -- Dragoon Dive (8 + 10 + 16 = 34)
         Lance_Dive = {
             keyframes = {
-                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.44, weapon_y = 0.02, weapon_angle = -120 },
-                { frame = 0, duration = 12, afterimage = true,  weapon_x = 0.68, weapon_y = 0.42, weapon_angle = -10  },
-                { frame = 0, duration = 12, afterimage = false, weapon_x = 0.60, weapon_y = 0.34, weapon_angle = -55  }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.38, weapon_y = -0.32, weapon_angle = -55 },
+                { frame = 0, duration = 10, afterimage = true,  weapon_x = -0.08, weapon_y = -0.22, weapon_angle =  75 },
+                { frame = 0, duration = 16, afterimage = false, weapon_x =  0.04, weapon_y = -0.06, weapon_angle =  45 }
             }
         }
     },
@@ -270,63 +317,97 @@ MOVE LIST:
     on_passive = function(player, character, dt)
         if character.CustomData["shader_init"] == nil then
             character.CustomData["shader_init"] = 1.0
-            character:SetPartShaderFloat("cape",      "u_PartMode", 0.0)
+            character:SetPartShaderFloat("cape",      "u_PartMode", 6.0)
             character:SetPartShaderFloat("left_leg",  "u_PartMode", 0.0)
             character:SetPartShaderFloat("right_leg", "u_PartMode", 0.0)
             character:SetPartShaderFloat("head",      "u_PartMode", 1.0)
             character:SetPartShaderFloat("body",      "u_PartMode", 2.0)
+            character:SetPartShaderFloat("hair",      "u_PartMode", 3.0)
             character:SetPartShaderFloat("lance",     "u_PartMode", 4.0)
             character:SetPartShaderFloat("right_arm", "u_PartMode", 5.0)
             character:SetPartShaderFloat("left_arm",  "u_PartMode", 5.0)
-            character:SetPartShaderFloat("hair",      "u_PartMode", 0.0)
         end
 
-        local targetFlare = (character.ActiveSkill ~= nil) and 1.25 or 0.0
+        -- Hyper-armor sheen during Dragoon Dive
+        local targetArmor = character.IsHyperArmorActive and 1.0 or 0.0
+        local curArmor = character.CustomData["armor_flash"] or 0.0
+        curArmor = curArmor + (targetArmor - curArmor) * math.min(1.0, dt * 24.0)
+        character.CustomData["armor_flash"] = curArmor
+        character:SetShaderFloat("u_ArmorFlash", curArmor)
+
+        -- Attack intensity glow
+        local targetFlare = (character.ActiveSkill ~= nil) and 1.35 or 0.0
         local curFlare = character.CustomData["flare"] or 0.0
-        curFlare = curFlare + (targetFlare - curFlare) * math.min(1.0, dt * 12.0)
+        curFlare = curFlare + (targetFlare - curFlare) * math.min(1.0, dt * 13.0)
         character.CustomData["flare"] = curFlare
         character:SetShaderFloat("u_AttackIntensity", curFlare)
+
+        local speedX = math.abs(player.Velocity.X)
+        local targetWind = Clamp(speedX / 260.0 + ((character.ActiveSkill ~= nil) and 0.9 or 0.0), 0.0, 2.0)
+        local curWind = character.CustomData["wind_speed"] or 0.0
+        curWind = curWind + (targetWind - curWind) * math.min(1.0, dt * 10.0)
+        character.CustomData["wind_speed"] = curWind
+        character:SetShaderFloat("u_WindSpeed", curWind)
 
         local animT = (character.CustomData["anim_t"] or 0.0) + dt
         character.CustomData["anim_t"] = animT
 
-        local breathe = math.sin(animT * 3.8) * 0.012
-        local capeWave = math.sin(animT * 4.5) * 3.5
-        local speedX = math.abs(player.Velocity.X)
-        local isWalking = player.IsGrounded and speedX > 15.0
-
-        local lean = isWalking and 8.0 or 3.0
-        character:SetPartOffset("body",  0.0,   0.02 + breathe, lean)
-        character:SetPartOffset("head",  0.02, -0.28 + breathe * 1.1, 0.0)
-        character:SetPartOffset("hair", -0.02, -0.42 + breathe * 1.15, 0.0)
-        character:SetPartOffset("cape", -0.06,  0.06 + breathe, (isWalking and 14.0 or 5.0) + capeWave)
-
-        if player.IsCrouching then
-            character:SetPartOffset("body",       0.02,  0.05,  12.0)
-            character:SetPartOffset("head",       0.05, -0.25,   0.0)
-            character:SetPartOffset("hair",       0.03, -0.35,   0.0)
-            character:SetPartOffset("cape",      -0.07,  0.09,  10.0)
-            character:SetPartOffset("left_leg",  -0.24,  0.34,  20.0)
-            character:SetPartOffset("right_leg",  0.24,  0.34, -20.0)
-            character:SetPartOffset("left_arm",  -0.33,  0.07,  20.0)
-            character:SetPartOffset("right_arm",  0.30,  0.07, -24.0)
-        elseif isWalking then
-            local stride = math.sin(animT * 14.0)
-            character:SetPartOffset("left_leg",  -0.16 - stride * 0.16, 0.33,  stride * 22.0)
-            character:SetPartOffset("right_leg",  0.16 + stride * 0.16, 0.33, -stride * 22.0)
-            character:SetPartOffset("left_arm",  -0.35 + stride * 0.05, 0.04,  14.0 - stride * 12.0)
-            character:SetPartOffset("right_arm",  0.32 - stride * 0.04, 0.04, -16.0 + stride * 8.0)
-        else
-            character:SetPartOffset("left_leg",  -0.18, 0.33,   8.0)
-            character:SetPartOffset("right_leg",  0.18, 0.33,  -8.0)
-            character:SetPartOffset("left_arm",  -0.35, 0.04 + breathe,  14.0 + capeWave * 0.4)
-            character:SetPartOffset("right_arm",  0.32, 0.04 + breathe, -16.0 - capeWave * 0.4)
-        end
-
         if character.ActiveSkill == nil then
-            local lanceBob = math.sin(animT * 3.2) * 0.012
-            local lanceRot = -65.0 + math.sin(animT * 2.5) * 2.0
-            character:SetPartOffset("lance", 0.64, 0.46 + lanceBob, lanceRot)
+            local breathe = math.sin(animT * 3.8) * 0.011
+            local capeWave = math.sin(animT * 4.5) * 4.0
+            local hairWave = math.sin(animT * 4.5 - 0.8) * 2.5
+            local isWalking = player.IsGrounded and speedX > 15.0
+
+            if not player.IsGrounded then
+                local velY = player.Velocity.Y
+                local airBlend = Clamp((velY + 320.0) / 640.0, 0.0, 1.0)
+                local pitch = Lerp(-5.0, 9.0, airBlend)
+                LerpPart(character, "body",       0.00,  0.01, -5.0,  0.02,  0.03,   9.0, airBlend)
+                LerpPart(character, "head",       0.02, -0.29, -4.0,  0.04, -0.27,   5.0, airBlend)
+                LerpPart(character, "hair",      -0.01, -0.41, -4.0 + hairWave, 0.00, -0.39, 10.0 + hairWave, airBlend)
+                LerpPart(character, "cape",      -0.08,  0.07, 16.0 + capeWave, -0.10, 0.03, 28.0 + capeWave, airBlend)
+                LerpPart(character, "left_leg",  -0.16,  0.30, 16.0, -0.22,  0.34,  24.0, airBlend)
+                LerpPart(character, "right_leg",  0.18,  0.26, -24.0,  0.22,  0.32, -16.0, airBlend)
+                LerpPart(character, "left_arm",  -0.36,  0.00, 22.0, -0.38, -0.02,  32.0, airBlend)
+                LerpPart(character, "right_arm",  0.30,  0.02, -22.0, 0.30,  0.04, -14.0, airBlend)
+                character:SetPartOffset("lance",  0.62,  0.44, -68.0 + pitch * 0.6)
+            elseif player.IsCrouching then
+                character:SetPartOffset("body",       0.02,  0.05,  12.0)
+                character:SetPartOffset("head",       0.05, -0.25,   2.0)
+                character:SetPartOffset("hair",       0.01, -0.37,   3.0 + hairWave * 0.4)
+                character:SetPartOffset("cape",      -0.07,  0.09,  10.0 + capeWave * 0.5)
+                character:SetPartOffset("left_leg",  -0.24,  0.34,  20.0)
+                character:SetPartOffset("right_leg",  0.24,  0.34, -20.0)
+                character:SetPartOffset("left_arm",  -0.33,  0.07,  20.0)
+                character:SetPartOffset("right_arm",  0.30,  0.07, -24.0)
+                character:SetPartOffset("lance",      0.62,  0.49, -58.0)
+            elseif isWalking then
+                local stride = math.sin(animT * 14.0)
+                local bob = math.abs(stride) * 0.014
+                local headY = -0.28 - bob * 0.6
+                character:SetPartOffset("body",       0.02,  0.02 - bob, 8.0)
+                character:SetPartOffset("head",       0.04,  headY,      2.0)
+                character:SetPartOffset("hair",       0.00,  headY - 0.12, 5.0 + hairWave)
+                character:SetPartOffset("cape",      -0.08,  0.06 - bob, 16.0 + capeWave)
+                character:SetPartOffset("left_leg",  -0.16 - stride * 0.15, 0.33,  stride * 22.0)
+                character:SetPartOffset("right_leg",  0.16 + stride * 0.15, 0.33, -stride * 22.0)
+                character:SetPartOffset("left_arm",  -0.35 + stride * 0.05, 0.04,  14.0 - stride * 12.0)
+                character:SetPartOffset("right_arm",  0.32 - stride * 0.04, 0.04, -16.0 + stride * 8.0)
+                character:SetPartOffset("lance",      0.64,  0.46 - bob * 0.5, -62.0 + math.sin(animT * 7.0) * 1.5)
+            else
+                local headY = -0.28 + breathe * 1.05
+                character:SetPartOffset("body",       0.00,  0.02 + breathe, 3.0)
+                character:SetPartOffset("head",       0.02,  headY, 0.0)
+                character:SetPartOffset("hair",      -0.01,  headY - 0.12, hairWave * 0.65)
+                character:SetPartOffset("cape",      -0.06,  0.06 + breathe, 5.0 + capeWave)
+                character:SetPartOffset("left_leg",  -0.18,  0.33,   8.0)
+                character:SetPartOffset("right_leg",  0.18,  0.33,  -8.0)
+                character:SetPartOffset("left_arm",  -0.35,  0.04 + breathe,  14.0 + capeWave * 0.4)
+                character:SetPartOffset("right_arm",  0.32,  0.04 + breathe, -16.0 - capeWave * 0.4)
+                local lanceBob = math.sin(animT * 3.2) * 0.011
+                local lanceRot = -65.0 + math.sin(animT * 2.5) * 2.0
+                character:SetPartOffset("lance", 0.64, 0.46 + lanceBob, lanceRot)
+            end
         end
     end,
 
@@ -346,20 +427,57 @@ MOVE LIST:
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
                 local dir = player.FacingRight and 1 or -1
+                AnchorLance(character)
+
+                if f <= 4 then
+                    local t = f / 4.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0, -0.05,  0.03,  -8.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0, -0.02, -0.27,  -4.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0, -0.06, -0.39,  -6.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.10,  0.06,  14.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.39,  0.04,  28.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.14,  0.05,  22.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.24,  0.34,  16.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.20,  0.34, -12.0, t)
+                elseif f <= 7 then
+                    local t = (f - 4) / 3.0
+                    LerpPart(character, "body",      -0.05,  0.03,  -8.0,  0.08,  0.04,  18.0, t)
+                    LerpPart(character, "head",      -0.02, -0.27,  -4.0,  0.12, -0.25,   6.0, t)
+                    LerpPart(character, "hair",      -0.06, -0.39,  -6.0,  0.07, -0.37,  12.0, t)
+                    LerpPart(character, "cape",      -0.10,  0.06,  14.0, -0.12,  0.07,  32.0, t)
+                    LerpPart(character, "left_arm",  -0.39,  0.04,  28.0, -0.42,  0.05,  38.0, t)
+                    LerpPart(character, "right_arm",  0.14,  0.05,  22.0,  0.46,  0.00, -76.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.34,  16.0, -0.32,  0.34,  30.0, t)
+                    LerpPart(character, "right_leg",  0.20,  0.34, -12.0,  0.30,  0.34, -24.0, t)
+                else
+                    local t = (f - 7) / 7.0
+                    LerpPart(character, "body",       0.08,  0.04,  18.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",       0.12, -0.25,   6.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",       0.07, -0.37,  12.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.12,  0.07,  32.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.42,  0.05,  38.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.46,  0.00, -76.0,  0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.32,  0.34,  30.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.30,  0.34, -24.0,  0.18,  0.33,  -8.0, t)
+                end
 
                 if f >= 4 and f <= 6 then
                     player:Translate(dir * character.WalkSpeed * 0.85 * dt, 0)
-                    character:SetPartOffset("body",       0.06,  0.04,  16.0)
-                    character:SetPartOffset("head",       0.10, -0.26,   4.0)
-                    character:SetPartOffset("hair",       0.06, -0.40,   4.0)
-                    character:SetPartOffset("left_leg",  -0.30,  0.34,  28.0)
-                    character:SetPartOffset("right_leg",  0.28,  0.34, -22.0)
                 end
 
                 if f == 5 then
                     PlaySkillSfx(player, SFX.poke_thrust)
+                    SpawnVFX(player, {
+                        preset       = "Shockwave",
+                        shader       = "lancer_gale_burst",
+                        x_offset_pct = 0.055,
+                        y_offset_pct = -0.01,
+                        scale        = 0.72,
+                        lifetime     = 0.16,
+                        color        = { 110, 248, 175 }
+                    })
                     CreateProjectile(player, {
-                        shader        = "cosmic_projectile",
+                        shader        = "lancer_thrust_gust",
                         x_offset_pct  = 0.065,
                         y_offset_pct  = 0.0,
                         speed_x_pct   = 0.45,
@@ -393,7 +511,42 @@ MOVE LIST:
             cooldown_time   = 1.8,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 7 then
+                local f = character.CurrentActionFrame
+                AnchorLance(character)
+
+                if f <= 7 then
+                    local t = f / 7.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0, -0.04,  0.05, -14.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0, -0.02, -0.25,  -8.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0, -0.06, -0.37, -10.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.12,  0.08,  20.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.38,  0.02,  42.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.10,  0.02,  35.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.26,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.24,  0.35, -18.0, t)
+                elseif f <= 13 then
+                    local t = (f - 7) / 6.0
+                    LerpPart(character, "body",      -0.04,  0.05, -14.0,  0.07,  0.08,  22.0, t)
+                    LerpPart(character, "head",      -0.02, -0.25,  -8.0,  0.11, -0.22,   8.0, t)
+                    LerpPart(character, "hair",      -0.06, -0.37, -10.0,  0.05, -0.34,  16.0, t)
+                    LerpPart(character, "cape",      -0.12,  0.08,  20.0, -0.14,  0.10,  42.0, t)
+                    LerpPart(character, "left_arm",  -0.38,  0.02,  42.0, -0.44,  0.08,  52.0, t)
+                    LerpPart(character, "right_arm",  0.10,  0.02,  35.0,  0.42,  0.08, -56.0, t)
+                    LerpPart(character, "left_leg",  -0.26,  0.35,  22.0, -0.34,  0.35,  32.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.35, -18.0,  0.32,  0.34, -28.0, t)
+                else
+                    local t = (f - 13) / 13.0
+                    LerpPart(character, "body",       0.07,  0.08,  22.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",       0.11, -0.22,   8.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",       0.05, -0.34,  16.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.14,  0.10,  42.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.44,  0.08,  52.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.42,  0.08, -56.0,  0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.34,  0.35,  32.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.32,  0.34, -28.0,  0.18,  0.33,  -8.0, t)
+                end
+
+                if f == 7 then
                     PlaySkillSfx(player, SFX.vortex_slash)
                     TriggerScreenShake(6, 4, 8)
                     CreateProjectile(player, {
@@ -422,7 +575,7 @@ MOVE LIST:
 
         royal_deflect = {
             input_trigger   = Keys.KeyLeft,
-            animation       = "Lance_Poke",
+            animation       = "Lance_Deflect",
             damage          = 0,
             startup_frames  = 2,
             active_frames   = 14,
@@ -434,9 +587,51 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorLance(character)
+
+                if f <= 2 then
+                    local t = f / 2.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0, -0.02,  0.02,  -5.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.00, -0.28,  -2.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0, -0.03, -0.40,  -2.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.08,  0.06,  14.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.24,  0.02, -24.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.24, -0.02, -52.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.22,  0.33,  12.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.22,  0.33, -12.0, t)
+                elseif f <= 16 then
+                    local sway = math.sin(f * 0.45) * 1.5
+                    character:SetPartOffset("body",      -0.02,  0.02,  -5.0)
+                    character:SetPartOffset("head",       0.00, -0.28,  -2.0)
+                    character:SetPartOffset("hair",      -0.03, -0.40,  -2.0 + sway)
+                    character:SetPartOffset("cape",      -0.08,  0.06,  16.0 + sway * 1.4)
+                    character:SetPartOffset("left_arm",  -0.24,  0.02, -24.0)
+                    character:SetPartOffset("right_arm",  0.24, -0.02, -52.0)
+                    character:SetPartOffset("left_leg",  -0.22,  0.33,  12.0)
+                    character:SetPartOffset("right_leg",  0.22,  0.33, -12.0)
+                else
+                    local t = (f - 16) / 12.0
+                    LerpPart(character, "body",      -0.02,  0.02,  -5.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",       0.00, -0.28,  -2.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",      -0.03, -0.40,  -2.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.08,  0.06,  16.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.24,  0.02, -24.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.24, -0.02, -52.0,  0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.33,  12.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.33, -12.0,  0.18,  0.33,  -8.0, t)
+                end
+
                 if f == 2 then
                     PlaySkillSfx(player, SFX.deflect_stance)
-                    SpawnVFX(player, { preset = "BlockSpark", scale = 1.1, lifetime = 0.24, color = { 100, 240, 170 } })
+                    SpawnVFX(player, {
+                        preset       = "BlockSpark",
+                        shader       = "lancer_deflect_barrier",
+                        x_offset_pct = 0.02,
+                        y_offset_pct = -0.01,
+                        scale        = 1.45,
+                        lifetime     = 0.28,
+                        color        = { 90, 245, 170 }
+                    })
                 end
 
                 if f >= 2 and f <= 16 then
@@ -452,6 +647,15 @@ MOVE LIST:
                                     p:Destroy()
 
                                     SpawnVFX(player, { preset = "CounterFlash", scale = 1.1, color = { 120, 255, 185 } })
+                                    SpawnVFX(player, {
+                                        preset       = "Shockwave",
+                                        shader       = "lancer_gale_burst",
+                                        x_offset_pct = 0.03,
+                                        y_offset_pct = -0.01,
+                                        scale        = 1.15,
+                                        lifetime     = 0.20,
+                                        color        = { 115, 255, 185 }
+                                    })
                                     PlaySkillSfx(player, SFX.deflect_reflect)
                                     SetHitstop(4)
 
@@ -482,6 +686,14 @@ MOVE LIST:
                 ApplyHitForce(defender, attacker, DEFLECT_COUNTER_DAMAGE, DEFLECT_COUNTER_STUN, DEFLECT_KNOCKBACK_PCT)
                 PlaySkillSfx(defender, SFX.deflect_counter)
                 SpawnVFX(defender, { preset = "CounterFlash", spawn_at_target = true, scale = 1.1, color = { 120, 255, 185 } })
+                SpawnVFX(defender, {
+                    preset          = "Shockwave",
+                    shader          = "lancer_gale_burst",
+                    spawn_at_target = true,
+                    scale           = 1.25,
+                    lifetime        = 0.24,
+                    color           = { 110, 255, 180 }
+                })
                 SetHitstop(6)
                 TriggerScreenShake(8, 6, 10)
             end
@@ -501,18 +713,38 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorLance(character)
 
-                if f >= 1 and f <= 4 then
-                    character:SetPartOffset("body",       0.00,  0.06,  8.0)
-                    character:SetPartOffset("head",       0.02, -0.24,  0.0)
-                    character:SetPartOffset("hair",      -0.02, -0.38,  0.0)
-                    character:SetPartOffset("left_leg",  -0.24,  0.35,  18.0)
-                    character:SetPartOffset("right_leg",  0.24,  0.35, -18.0)
-                elseif f >= 5 and f <= 9 then
-                    character:SetPartOffset("body",       0.00, -0.04,  -6.0)
-                    character:SetPartOffset("head",       0.00, -0.33,  -6.0)
-                    character:SetPartOffset("hair",      -0.04, -0.47,  -6.0)
-                    character:SetPartOffset("right_arm",  0.24, -0.10, -135.0)
+                if f <= 6 then
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0,  0.00,  0.06,  10.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.02, -0.24,   2.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0, -0.02, -0.36,   4.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.09,  0.09,  16.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.36,  0.06,  24.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.18,  0.06,  12.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.24,  0.35,  18.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.24,  0.35, -18.0, t)
+                elseif f <= 11 then
+                    local t = (f - 6) / 5.0
+                    LerpPart(character, "body",       0.00,  0.06,  10.0,  0.00, -0.05,  -8.0, t)
+                    LerpPart(character, "head",       0.02, -0.24,   2.0, -0.01, -0.34,  -6.0, t)
+                    LerpPart(character, "hair",      -0.02, -0.36,   4.0, -0.04, -0.46,  -8.0, t)
+                    LerpPart(character, "cape",      -0.09,  0.09,  16.0, -0.08,  0.02,  -4.0, t)
+                    LerpPart(character, "left_arm",  -0.36,  0.06,  24.0, -0.38,  0.02,  32.0, t)
+                    LerpPart(character, "right_arm",  0.18,  0.06,  12.0,  0.22, -0.14, -138.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.35,  18.0, -0.16,  0.32,   6.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.35, -18.0,  0.18,  0.32,  -6.0, t)
+                else
+                    local t = (f - 11) / 11.0
+                    LerpPart(character, "body",       0.00, -0.05,  -8.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",      -0.01, -0.34,  -6.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",      -0.04, -0.46,  -8.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.08,  0.02,  -4.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.38,  0.02,  32.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.22, -0.14, -138.0, 0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.16,  0.32,   6.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.32,  -6.0,  0.18,  0.33,  -8.0, t)
                 end
 
                 if f == 6 then
@@ -521,11 +753,12 @@ MOVE LIST:
 
                     SpawnVFX(player, {
                         preset       = "Shockwave",
+                        shader       = "lancer_gale_burst",
                         x_offset_pct = 0.02,
                         y_offset_pct = 0.04,
-                        scale        = 1.15,
-                        lifetime     = 0.24,
-                        color        = { 100, 245, 170 }
+                        scale        = 1.35,
+                        lifetime     = 0.28,
+                        color        = { 95, 248, 172 }
                     })
                     SpawnVFX(player, {
                         preset       = "HitSpark",
@@ -577,17 +810,52 @@ MOVE LIST:
             cooldown_time   = 2.6,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 6 then
+                local f = character.CurrentActionFrame
+                AnchorLance(character)
+
+                if f <= 6 then
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0,  0.02,  0.06,  14.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.05, -0.24,   4.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0,  0.01, -0.36,   6.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.10,  0.08,  18.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.34,  0.06,  28.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.24,  0.08,  18.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.26,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.24,  0.35, -20.0, t)
+                elseif f <= 13 then
+                    local t = (f - 6) / 7.0
+                    LerpPart(character, "body",       0.02,  0.06,  14.0, -0.02, -0.03, -10.0, t)
+                    LerpPart(character, "head",       0.05, -0.24,   4.0,  0.00, -0.32,  -6.0, t)
+                    LerpPart(character, "hair",       0.01, -0.36,   6.0, -0.05, -0.44, -10.0, t)
+                    LerpPart(character, "cape",      -0.10,  0.08,  18.0, -0.12,  0.02,  26.0, t)
+                    LerpPart(character, "left_arm",  -0.34,  0.06,  28.0, -0.40,  0.02,  36.0, t)
+                    LerpPart(character, "right_arm",  0.24,  0.08,  18.0,  0.28, -0.12, -124.0, t)
+                    LerpPart(character, "left_leg",  -0.26,  0.35,  22.0, -0.18,  0.32,   8.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.35, -20.0,  0.20,  0.32, -10.0, t)
+                else
+                    local t = (f - 13) / 14.0
+                    LerpPart(character, "body",      -0.02, -0.03, -10.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",       0.00, -0.32,  -6.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",      -0.05, -0.44, -10.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.12,  0.02,  26.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.40,  0.02,  36.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.28, -0.12, -124.0, 0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.32,   8.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.20,  0.32, -10.0,  0.18,  0.33,  -8.0, t)
+                end
+
+                if f == 6 then
                     PlaySkillSfx(player, SFX.crescent_slash)
                     SpawnVFX(player, {
                         preset       = "SlashArc",
-                        x_offset_pct = 0.06,
+                        shader       = "lancer_crescent_arc",
+                        x_offset_pct = 0.05,
                         y_offset_pct = -0.06,
-                        scale        = 1.45,
-                        lifetime     = 0.24,
-                        flip_y       = true,
-                        rotation     = -12,
-                        color        = { 80, 235, 145 }
+                        scale        = 1.65,
+                        lifetime     = 0.26,
+                        rotation     = -8,
+                        color        = { 85, 245, 165 }
                     })
                 end
             end,
@@ -601,7 +869,7 @@ MOVE LIST:
 
         tempest_shot = {
             input_trigger   = Keys.KeyTop + Keys.KeyBottom,
-            animation       = "Lance_Poke",
+            animation       = "Lance_Tempest",
             damage          = 0,
             startup_frames  = 9,
             active_frames   = 4,
@@ -609,8 +877,52 @@ MOVE LIST:
             cooldown_time   = 2.8,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 9 then
+                local f = character.CurrentActionFrame
+                AnchorLance(character)
+
+                if f <= 9 then
+                    local t = f / 9.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0, -0.06,  0.03, -12.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0, -0.03, -0.27,  -5.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0, -0.08, -0.39,  -8.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.14,  0.06,  24.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.26,  0.02, -18.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.12,  0.04,  28.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.25,  0.34,  18.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.22,  0.34, -14.0, t)
+                elseif f <= 13 then
+                    local t = (f - 9) / 4.0
+                    LerpPart(character, "body",      -0.06,  0.03, -12.0,  0.07,  0.04,  16.0, t)
+                    LerpPart(character, "head",      -0.03, -0.27,  -5.0,  0.10, -0.26,   5.0, t)
+                    LerpPart(character, "hair",      -0.08, -0.39,  -8.0,  0.05, -0.38,  10.0, t)
+                    LerpPart(character, "cape",      -0.14,  0.06,  24.0, -0.12,  0.06,  30.0, t)
+                    LerpPart(character, "left_arm",  -0.26,  0.02, -18.0, -0.40,  0.05,  36.0, t)
+                    LerpPart(character, "right_arm",  0.12,  0.04,  28.0,  0.44,  0.00, -78.0, t)
+                    LerpPart(character, "left_leg",  -0.25,  0.34,  18.0, -0.30,  0.34,  26.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.34, -14.0,  0.28,  0.34, -22.0, t)
+                else
+                    local t = (f - 13) / 12.0
+                    LerpPart(character, "body",       0.07,  0.04,  16.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",       0.10, -0.26,   5.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",       0.05, -0.38,  10.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.12,  0.06,  30.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.40,  0.05,  36.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.44,  0.00, -78.0,  0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.34,  26.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.34, -22.0,  0.18,  0.33,  -8.0, t)
+                end
+
+                if f == 9 then
                     PlaySkillSfx(player, SFX.tempest_fire)
+                    SpawnVFX(player, {
+                        preset       = "Shockwave",
+                        shader       = "lancer_gale_burst",
+                        x_offset_pct = 0.065,
+                        y_offset_pct = -0.02,
+                        scale        = 1.05,
+                        lifetime     = 0.22,
+                        color        = { 90, 245, 170 }
+                    })
                     CreateProjectile(player, {
                         shader             = "wind_vortex",
                         rotate_to_velocity = false,
@@ -653,18 +965,30 @@ MOVE LIST:
             on_customlogic = function(player, character, dt)
                 local dir = player.FacingRight and 1 or -1
                 local f = character.CurrentActionFrame
+                AnchorLance(character)
 
                 if f == 1 then
                     character.CustomData["dive_landed"] = 0
+                    character.CustomData["dive_land_frame"] = 18
                     player.IsGrounded = false
                     player:SetVelocityPct(dir * 0.26, DRAGOON_LEAP_VEL_Y_PCT)
                     PlaySkillSfx(player, SFX.dragoon_leap)
                     SpawnVFX(player, { preset = "Dust", scale = 1.1 })
+                    SpawnVFX(player, {
+                        preset       = "Shockwave",
+                        shader       = "lancer_gale_burst",
+                        x_offset_pct = 0.00,
+                        y_offset_pct = 0.06,
+                        scale        = 1.15,
+                        lifetime     = 0.22,
+                        color        = { 90, 245, 170 }
+                    })
                 elseif f == 8 then
                     player:SetVelocityPct(dir * DRAGOON_DIVE_VEL_X_PCT, DRAGOON_DIVE_VEL_Y_PCT)
                 elseif f >= 9 and f <= 18 and (character.CustomData["dive_landed"] or 0) == 0 then
                     if player.IsGrounded or f == 16 then
                         character.CustomData["dive_landed"] = 1
+                        character.CustomData["dive_land_frame"] = f
                         player:SetVelocityPct(0, 0)
 
                         TriggerScreenShake(12, 16, 16)
@@ -673,7 +997,15 @@ MOVE LIST:
                             duck_frames   = 12,
                             duck_recovery = 0.50
                         })
-                        SpawnVFX(player, { preset = "Shockwave", scale = 1.6, lifetime = 0.35, color = { 90, 240, 160 } })
+                        SpawnVFX(player, {
+                            preset       = "Shockwave",
+                            shader       = "lancer_dive_impact",
+                            x_offset_pct = 0.03,
+                            y_offset_pct = 0.04,
+                            scale        = 1.85,
+                            lifetime     = 0.38,
+                            color        = { 85, 248, 165 }
+                        })
                         SpawnVFX(player, { preset = "Dust", scale = 1.4 })
 
                         local tickAcc = 0.0
@@ -719,6 +1051,43 @@ MOVE LIST:
                             end
                         })
                     end
+                end
+
+                local landed = (character.CustomData["dive_landed"] or 0) == 1
+                if f <= 8 then
+                    -- Vaulting high tuck
+                    local t = f / 8.0
+                    LerpPart(character, "body",       0.00,  0.02,   3.0, -0.03, -0.02, -10.0, t)
+                    LerpPart(character, "head",       0.02, -0.28,   0.0,  0.00, -0.31,  -6.0, t)
+                    LerpPart(character, "hair",      -0.01, -0.40,   0.0, -0.04, -0.43,   4.0, t)
+                    LerpPart(character, "cape",      -0.06,  0.06,   5.0, -0.10,  0.10,  22.0, t)
+                    LerpPart(character, "left_arm",  -0.35,  0.04,  14.0, -0.38,  0.02,  28.0, t)
+                    LerpPart(character, "right_arm",  0.32,  0.04, -16.0,  0.22, -0.12, -125.0, t)
+                    LerpPart(character, "left_leg",  -0.18,  0.33,   8.0, -0.20,  0.26,  24.0, t)
+                    LerpPart(character, "right_leg",  0.18,  0.33,  -8.0,  0.20,  0.24, -26.0, t)
+                elseif f <= 18 and not landed then
+                    -- Steep forward-pitched dragoon dive
+                    local t = (f - 8) / 10.0
+                    LerpPart(character, "body",      -0.03, -0.02, -10.0,  0.10,  0.03,  26.0, t)
+                    LerpPart(character, "head",       0.00, -0.31,  -6.0,  0.16, -0.24,  12.0, t)
+                    LerpPart(character, "hair",      -0.04, -0.43,   4.0,  0.10, -0.36,  22.0, t)
+                    LerpPart(character, "cape",      -0.10,  0.10,  22.0, -0.16,  0.02,  46.0, t)
+                    LerpPart(character, "left_arm",  -0.38,  0.02,  28.0, -0.42,  0.00,  44.0, t)
+                    LerpPart(character, "right_arm",  0.22, -0.12, -125.0, 0.44,  0.04, -32.0, t)
+                    LerpPart(character, "left_leg",  -0.20,  0.26,  24.0, -0.28,  0.30,  34.0, t)
+                    LerpPart(character, "right_leg",  0.20,  0.24, -26.0,  0.24,  0.32, -22.0, t)
+                else
+                    -- Landed crater kneel -> heroic recovery rise
+                    local landFrame = character.CustomData["dive_land_frame"] or 16
+                    local t = Clamp((f - landFrame) / math.max(1.0, 34.0 - landFrame), 0.0, 1.0)
+                    LerpPart(character, "body",       0.06,  0.08,  20.0,  0.00,  0.02,   3.0, t)
+                    LerpPart(character, "head",       0.10, -0.22,   8.0,  0.02, -0.28,   0.0, t)
+                    LerpPart(character, "hair",       0.05, -0.34,  14.0, -0.01, -0.40,   0.0, t)
+                    LerpPart(character, "cape",      -0.12,  0.10,  34.0, -0.06,  0.06,   5.0, t)
+                    LerpPart(character, "left_arm",  -0.38,  0.08,  34.0, -0.35,  0.04,  14.0, t)
+                    LerpPart(character, "right_arm",  0.38,  0.06, -34.0,  0.32,  0.04, -16.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.35,  26.0, -0.18,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.26,  0.35, -24.0,  0.18,  0.33,  -8.0, t)
                 end
             end,
             on_blockbreak = function(attacker, defender)
