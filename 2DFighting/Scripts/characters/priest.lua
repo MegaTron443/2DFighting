@@ -57,6 +57,24 @@ local function Clamp(v, lo, hi)
     return v
 end
 
+local function Lerp(a, b, t)
+    return a + (b - a) * Clamp(t, 0.0, 1.0)
+end
+
+local function SmoothStep(t)
+    t = Clamp(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+end
+
+local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
+    local s = SmoothStep(t)
+    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
+end
+
+local function AnchorStaff(character)
+    character:SetPartOffset("staff", -0.68, 0.02, 6.0)
+end
+
 local function ShiftWaterVector(character, tr, tg, tb, weight)
     local w = weight or 0.45
     local cr = character.CustomData["target_r"] or 70.0
@@ -159,7 +177,7 @@ MOVE LIST:
 
         parts = {
             left_leg = {
-                sprite_sheet = "Assets/Characters/priest/left_leg.png",
+                sprite_sheet = "Assets/Characters/priest/Left_leg.png",
                 shader       = "priest_water",
                 z_order      = 1,
                 x_offset_pct = -0.22,
@@ -169,7 +187,7 @@ MOVE LIST:
                 rotation     = 8
             },
             right_leg = {
-                sprite_sheet = "Assets/Characters/priest/right_leg.png",
+                sprite_sheet = "Assets/Characters/priest/Right_leg.png",
                 shader       = "priest_water",
                 z_order      = 1,
                 x_offset_pct = 0.22,
@@ -179,41 +197,41 @@ MOVE LIST:
                 rotation     = -8
             },
             body = {
-                sprite_sheet = "Assets/Characters/priest/body.png",
+                sprite_sheet = "Assets/Characters/priest/Body.png",
                 shader       = "priest_water",
                 z_order      = 2,
                 x_offset_pct = 0.0,
                 y_offset_pct = 0.04,
-                width_pct    = 1.05,
-                height_pct   = 0.48
+                width_pct    = 1.14,
+                height_pct   = 0.46
             },
             head = {
-                sprite_sheet = "Assets/Characters/priest/head.png",
+                sprite_sheet = "Assets/Characters/priest/Head.png",
                 shader       = "priest_water",
                 z_order      = 3,
                 x_offset_pct = 0.0,
                 y_offset_pct = -0.27,
-                width_pct    = 0.52,
-                height_pct   = 0.19
+                width_pct    = 0.48,
+                height_pct   = 0.21
             },
             hat = {
-                sprite_sheet = "Assets/Characters/priest/hat.png",
+                sprite_sheet = "Assets/Characters/priest/Hat.png",
                 shader       = "priest_water",
                 z_order      = 4,
                 x_offset_pct = 0.0,
-                y_offset_pct = -0.40,
-                width_pct    = 1.40,
-                height_pct   = 0.22,
+                y_offset_pct = -0.43,
+                width_pct    = 1.36,
+                height_pct   = 0.29,
                 rotation     = -3
             },
             staff = {
-                sprite_sheet = "Assets/Characters/priest/staff.png",
+                sprite_sheet = "Assets/Characters/priest/Staff.png",
                 shader       = "priest_water",
                 z_order      = 5,
                 is_socket    = true,
                 x_offset_pct = -0.68,
                 y_offset_pct = 0.02,
-                width_pct    = 0.55,
+                width_pct    = 0.62,
                 height_pct   = 1.05,
                 rotation     = 6
             }
@@ -224,54 +242,62 @@ MOVE LIST:
         idle = { start_frame = 0, frame_count = 1, speed = 6.0 },
         walk = { start_frame = 0, frame_count = 1, speed = 10.0 },
 
+        -- Sanctified Ray (6 + 5 + 8 = 19)
         Staff_Backswing = {
             keyframes = {
-                { frame = 0, duration = 5, afterimage = false, weapon_x = -0.35, weapon_y = -0.10, weapon_angle = -58 },
-                { frame = 0, duration = 4, afterimage = true,  weapon_x = -0.55, weapon_y =  0.04, weapon_angle = -105 },
+                { frame = 0, duration = 6, afterimage = false, weapon_x = -0.35, weapon_y = -0.10, weapon_angle = -58 },
+                { frame = 0, duration = 5, afterimage = true,  weapon_x = -0.55, weapon_y =  0.04, weapon_angle = -105 },
                 { frame = 0, duration = 8, afterimage = false, weapon_x = -0.15, weapon_y =  0.02, weapon_angle = -25 }
             }
         },
 
+        -- Benediction Pulse (10 + 4 + 8 = 22)
         Staff_Heal = {
             keyframes = {
-                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.0, weapon_y = -0.22, weapon_angle = 0 },
-                { frame = 0, duration = 12, afterimage = false, weapon_x = 0.0, weapon_y = -0.30, weapon_angle = 0 }
+                { frame = 0, duration = 10, afterimage = false, weapon_x = 0.0, weapon_y = -0.22, weapon_angle = 0 },
+                { frame = 0, duration = 4,  afterimage = false, weapon_x = 0.0, weapon_y = -0.32, weapon_angle = 0 },
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.0, weapon_y = -0.12, weapon_angle = 0 }
             }
         },
 
+        -- Chromatic Uppercut (6 + 3 + 3 + 10 = 22)
         Staff_Uppercut = {
             keyframes = {
-                { frame = 0, duration = 5, afterimage = false, weapon_x =  0.10, weapon_y =  0.28, weapon_angle =  110 },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.45, weapon_y = -0.22, weapon_angle =   15 },
-                { frame = 0, duration = 4, afterimage = true,  weapon_x =  0.25, weapon_y = -0.46, weapon_angle =  -45 },
-                { frame = 0, duration = 7, afterimage = false, weapon_x =  0.12, weapon_y = -0.32, weapon_angle =  -20 }
+                { frame = 0, duration = 6,  afterimage = false, weapon_x = 0.10, weapon_y =  0.28, weapon_angle =  110 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x = 0.45, weapon_y = -0.22, weapon_angle =   15 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x = 0.25, weapon_y = -0.46, weapon_angle =  -45 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x = 0.12, weapon_y = -0.32, weapon_angle =  -20 }
             }
         },
 
+        -- Crimson Fireball (7 + 4 + 9 = 20)
         Staff_Cast = {
             keyframes = {
-                { frame = 0, duration = 6, afterimage = false, weapon_x = 0.05, weapon_y = -0.05, weapon_angle = -60 },
-                { frame = 0, duration = 6, afterimage = true,  weapon_x = 0.25, weapon_y =  0.02, weapon_angle = -90 },
-                { frame = 0, duration = 7, afterimage = false, weapon_x = 0.10, weapon_y =  0.02, weapon_angle = -40 }
+                { frame = 0, duration = 7, afterimage = false, weapon_x = 0.05, weapon_y = -0.05, weapon_angle = -60 },
+                { frame = 0, duration = 4, afterimage = true,  weapon_x = 0.25, weapon_y =  0.02, weapon_angle = -90 },
+                { frame = 0, duration = 9, afterimage = false, weapon_x = 0.10, weapon_y =  0.02, weapon_angle = -40 }
             }
         },
 
+        -- Abyssal Heresy (9 + 6 + 11 = 26)
         Staff_Abyssal = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x = 0.00, weapon_y =  0.05, weapon_angle = -75  },
-                { frame = 0, duration = 10, afterimage = true,  weapon_x = 0.28, weapon_y = -0.04, weapon_angle = -115 },
-                { frame = 0, duration = 8,  afterimage = false, weapon_x = 0.10, weapon_y =  0.02, weapon_angle = -55  }
+                { frame = 0, duration = 9,  afterimage = false, weapon_x = 0.00, weapon_y =  0.05, weapon_angle = -75  },
+                { frame = 0, duration = 6,  afterimage = true,  weapon_x = 0.28, weapon_y = -0.04, weapon_angle = -115 },
+                { frame = 0, duration = 11, afterimage = false, weapon_x = 0.10, weapon_y =  0.02, weapon_angle = -55  }
             }
         },
 
+        -- Violet Warp (10 + 4 + 8 = 22)
         Staff_Warp = {
             keyframes = {
                 { frame = 0, duration = 10, afterimage = false, weapon_x = -0.10, weapon_y = -0.25, weapon_angle = -15 },
                 { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.40, weapon_y =  0.00, weapon_angle =  60 },
-                { frame = 0, duration = 7,  afterimage = false, weapon_x =  0.15, weapon_y =  0.02, weapon_angle =  20 }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x =  0.15, weapon_y =  0.02, weapon_angle =  20 }
             }
         },
 
+        -- Lux Aeterna (14 + 40 + 12 = 66)
         Staff_Ultimate = {
             keyframes = {
                 { frame = 0, duration = 14, afterimage = false, weapon_x = 0.0,  weapon_y = -0.36, weapon_angle =  0 },
@@ -291,13 +317,20 @@ MOVE LIST:
             character.CustomData["target_g"] = 195.0
             character.CustomData["target_b"] = 255.0
 
+            character:SetPartShaderFloat("left_leg",  "u_PartMode", 0.0)
+            character:SetPartShaderFloat("right_leg", "u_PartMode", 0.0)
+            character:SetPartShaderFloat("head",      "u_PartMode", 1.0)
+            character:SetPartShaderFloat("body",      "u_PartMode", 2.0)
+            character:SetPartShaderFloat("hat",       "u_PartMode", 3.0)
+            character:SetPartShaderFloat("staff",     "u_PartMode", 4.0)
+
             character:SetShaderColor("u_ClothColor1", 40, 44, 66)
             character:SetShaderColor("u_ClothColor2", 222, 226, 236)
             character:SetShaderColor("u_MetalColor",  130, 142, 165)
 
             character:SetPartShaderFloat("body", "u_HasPotion", 1.0)
-            character:SetPartShaderVec2("body",  "u_PotionUV",   0.20, 0.78)
-            character:SetPartShaderVec2("body",  "u_PotionSize", 0.14, 0.15)
+            character:SetPartShaderVec2("body",  "u_PotionUV",   0.23, 0.76)
+            character:SetPartShaderVec2("body",  "u_PotionSize", 0.14, 0.16)
             character:SetPartShaderColor("body", "u_PotionColor", 45, 235, 125)
         end
 
@@ -315,41 +348,67 @@ MOVE LIST:
         character.CustomData["water_b"] = wb
         character:SetShaderColor("u_WaterColor", wr, wg, wb)
 
+        local targetFlare = (character.ActiveSkill ~= nil) and 1.35 or 0.0
+        local curFlare = character.CustomData["flare"] or 0.0
+        curFlare = curFlare + (targetFlare - curFlare) * math.min(1.0, dt * 12.0)
+        character.CustomData["flare"] = curFlare
+        character:SetShaderFloat("u_AttackIntensity", curFlare)
+
+        local hotTimer = character.CustomData["hot_timer"] or 0.0
+        local targetBen = (hotTimer > 0.0) and 1.0 or 0.0
+        local curBen = character.CustomData["benediction_glow"] or 0.0
+        curBen = curBen + (targetBen - curBen) * math.min(1.0, dt * 8.0)
+        character.CustomData["benediction_glow"] = curBen
+        character:SetShaderFloat("u_BenedictionGlow", curBen)
+
         ApplyWaterBuffs(player, character, dt)
 
         local t = (character.CustomData["t"] or 0.0) + dt
         character.CustomData["t"] = t
 
-        local breathe = math.sin(t * 3.2) * 0.012
-        local isWalking = player.IsGrounded and math.abs(player.Velocity.X) > 15.0
-
-        if player.IsCrouching then
-            character:SetPartOffset("body",      0.0,   0.06,  8.0)
-            character:SetPartOffset("head",      0.02, -0.25,  0.0)
-            character:SetPartOffset("hat",       0.02, -0.38, -8.0)
-            character:SetPartOffset("left_leg",  -0.28, 0.35,  18.0)
-            character:SetPartOffset("right_leg",  0.28, 0.35, -18.0)
-        elseif isWalking then
-            local stride = math.sin(t * 13.0)
-            character:SetPartOffset("body",      0.0,   0.04 + breathe,  5.0)
-            character:SetPartOffset("head",      0.0,  -0.27 + breathe,  0.0)
-            character:SetPartOffset("hat",       0.0,  -0.40 + breathe, -6.0)
-            character:SetPartOffset("left_leg",  -0.18 - stride * 0.15, 0.35,  stride * 20.0)
-            character:SetPartOffset("right_leg",  0.18 + stride * 0.15, 0.35, -stride * 20.0)
-        else
-            character:SetPartOffset("body",      0.0,   0.04 + breathe,  0.0)
-            character:SetPartOffset("head",      0.0,  -0.27 + breathe,  0.0)
-            character:SetPartOffset("hat",       0.0,  -0.40 + breathe, -3.0)
-            character:SetPartOffset("left_leg",  -0.22, 0.35,  8.0)
-            character:SetPartOffset("right_leg",  0.22, 0.35, -8.0)
-        end
-
         if character.ActiveSkill == nil then
-            local staffBob = math.sin(t * 2.6 + 0.8) * 0.02
-            character:SetPartOffset("staff", -0.68, 0.02 + staffBob, 6.0 + math.sin(t * 2.0) * 2.5)
+            local breathe = math.sin(t * 3.2) * 0.012
+            local isWalking = player.IsGrounded and math.abs(player.Velocity.X) > 15.0
+
+            if not player.IsGrounded then
+                local airBlend = Clamp((player.Velocity.Y + 320.0) / 640.0, 0.0, 1.0)
+                local headY = Lerp(-0.29, -0.26, SmoothStep(airBlend))
+                LerpPart(character, "body",       0.00,  0.02,  -4.0,  0.02,  0.05,   8.0, airBlend)
+                LerpPart(character, "head",       0.00, -0.29,  -3.0,  0.03, -0.26,   4.0, airBlend)
+                LerpPart(character, "hat",       -0.01, -0.45,  -8.0,  0.02, -0.42,  -1.0, airBlend)
+                LerpPart(character, "left_leg",  -0.18,  0.31,  18.0, -0.24,  0.34,  22.0, airBlend)
+                LerpPart(character, "right_leg",  0.20,  0.28, -20.0,  0.22,  0.33, -14.0, airBlend)
+                LerpPart(character, "staff",     -0.66, -0.02,  12.0, -0.68,  0.04,   2.0, airBlend)
+            elseif player.IsCrouching then
+                local headY = -0.25
+                character:SetPartOffset("body",       0.00,  0.06,  8.0)
+                character:SetPartOffset("head",       0.02,  headY,  0.0)
+                character:SetPartOffset("hat",        0.02,  headY - 0.16, -8.0)
+                character:SetPartOffset("left_leg",  -0.28,  0.35,  18.0)
+                character:SetPartOffset("right_leg",  0.28,  0.35, -18.0)
+                character:SetPartOffset("staff",     -0.64,  0.06,  12.0)
+            elseif isWalking then
+                local stride = math.sin(t * 13.0)
+                local bob = math.abs(stride) * 0.010
+                local headY = -0.27 - bob * 0.5
+                character:SetPartOffset("body",       0.00,  0.04 - bob, 5.0)
+                character:SetPartOffset("head",       0.01,  headY,      0.0)
+                character:SetPartOffset("hat",        0.01,  headY - 0.16, -6.0)
+                character:SetPartOffset("left_leg",  -0.18 - stride * 0.15, 0.35,  stride * 20.0)
+                character:SetPartOffset("right_leg",  0.18 + stride * 0.15, 0.35, -stride * 20.0)
+                character:SetPartOffset("staff",     -0.68 + stride * 0.04, 0.02 - bob * 0.5, 6.0 - stride * 6.0)
+            else
+                local headY = -0.27 + breathe
+                character:SetPartOffset("body",       0.00,  0.04 + breathe,  0.0)
+                character:SetPartOffset("head",       0.00,  headY,  0.0)
+                character:SetPartOffset("hat",        0.00,  headY - 0.16, -3.0)
+                character:SetPartOffset("left_leg",  -0.22,  0.35,  8.0)
+                character:SetPartOffset("right_leg",  0.22,  0.35, -8.0)
+                local staffBob = math.sin(t * 2.6 + 0.8) * 0.02
+                character:SetPartOffset("staff",     -0.68,  0.02 + staffBob, 6.0 + math.sin(t * 2.0) * 2.5)
+            end
         end
 
-        local hotTimer = character.CustomData["hot_timer"] or 0.0
         if hotTimer > 0.0 then
             hotTimer = hotTimer - dt
             character.CustomData["hot_timer"] = hotTimer
@@ -385,17 +444,44 @@ MOVE LIST:
             hitbox          = { x_offset_pct = 0.55, y_offset_pct = 0.0, width_pct = 1.45, height_pct = 0.80 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 1 then
+                local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
+                if f <= 6 then
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0, -0.04,  0.04,  -9.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0, -0.02, -0.27,  -4.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0, -0.03, -0.43,  -8.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.26,  0.35,  14.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.22,  0.35, -10.0, t)
+                elseif f <= 11 then
+                    local t = (f - 6) / 5.0
+                    LerpPart(character, "body",      -0.04,  0.04,  -9.0,  0.06,  0.05,  14.0, t)
+                    LerpPart(character, "head",      -0.02, -0.27,  -4.0,  0.08, -0.26,   5.0, t)
+                    LerpPart(character, "hat",       -0.03, -0.43,  -8.0,  0.07, -0.42,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.26,  0.35,  14.0, -0.30,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35, -10.0,  0.28,  0.35, -20.0, t)
+                else
+                    local t = (f - 11) / 8.0
+                    LerpPart(character, "body",       0.06,  0.05,  14.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.08, -0.26,   5.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",        0.07, -0.42,   0.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.35,  22.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.35, -20.0,  0.22,  0.35,  -8.0, t)
+                end
+
+                if f == 1 then
                     ShiftWaterVector(character, 245, 248, 255, 0.45)
                     PlaySkillSfx(player, SFX.sanctified_cast)
-                elseif character.CurrentActionFrame == 6 then
+                elseif f == 6 then
                     SpawnVFX(player, {
                         preset       = "CounterFlash",
+                        shader       = "priest_sanctified_ray",
                         x_offset_pct = 0.08,
                         y_offset_pct = -0.02,
-                        scale        = 1.05,
-                        lifetime     = 0.20,
-                        color        = { 255, 255, 255 }
+                        scale        = 1.45,
+                        lifetime     = 0.24,
+                        color        = { 255, 252, 240 }
                     })
                 end
             end,
@@ -417,12 +503,44 @@ MOVE LIST:
             cooldown_time   = 5.0,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 1 then
+                local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
+                if f <= 10 then
+                    local t = f / 10.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0,  0.00,  0.01,  -4.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0,  0.00, -0.30,  -4.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0,  0.00, -0.46,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.20,  0.34,   6.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.20,  0.34,  -6.0, t)
+                elseif f <= 14 then
+                    local t = (f - 10) / 4.0
+                    LerpPart(character, "body",       0.00,  0.01,  -4.0,  0.00, -0.02,  -6.0, t)
+                    LerpPart(character, "head",       0.00, -0.30,  -4.0,  0.00, -0.32,  -6.0, t)
+                    LerpPart(character, "hat",        0.00, -0.46,  -6.0, -0.01, -0.48,  -8.0, t)
+                    LerpPart(character, "left_leg",  -0.20,  0.34,   6.0, -0.22,  0.34,   8.0, t)
+                    LerpPart(character, "right_leg",  0.20,  0.34,  -6.0,  0.22,  0.34,  -8.0, t)
+                else
+                    local t = (f - 14) / 8.0
+                    LerpPart(character, "body",       0.00, -0.02,  -6.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.00, -0.32,  -6.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",       -0.01, -0.48,  -8.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.34,   8.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.34,  -8.0,  0.22,  0.35,  -8.0, t)
+                end
+
+                if f == 1 then
                     ShiftWaterVector(character, 245, 248, 255, 0.55)
-                elseif character.CurrentActionFrame == 10 then
+                elseif f == 10 then
                     character.CustomData["hot_timer"] = BENEDICTION_DURATION
                     character.CustomData["hot_tick"]  = BENEDICTION_INTERVAL
-                    SpawnVFX(player, { preset = "Shockwave", scale = 1.25, lifetime = 0.35, color = { 245, 250, 255 } })
+                    SpawnVFX(player, {
+                        preset   = "Shockwave",
+                        shader   = "priest_benediction_halo",
+                        scale    = 1.55,
+                        lifetime = 0.40,
+                        color    = { 245, 250, 255 }
+                    })
                     PlaySkillSfx(player, SFX.benediction_cast)
                     TriggerPaletteShift(245, 250, 255, 0.25, 5, 0.25)
                 end
@@ -440,9 +558,35 @@ MOVE LIST:
             cooldown_time   = 0.95,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 1 then
+                local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
+                if f <= 7 then
+                    local t = f / 7.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0, -0.05,  0.05, -10.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0, -0.03, -0.26,  -5.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0, -0.04, -0.42,  -9.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.26,  0.35,  16.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.22,  0.35, -10.0, t)
+                elseif f <= 11 then
+                    local t = (f - 7) / 4.0
+                    LerpPart(character, "body",      -0.05,  0.05, -10.0,  0.08,  0.05,  15.0, t)
+                    LerpPart(character, "head",      -0.03, -0.26,  -5.0,  0.10, -0.25,   5.0, t)
+                    LerpPart(character, "hat",       -0.04, -0.42,  -9.0,  0.09, -0.41,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.26,  0.35,  16.0, -0.30,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35, -10.0,  0.28,  0.35, -20.0, t)
+                else
+                    local t = (f - 11) / 9.0
+                    LerpPart(character, "body",       0.08,  0.05,  15.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.10, -0.25,   5.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",        0.09, -0.41,   0.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.30,  0.35,  22.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.35, -20.0,  0.22,  0.35,  -8.0, t)
+                end
+
+                if f == 1 then
                     ShiftWaterVector(character, 255, 55, 35, 0.50)
-                elseif character.CurrentActionFrame == 7 then
+                elseif f == 7 then
                     PlaySkillSfx(player, SFX.fireball_cast)
                     SpawnVFX(player, { preset = "HitSpark", x_offset_pct = 0.06, scale = 0.75, color = { 255, 90, 35 } })
 
@@ -472,7 +616,14 @@ MOVE LIST:
                                 SetHitstop(6)
                                 TriggerScreenShake(12, 12, 10)
                                 TriggerPaletteShift(255, 80, 30, 0.55, 8, 0.35)
-                                SpawnVFX(owner, { preset = "Explosion", spawn_at_target = true, scale = 1.15, color = { 255, 85, 25 } })
+                                SpawnVFX(owner, {
+                                    preset          = "Explosion",
+                                    shader          = "priest_sunburn_nova",
+                                    spawn_at_target = true,
+                                    scale           = 1.50,
+                                    lifetime        = 0.36,
+                                    color           = { 255, 90, 25 }
+                                })
                                 if ls > 0.05 then
                                     owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(burstDmg * ls))
                                 end
@@ -510,7 +661,33 @@ MOVE LIST:
             hitbox          = { x_offset_pct = 0.40, y_offset_pct = -0.35, width_pct = 1.55, height_pct = 1.15 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 6 then
+                local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
+                if f <= 6 then
+                    local t = f / 6.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0,  0.02,  0.07,  12.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0,  0.03, -0.23,   3.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0,  0.03, -0.39,  -6.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.28,  0.35,  20.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.28,  0.35, -20.0, t)
+                elseif f <= 12 then
+                    local t = (f - 6) / 6.0
+                    LerpPart(character, "body",       0.02,  0.07,  12.0, -0.02, -0.02, -10.0, t)
+                    LerpPart(character, "head",       0.03, -0.23,   3.0,  0.00, -0.32,  -6.0, t)
+                    LerpPart(character, "hat",        0.03, -0.39,  -6.0, -0.02, -0.48, -10.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.35,  20.0, -0.20,  0.33,   8.0, t)
+                    LerpPart(character, "right_leg",  0.28,  0.35, -20.0,  0.22,  0.33, -10.0, t)
+                else
+                    local t = (f - 12) / 10.0
+                    LerpPart(character, "body",      -0.02, -0.02, -10.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.00, -0.32,  -6.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",       -0.02, -0.48, -10.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.20,  0.33,   8.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.33, -10.0,  0.22,  0.35,  -8.0, t)
+                end
+
+                if f == 6 then
                     local wr = math.floor(character.CustomData["water_r"] or 70)
                     local wg = math.floor(character.CustomData["water_g"] or 195)
                     local wb = math.floor(character.CustomData["water_b"] or 255)
@@ -556,13 +733,39 @@ MOVE LIST:
             cooldown_time   = 2.6,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
-                if character.CurrentActionFrame == 1 then
+                local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
+                if f <= 8 then
+                    local t = f / 8.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0, -0.04,  0.07, -10.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0, -0.01, -0.23,  -5.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0, -0.02, -0.39, -10.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.26,  0.35,  16.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.24,  0.35, -14.0, t)
+                elseif f <= 15 then
+                    local t = (f - 8) / 7.0
+                    LerpPart(character, "body",      -0.04,  0.07, -10.0,  0.06,  0.06,  14.0, t)
+                    LerpPart(character, "head",      -0.01, -0.23,  -5.0,  0.08, -0.24,   6.0, t)
+                    LerpPart(character, "hat",       -0.02, -0.39, -10.0,  0.07, -0.40,   0.0, t)
+                    LerpPart(character, "left_leg",  -0.26,  0.35,  16.0, -0.28,  0.35,  20.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.35, -14.0,  0.26,  0.35, -18.0, t)
+                else
+                    local t = (f - 15) / 11.0
+                    LerpPart(character, "body",       0.06,  0.06,  14.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.08, -0.24,   6.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",        0.07, -0.40,   0.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.35,  20.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.26,  0.35, -18.0,  0.22,  0.35,  -8.0, t)
+                end
+
+                if f == 1 then
                     ShiftWaterVector(character, 38, 12, 32, 0.55)
                     if player.Health > 1 then
                         player.Health = math.max(1, player.Health - ABYSSAL_SELF_COST_HP)
                     end
                     PlaySkillSfx(player, SFX.abyssal_cast)
-                elseif character.CurrentActionFrame == 9 then
+                elseif f == 9 then
                     local baseOffsetsY = { -0.09, 0.0, 0.09 }
                     local dir = player.FacingRight and 1.0 or -1.0
 
@@ -651,9 +854,40 @@ MOVE LIST:
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
+                if f <= 9 then
+                    local t = f / 9.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0,  0.02,  0.08,  16.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0,  0.05, -0.22,   6.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0,  0.05, -0.38,  -4.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.28,  0.35,  22.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.26,  0.35, -20.0, t)
+                elseif f <= 13 then
+                    local t = (f - 9) / 4.0
+                    LerpPart(character, "body",       0.02,  0.08,  16.0,  0.10,  0.04,  24.0, t)
+                    LerpPart(character, "head",       0.05, -0.22,   6.0,  0.14, -0.24,  10.0, t)
+                    LerpPart(character, "hat",        0.05, -0.38,  -4.0,  0.12, -0.40,   2.0, t)
+                    LerpPart(character, "left_leg",  -0.28,  0.35,  22.0, -0.32,  0.34,  30.0, t)
+                    LerpPart(character, "right_leg",  0.26,  0.35, -20.0,  0.30,  0.34, -26.0, t)
+                else
+                    local t = (f - 13) / 9.0
+                    LerpPart(character, "body",       0.10,  0.04,  24.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.14, -0.24,  10.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",        0.12, -0.40,   2.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.32,  0.34,  30.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.30,  0.34, -26.0,  0.22,  0.35,  -8.0, t)
+                end
+
                 if f == 1 then
                     ShiftWaterVector(character, 155, 55, 255, 0.55)
-                    SpawnVFX(player, { preset = "Shockwave", scale = 1.15, lifetime = 0.30, color = { 175, 70, 255 } })
+                    SpawnVFX(player, {
+                        preset   = "Shockwave",
+                        shader   = "priest_violet_warp",
+                        scale    = 1.40,
+                        lifetime = 0.30,
+                        color    = { 175, 70, 255 }
+                    })
                     character:SpawnAfterimage(160, 70, 255)
                     PlaySkillSfx(player, SFX.warp_depart)
                 elseif f == 10 then
@@ -662,7 +896,13 @@ MOVE LIST:
                     character:SpawnAfterimage(210, 110, 255)
                 elseif f == 13 then
                     player:SetVelocityPct(0, 0)
-                    SpawnVFX(player, { preset = "Shockwave", scale = 1.25, lifetime = 0.28, color = { 210, 120, 255 } })
+                    SpawnVFX(player, {
+                        preset   = "Shockwave",
+                        shader   = "priest_violet_warp",
+                        scale    = 1.40,
+                        lifetime = 0.30,
+                        color    = { 210, 120, 255 }
+                    })
                     SpawnVFX(player, { preset = "CounterFlash", scale = 0.85, lifetime = 0.20, color = { 210, 140, 255 } })
                     PlaySkillSfx(player, SFX.warp_arrive)
                 end
@@ -687,10 +927,35 @@ MOVE LIST:
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
                 local f = character.CurrentActionFrame
+                AnchorStaff(character)
+
                 local r = 128 + math.floor(127 * math.sin(f * 0.45))
                 local g = 128 + math.floor(127 * math.sin(f * 0.45 + 2.09))
                 local b = 128 + math.floor(127 * math.sin(f * 0.45 + 4.18))
                 ShiftWaterVector(character, r, g, b, 0.65)
+
+                if f <= 14 then
+                    local t = f / 14.0
+                    LerpPart(character, "body",       0.00,  0.04,   0.0, -0.02, -0.02, -8.0, t)
+                    LerpPart(character, "head",       0.00, -0.27,   0.0, -0.01, -0.32, -6.0, t)
+                    LerpPart(character, "hat",        0.00, -0.43,  -3.0, -0.02, -0.48, -10.0, t)
+                    LerpPart(character, "left_leg",  -0.22,  0.35,   8.0, -0.20,  0.34,  6.0, t)
+                    LerpPart(character, "right_leg",  0.22,  0.35,  -8.0,  0.20,  0.34, -6.0, t)
+                elseif f <= 54 then
+                    local bob = math.sin(f * 0.25) * 0.008
+                    character:SetPartOffset("body",       0.03,  0.01 + bob,   8.0)
+                    character:SetPartOffset("head",       0.04, -0.29 + bob,   2.0)
+                    character:SetPartOffset("hat",        0.03, -0.45 + bob,  -4.0)
+                    character:SetPartOffset("left_leg",  -0.24,  0.35,  14.0)
+                    character:SetPartOffset("right_leg",  0.24,  0.35, -14.0)
+                else
+                    local t = (f - 54) / 12.0
+                    LerpPart(character, "body",       0.03,  0.01,   8.0,  0.00,  0.04,   0.0, t)
+                    LerpPart(character, "head",       0.04, -0.29,   2.0,  0.00, -0.27,   0.0, t)
+                    LerpPart(character, "hat",        0.03, -0.45,  -4.0,  0.00, -0.43,  -3.0, t)
+                    LerpPart(character, "left_leg",  -0.24,  0.35,  14.0, -0.22,  0.35,   8.0, t)
+                    LerpPart(character, "right_leg",  0.24,  0.35, -14.0,  0.22,  0.35,  -8.0, t)
+                end
 
                 local opp = player.TargetOpponent
 
@@ -699,10 +964,11 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.ult_telegraph)
                     SpawnVFX(player, {
                         preset          = "Shockwave",
+                        shader          = "priest_lux_telegraph",
                         spawn_at_target = true,
                         y_offset_pct    = -0.55,
-                        scale           = 1.25,
-                        lifetime        = 0.30,
+                        scale           = 1.65,
+                        lifetime        = 0.42,
                         color           = { 255, 255, 255 }
                     })
                 end
