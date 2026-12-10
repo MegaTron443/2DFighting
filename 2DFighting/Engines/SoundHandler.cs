@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using MoonSharp.Interpreter;
-using Raylib_cs;
 
 [MoonSharpUserData]
 public class SoundHandler : IDisposable
@@ -30,7 +29,11 @@ public class SoundHandler : IDisposable
         ReloadCharacterBanks(data.Player1, data.Player2);
     }
 
-    public static bool IsSoundValid(Sound sound) => ProceduralSoundBank.IsSoundValid(sound);
+    public int ProceduralSoundCount => _proceduralBank.LoadedCount;
+
+    public static bool IsSoundValid(NativeSound sound) => ProceduralSoundBank.IsSoundValid(sound);
+
+    public bool TryGetProceduralSound(string name, out NativeSound sound) => _proceduralBank.TryGet(name, out sound);
 
     private void LoadSharedSoundBanks()
     {
@@ -100,13 +103,14 @@ public class SoundHandler : IDisposable
 
     public void PlayEx(Player? player, string soundNameOrType, string busName = "sfx_character", float pitch = 1.0f, float volumeMult = 1.0f)
     {
-        if (PhysicsEngine.IsTrainingMode || Volume <= 0f) return;
+        if (PhysicsEngine.IsHeadlessThread || PhysicsEngine.IsTrainingMode || PhysicsEngine.SuppressPresentation || Volume <= 0f)
+            return;
 
         float finalVolume = Math.Clamp(GetBusEffectiveVolume(busName) * volumeMult, 0f, 1f);
         float finalPitch = Math.Clamp(pitch, 0.2f, 3.0f);
 
         // 1. Procedural sound bank
-        if (_proceduralBank.TryGet(soundNameOrType, out Sound procSound))
+        if (_proceduralBank.TryGet(soundNameOrType, out NativeSound procSound))
         {
             DispatchRaylibSound(procSound, finalVolume, finalPitch);
             return;
@@ -124,7 +128,7 @@ public class SoundHandler : IDisposable
         PlaySkillSoundInternal(player, soundNameOrType, finalVolume, finalPitch);
     }
 
-    private static bool DispatchRaylibSound(Sound sound, float volume, float pitch)
+    private static bool DispatchRaylibSound(NativeSound sound, float volume, float pitch)
     {
         if (!IsSoundValid(sound))
         {
@@ -136,9 +140,9 @@ public class SoundHandler : IDisposable
             return false;
         }
 
-        Raylib.SetSoundVolume(sound, volume);
-        Raylib.SetSoundPitch(sound, pitch);
-        Raylib.PlaySound(sound);
+        NativeAudio.SetSoundVolume(sound, volume);
+        NativeAudio.SetSoundPitch(sound, pitch);
+        NativeAudio.PlaySound(sound);
         return true;
     }
 
@@ -152,7 +156,7 @@ public class SoundHandler : IDisposable
             LogSeverity.Warning
         );
 
-        if (_proceduralBank.TryGet("default", out Sound fallback))
+        if (_proceduralBank.TryGet("default", out NativeSound fallback))
         {
             DispatchRaylibSound(fallback, volume * 0.6f, pitch);
         }
@@ -195,7 +199,7 @@ public class SoundHandler : IDisposable
             for (int i = 0; i < _activeSoundBanks.Count; i++)
             {
                 if (_activeSoundBanks[i].CharacterName == targetName &&
-                    _activeSoundBanks[i].TryGetSound(soundType, out Sound sound) &&
+                    _activeSoundBanks[i].TryGetSound(soundType, out NativeSound sound) &&
                     DispatchRaylibSound(sound, volume, pitch))
                 {
                     return;
@@ -203,7 +207,7 @@ public class SoundHandler : IDisposable
             }
 
             if (_sharedSoundBank != null &&
-                _sharedSoundBank.TryGetSound(soundType, out Sound sharedSound) &&
+                _sharedSoundBank.TryGetSound(soundType, out NativeSound sharedSound) &&
                 DispatchRaylibSound(sharedSound, volume, pitch))
             {
                 return;
@@ -214,7 +218,7 @@ public class SoundHandler : IDisposable
         }
 
         if (_sharedSoundBank != null &&
-            _sharedSoundBank.TryGetSound(soundType, out Sound globalShared) &&
+            _sharedSoundBank.TryGetSound(soundType, out NativeSound globalShared) &&
             DispatchRaylibSound(globalShared, volume, pitch))
         {
             return;
@@ -222,7 +226,7 @@ public class SoundHandler : IDisposable
 
         for (int i = 0; i < _activeSoundBanks.Count; i++)
         {
-            if (_activeSoundBanks[i].TryGetSound(soundType, out Sound charSound) &&
+            if (_activeSoundBanks[i].TryGetSound(soundType, out NativeSound charSound) &&
                 DispatchRaylibSound(charSound, volume, pitch))
             {
                 return;
@@ -246,7 +250,7 @@ public class SoundHandler : IDisposable
             for (int i = 0; i < _activeSoundBanks.Count; i++)
             {
                 if (_activeSoundBanks[i].CharacterName == targetName &&
-                    _activeSoundBanks[i].TryGetSound(SoundType.Skill, skillName, out Sound sound) &&
+                    _activeSoundBanks[i].TryGetSound(SoundType.Skill, skillName, out NativeSound sound) &&
                     DispatchRaylibSound(sound, volume, pitch))
                 {
                     return;
@@ -255,7 +259,7 @@ public class SoundHandler : IDisposable
         }
 
         if (_sharedSoundBank != null &&
-            _sharedSoundBank.TryGetSound(SoundType.Skill, skillName, out Sound sharedSkillSound) &&
+            _sharedSoundBank.TryGetSound(SoundType.Skill, skillName, out NativeSound sharedSkillSound) &&
             DispatchRaylibSound(sharedSkillSound, volume, pitch))
         {
             return;

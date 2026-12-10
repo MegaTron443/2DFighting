@@ -4,15 +4,24 @@ using Raylib_cs;
 
 public class ProceduralSoundBank : IDisposable
 {
-    private const int SampleRate = 44100;
+    public const int SampleRate = 44100;
     private const float AttackFraction = 0.05f;
 
-    private readonly Dictionary<string, Sound> _sounds = new(StringComparer.OrdinalIgnoreCase);
-
-    public static bool IsSoundValid(Sound sound)
+    public static readonly string[] DefaultSoundNames =
     {
-        return Raylib.IsAudioDeviceReady() && sound.frameCount > 0 && sound.stream.sampleRate > 0;
-    }
+        "default",
+        "cosmic_sub_drop",
+        "cosmic_heavy_slash",
+        "cosmic_light_slash",
+        "cosmic_recall",
+        "prism_chime"
+    };
+
+    private readonly Dictionary<string, NativeSound> _sounds = new(StringComparer.OrdinalIgnoreCase);
+
+    public int LoadedCount => _sounds.Count;
+
+    public static bool IsSoundValid(NativeSound sound) => NativeAudio.IsSoundValid(sound);
 
     public void GenerateDefaults()
     {
@@ -34,7 +43,7 @@ public class ProceduralSoundBank : IDisposable
         Register("prism_chime",        CreateSineSweepSound(startHz: 1046.5f, endHz: 2093f, durationSec: 0.30f, volume: 0.60f));
     }
 
-    private void Register(string name, Sound sound)
+    private void Register(string name, NativeSound sound)
     {
         if (IsSoundValid(sound))
         {
@@ -50,10 +59,15 @@ public class ProceduralSoundBank : IDisposable
         }
     }
 
-    public static unsafe Sound CreateSineSweepSound(float startHz, float endHz, float durationSec, float volume)
+    public static short[] GenerateSineSweepPcm(float startHz, float endHz, float durationSec, float volume)
     {
+        startHz = MathF.Max(1f, startHz);
+        endHz = MathF.Max(1f, endHz);
+        durationSec = MathF.Max(0.001f, durationSec);
+        volume = Math.Clamp(volume, 0f, 1f);
+
         int sampleCount = Math.Max(1, (int)(SampleRate * durationSec));
-        short* pcm = (short*)Raylib.MemAlloc((int)(sampleCount * sizeof(short)));
+        short[] samples = new short[sampleCount];
 
         float phase = 0f;
         for (int i = 0; i < sampleCount; i++)
@@ -66,24 +80,40 @@ public class ProceduralSoundBank : IDisposable
             float decay = MathF.Cos(t * MathF.PI * 0.5f);
             float env = attack * decay * volume;
 
-            pcm[i] = (short)(MathF.Sin(phase) * env * short.MaxValue);
+            float raw = MathF.Sin(phase) * env * short.MaxValue;
+            samples[i] = (short)Math.Clamp(MathF.Round(raw), short.MinValue, short.MaxValue);
+        }
+
+        return samples;
+    }
+
+    public static unsafe NativeSound CreateSineSweepSound(float startHz, float endHz, float durationSec, float volume)
+    {
+        if (!Raylib.IsAudioDeviceReady())
+            return default;
+
+        short[] samples = GenerateSineSweepPcm(startHz, endHz, durationSec, volume);
+        short* pcm = (short*)Raylib.MemAlloc((int)(samples.Length * sizeof(short)));
+        for (int i = 0; i < samples.Length; i++)
+        {
+            pcm[i] = samples[i];
         }
 
         Wave wave = new Wave
         {
-            sampleCount = (uint)sampleCount,
+            sampleCount = (uint)samples.Length,
             sampleRate = SampleRate,
             sampleSize = 16,
             channels = 1,
             data = pcm
         };
 
-        Sound sound = Raylib.LoadSoundFromWave(wave);
+        NativeSound sound = NativeAudio.LoadSoundFromWave(wave);
         Raylib.UnloadWave(wave);
         return sound;
     }
 
-    public bool TryGet(string name, out Sound sound)
+    public bool TryGet(string name, out NativeSound sound)
     {
         if (_sounds.TryGetValue(name, out sound) && IsSoundValid(sound))
             return true;
@@ -98,7 +128,8 @@ public class ProceduralSoundBank : IDisposable
         {
             if (IsSoundValid(proc))
             {
-                Raylib.UnloadSound(proc);
+                NativeAudio.StopSound(proc);
+                NativeAudio.UnloadSound(proc);
             }
         }
         _sounds.Clear();

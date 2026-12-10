@@ -25,8 +25,8 @@ public class Character_Sounds : IDisposable
 
     public string CharacterName { get; }
     public bool IsSharedBank => CharacterName == SHARED_BANK_NAME;
-    public Dictionary<SoundType, List<Sound>> Sounds { get; } = new();
-    public Dictionary<string, List<Sound>> SkillSounds { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<SoundType, List<NativeSound>> Sounds { get; } = new();
+    public Dictionary<string, List<NativeSound>> SkillSounds { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public Character_Sounds(Character character, ModManager modManager)
     {
@@ -126,9 +126,18 @@ public class Character_Sounds : IDisposable
         }
     }
 
+    private static void TryAddLoadedSound(string filePath, List<NativeSound> target)
+    {
+        NativeSound loaded = NativeAudio.LoadSound(filePath);
+        if (NativeAudio.IsSoundValid(loaded))
+        {
+            target.Add(loaded);
+        }
+    }
+
     private void LoadGeneralSoundTypesFromFolder(string folder)
     {
-        if (!Directory.Exists(folder)) return;
+        if (!Raylib.IsAudioDeviceReady() || !Directory.Exists(folder)) return;
 
         string[] allFiles = Directory.GetFiles(folder);
         Array.Sort(allFiles, StringComparer.OrdinalIgnoreCase);
@@ -137,7 +146,7 @@ public class Character_Sounds : IDisposable
         {
             if (type == SoundType.Skill) continue;
 
-            var soundList = new List<Sound>();
+            var soundList = new List<NativeSound>();
             string exactName = $"{type}.wav";
             string prefixName = $"{type}_";
 
@@ -150,7 +159,7 @@ public class Character_Sounds : IDisposable
                                      fileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
                 if (matchesExact || matchesPrefix)
                 {
-                    soundList.Add(Raylib.LoadSound(file));
+                    TryAddLoadedSound(file, soundList);
                 }
             }
 
@@ -163,12 +172,12 @@ public class Character_Sounds : IDisposable
 
     private void AddSkillSoundFiles(string folder, string key, params string[] patterns)
     {
-        if (!Directory.Exists(folder)) return;
+        if (!Raylib.IsAudioDeviceReady() || !Directory.Exists(folder)) return;
 
         string[] allFiles = Directory.GetFiles(folder);
         Array.Sort(allFiles, StringComparer.OrdinalIgnoreCase);
 
-        var list = SkillSounds.TryGetValue(key, out var existing) ? existing : new List<Sound>();
+        var list = SkillSounds.TryGetValue(key, out var existing) ? existing : new List<NativeSound>();
 
         foreach (string pattern in patterns)
         {
@@ -185,7 +194,7 @@ public class Character_Sounds : IDisposable
                         fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
                         fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
                     {
-                        list.Add(Raylib.LoadSound(file));
+                        TryAddLoadedSound(file, list);
                     }
                 }
             }
@@ -196,7 +205,7 @@ public class Character_Sounds : IDisposable
                     string file = allFiles[i];
                     if (string.Equals(Path.GetFileName(file), pattern, StringComparison.OrdinalIgnoreCase))
                     {
-                        list.Add(Raylib.LoadSound(file));
+                        TryAddLoadedSound(file, list);
                         break;
                     }
                 }
@@ -209,7 +218,7 @@ public class Character_Sounds : IDisposable
         }
     }
 
-    public bool TryGetSound(SoundType type, out Sound sound)
+    public bool TryGetSound(SoundType type, out NativeSound sound)
     {
         if (type == SoundType.Skill)
         {
@@ -233,7 +242,7 @@ public class Character_Sounds : IDisposable
         return false;
     }
 
-    public bool TryGetSound(SoundType type, string skillName, out Sound sound)
+    public bool TryGetSound(SoundType type, string skillName, out NativeSound sound)
     {
         if (type == SoundType.Skill)
         {
@@ -281,7 +290,10 @@ public class Character_Sounds : IDisposable
         {
             foreach (var s in soundList)
             {
-                Raylib.UnloadSound(s);
+                if (NativeAudio.IsSoundValid(s))
+                {
+                    NativeAudio.UnloadSound(s);
+                }
             }
         }
         Sounds.Clear();
@@ -290,7 +302,10 @@ public class Character_Sounds : IDisposable
         {
             foreach (var s in skillList)
             {
-                Raylib.UnloadSound(s);
+                if (NativeAudio.IsSoundValid(s))
+                {
+                    NativeAudio.UnloadSound(s);
+                }
             }
         }
         SkillSounds.Clear();
