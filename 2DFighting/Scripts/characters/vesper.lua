@@ -186,41 +186,41 @@ MOVE LIST:
 
         Bow_Shot = {
             keyframes = {
-                { frame = 0, duration = 5, afterimage = false, weapon_x = -0.06, weapon_y =  0.00, weapon_angle = -5 },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x =  0.08, weapon_y = -0.01, weapon_angle =  6 },
-                { frame = 0, duration = 8, afterimage = false, weapon_x =  0.00, weapon_y =  0.00, weapon_angle =  0 }
+                { frame = 0, duration = 6,  afterimage = false, weapon_x = -0.06, weapon_y =  0.00, weapon_angle = -5 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.08, weapon_y = -0.01, weapon_angle =  6 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.00, weapon_y =  0.00, weapon_angle =  0 }
             }
         },
 
         Bow_Zenith = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x = -0.04, weapon_y = -0.06, weapon_angle =  0 },
-                { frame = 0, duration = 4,  afterimage = true,  weapon_x =  0.02, weapon_y = -0.10, weapon_angle = -6 },
-                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.00, weapon_y = -0.03, weapon_angle =  0 }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.04, weapon_y = -0.06, weapon_angle =  0 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.02, weapon_y = -0.10, weapon_angle = -6 },
+                { frame = 0, duration = 12, afterimage = false, weapon_x =  0.00, weapon_y = -0.03, weapon_angle =  0 }
             }
         },
 
         Bow_Pylon = {
             keyframes = {
-                { frame = 0, duration = 7, afterimage = false, weapon_x = -0.02, weapon_y = -0.02, weapon_angle = 20 },
-                { frame = 0, duration = 4, afterimage = true,  weapon_x =  0.08, weapon_y =  0.06, weapon_angle = 40 },
-                { frame = 0, duration = 9, afterimage = false, weapon_x =  0.02, weapon_y =  0.02, weapon_angle = 12 }
+                { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.02, weapon_y = -0.02, weapon_angle = 20 },
+                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.08, weapon_y =  0.06, weapon_angle = 40 },
+                { frame = 0, duration = 11, afterimage = false, weapon_x =  0.02, weapon_y =  0.02, weapon_angle = 12 }
             }
         },
 
         Shotgun_Blast = {
             keyframes = {
-                { frame = 0, duration = 4, afterimage = false, weapon_x = -0.02, weapon_y =  0.00, weapon_angle =  -4 },
-                { frame = 0, duration = 3, afterimage = true,  weapon_x = -0.14, weapon_y = -0.04, weapon_angle = -20 },
-                { frame = 0, duration = 8, afterimage = false, weapon_x =  0.02, weapon_y =  0.00, weapon_angle =  -2 }
+                { frame = 0, duration = 4,  afterimage = false, weapon_x = -0.02, weapon_y =  0.00, weapon_angle =  -4 },
+                { frame = 0, duration = 4,  afterimage = true,  weapon_x = -0.14, weapon_y = -0.04, weapon_angle = -20 },
+                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.02, weapon_y =  0.00, weapon_angle =  -2 }
             }
         },
 
         Bow_Orrery = {
             keyframes = {
-                { frame = 0, duration = 21, afterimage = false, weapon_x =  0.06, weapon_y =  0.00, weapon_angle =   0 },
+                { frame = 0, duration = 22, afterimage = false, weapon_x =  0.06, weapon_y =  0.00, weapon_angle =   0 },
                 { frame = 0, duration = 6,  afterimage = true,  weapon_x = -0.14, weapon_y = -0.03, weapon_angle = -14 },
-                { frame = 0, duration = 18, afterimage = false, weapon_x =  0.00, weapon_y =  0.00, weapon_angle =  -2 }
+                { frame = 0, duration = 24, afterimage = false, weapon_x =  0.00, weapon_y =  0.00, weapon_angle =  -2 }
             }
         }
     },
@@ -268,27 +268,27 @@ MOVE LIST:
             bodyLean = (player.Velocity.Y < 0) and -6.0 or 10.0
         end
 
-        character:SetPartOffset("body", 0.0, 0.02 + breathe, bodyLean)
-        character:SetPartOffset("head", 0.02, -0.28 + breathe * 1.1, bodyLean * 0.3)
-
-        if not player.IsGrounded then
-            character:SetPartOffset("left_leg",  -0.22, 0.31,  22.0)
-            character:SetPartOffset("right_leg",  0.22, 0.33, -14.0)
-        elseif player.IsCrouching then
-            character:SetPartOffset("body",      0.02,  0.05, 12.0)
-            character:SetPartOffset("head",      0.05, -0.25, 0.0)
-            character:SetPartOffset("left_leg",  -0.24, 0.34, 20.0)
-            character:SetPartOffset("right_leg",  0.24, 0.34, -20.0)
-        elseif isWalking then
-            local stride = math.sin(animT * 14.0)
-            character:SetPartOffset("left_leg",  -0.16 - stride * 0.16, 0.34,  stride * 22.0)
-            character:SetPartOffset("right_leg",  0.16 + stride * 0.16, 0.34, -stride * 22.0)
-        else
-            character:SetPartOffset("left_leg",  -0.18, 0.34,  8.0)
-            character:SetPartOffset("right_leg",  0.18, 0.34, -8.0)
-        end
-
         if character.ActiveSkill == nil then
+            character:SetPartOffset("body", 0.0, 0.02 + breathe, bodyLean)
+            character:SetPartOffset("head", 0.02, -0.28 + breathe * 1.1, bodyLean * 0.3)
+
+            if not player.IsGrounded then
+                character:SetPartOffset("left_leg",  -0.22, 0.31,  22.0)
+                character:SetPartOffset("right_leg",  0.22, 0.33, -14.0)
+            elseif player.IsCrouching then
+                character:SetPartOffset("body",      0.02,  0.05, 12.0)
+                character:SetPartOffset("head",      0.05, -0.25, 0.0)
+                character:SetPartOffset("left_leg",  -0.24, 0.34, 20.0)
+                character:SetPartOffset("right_leg",  0.24, 0.34, -20.0)
+            elseif isWalking then
+                local stride = math.sin(animT * 14.0)
+                character:SetPartOffset("left_leg",  -0.16 - stride * 0.16, 0.34,  stride * 22.0)
+                character:SetPartOffset("right_leg",  0.16 + stride * 0.16, 0.34, -stride * 22.0)
+            else
+                character:SetPartOffset("left_leg",  -0.18, 0.34,  8.0)
+                character:SetPartOffset("right_leg",  0.18, 0.34, -8.0)
+            end
+
             EquipWeapon(character, "bow")
             character:SetPartOffset("bow", 0.24, 0.21 + breathe, -45.0 + math.sin(animT * 2.6) * 2.2)
         end
@@ -426,7 +426,7 @@ MOVE LIST:
             recovery_frames = 10,
             hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun         = 0.30,
-            cooldown_time   = 0.55,
+            cooldown_time   = 0.65,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 EquipWeapon(character, "bow")
@@ -664,7 +664,7 @@ MOVE LIST:
             startup_frames  = 4,
             active_frames   = 4,
             recovery_frames = 10,
-            hitbox          = { x_offset_pct = 0.55, y_offset_pct = 0.0, width_pct = 0.85, height_pct = 0.65 },
+            hitbox          = { x_offset_pct = 0.55, y_offset_pct = 0.20, width_pct = 1.45, height_pct = 0.55 },
             hitStun         = 0.35,
             cooldown_time   = 1.9,
             is_customlogic  = true,
@@ -682,7 +682,7 @@ MOVE LIST:
                     player:SetVelocityPct(FacingDir(player) * VAULT_BACK_VEL_PCT, VAULT_UP_VEL_PCT)
                     PlaySkillSfx(player, SFX.shotgun_blast)
                     TriggerScreenShake(7, 5, 6)
-                    SpawnVFX(player, { preset = "Shockwave", shader = "vesper_shotgun_blast", x_offset_pct = 0.06, scale = 1.15, lifetime = 0.22, color = CYBER_OVERWOUND })
+                    SpawnVFX(player, { preset = "HeavyHitSpark", shader = "vesper_shotgun_blast", x_offset_pct = 0.055, y_offset_pct = 0.0, scale = 0.90, lifetime = 0.22, color = CYBER_OVERWOUND })
                     character:SpawnAfterimage(55, 195, 255)
                 end
             end,
@@ -722,7 +722,7 @@ MOVE LIST:
                         on_hit        = function(owner, target, proj)
                             local ch = owner.CurrentCharacter
                             if ch ~= nil then
-                                ch.CustomData["snare_timer"] = 3.0
+                                ch.CustomData["snare_timer"] = 2.4
                             end
                             ApplyHitForce(owner, target, 8, 0.34, 0.04)
                             SpawnVFX(owner, { preset = "Shockwave", shader = "vesper_ricochet", spawn_at_target = true, scale = 1.1, lifetime = 0.28, color = CYBER_BLUE })
@@ -755,7 +755,7 @@ MOVE LIST:
                 if f == 5 then
                     PlaySkillSfx(player, SFX.shotgun_blast, { pitch = 1.15 })
                     TriggerScreenShake(8, 4, 6)
-                    SpawnVFX(player, { preset = "HeavyHitSpark", shader = "vesper_shotgun_blast", x_offset_pct = 0.07, scale = 1.3, lifetime = 0.24, color = CYBER_OVERWOUND })
+                    SpawnVFX(player, { preset = "HeavyHitSpark", shader = "vesper_shotgun_blast", x_offset_pct = 0.055, scale = 0.95, lifetime = 0.24, color = CYBER_OVERWOUND })
 
                     local spreads = { -0.24, 0.0, 0.24 }
                     for _, sy in ipairs(spreads) do
@@ -792,7 +792,7 @@ MOVE LIST:
             hyper_frames      = 16,
             hitbox            = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun           = 0.90,
-            cooldown_time     = 7.5,
+            cooldown_time     = 8.0,
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
                 EquipWeapon(character, "bow")
@@ -828,7 +828,7 @@ MOVE LIST:
 
                     player:SetVelocityPct(-FacingDir(player) * 0.25, 0)
 
-                    local beamDamage    = hasPylon and 60 or 20
+                    local beamDamage    = hasPylon and 46 or 24
                     local beamHitStun   = hasPylon and 1.05 or 0.80
                     local beamKnockback = hasPylon and 0.34 or 0.24
                     local beamHitstop   = hasPylon and 10 or 6
@@ -840,7 +840,7 @@ MOVE LIST:
                         y_offset_pct   = -0.02,
                         speed_x_pct    = 1.65,
                         width_pct      = 0.32,
-                        height_pct     = hasPylon and 0.05 or 0.15,
+                        height_pct     = hasPylon and 0.075 or 0.13,
                         damage         = beamDamage,
                         hitStun        = beamHitStun,
                         knockback_pct  = beamKnockback,

@@ -138,24 +138,24 @@ local function SetStance(character, stance)
         character:SetPartShaderColor("right_leg", "u_GlowColor", 190, 105, 255)
 
         ApplySkillStats(sNormal, {
-            clip = "Heavy_Overhead", damage = 26, startup = 13, active = 5, recovery = 12,
-            hitstun = 0.42, cooldown = 0.48, hb = { 0.45, -0.10, 2.15, 0.85 }
+            clip = "Heavy_Overhead", damage = 24, startup = 12, active = 5, recovery = 13,
+            hitstun = 0.42, cooldown = 0.55, hb = { 0.45, -0.04, 2.05, 0.85 }
         })
         ApplySkillStats(sUpper, {
-            clip = "Upper_Slash", damage = 20, startup = 8, active = 5, recovery = 10,
-            hitstun = 0.50, cooldown = 1.40, hb = { 0.40, -0.45, 1.95, 1.25 }
+            clip = "Upper_Slash", damage = 20, startup = 8, active = 5, recovery = 13,
+            hitstun = 0.50, cooldown = 2.40, hb = { 0.45, -0.40, 1.75, 1.15 }
         })
         ApplySkillStats(sShoot, {
-            clip = "Heavy_Overhead", damage = 22, startup = 11, active = 4, recovery = 12,
-            hitstun = 0.38, cooldown = 1.80, hb = { 0.45, -0.08, 2.20, 0.82 }
+            clip = "Heavy_Overhead", damage = 18, startup = 13, active = 4, recovery = 14,
+            hitstun = 0.38, cooldown = 2.10, hb = { 0.45, -0.04, 2.05, 0.82 }
         })
         ApplySkillStats(sCounter, {
-            clip = "Anchor_Parry", damage = 0, startup = 2, active = 22, recovery = 10,
-            hitstun = 0.70, cooldown = 2.40, hb = { 0.0, 0.0, 0.0, 0.0 }
+            clip = "Anchor_Parry", damage = 0, startup = 2, active = 16, recovery = 13,
+            hitstun = 0.70, cooldown = 2.60, hb = { 0.0, 0.0, 0.0, 0.0 }
         })
         ApplySkillStats(sUlt, {
             clip = "Stab_Thrust", damage = 38, startup = 8, active = 9, recovery = 16,
-            hitstun = 0.75, cooldown = 8.00, hb = { 0.50, 0.02, 2.45, 0.55 }
+            hitstun = 0.75, cooldown = 8.00, hb = { 0.50, 0.22, 2.30, 0.55 }
         })
     else
         character.WalkSpeedPct = 0.36
@@ -170,20 +170,20 @@ local function SetStance(character, stance)
         character:SetPartShaderColor("right_leg", "u_GlowColor", 120, 225, 255)
 
         ApplySkillStats(sNormal, {
-            clip = "Light_Slash", damage = 11, startup = 5, active = 3, recovery = 6,
-            hitstun = 0.26, cooldown = 0.22, hb = { 0.40, 0.05, 1.50, 0.52 }
+            clip = "Light_Slash", damage = 10, startup = 5, active = 3, recovery = 6,
+            hitstun = 0.26, cooldown = 0.34, hb = { 0.45, 0.22, 1.45, 0.52 }
         })
         ApplySkillStats(sUpper, {
             clip = "Upper_Slash", damage = 10, startup = 6, active = 4, recovery = 9,
-            hitstun = 0.45, cooldown = 1.30, hb = { 0.40, -0.25, 1.35, 0.85 }
+            hitstun = 0.45, cooldown = 1.30, hb = { 0.40, -0.20, 1.35, 0.85 }
         })
         ApplySkillStats(sShoot, {
             clip = "Light_Slash", damage = 8, startup = 6, active = 3, recovery = 8,
-            hitstun = 0.24, cooldown = 1.60, hb = { 0.40, 0.08, 1.35, 0.50 }
+            hitstun = 0.24, cooldown = 1.60, hb = { 0.45, 0.22, 1.35, 0.50 }
         })
         ApplySkillStats(sCounter, {
             clip = "Light_Slash", damage = 8, startup = 8, active = 3, recovery = 11,
-            hitstun = 0.30, cooldown = 2.10, hb = { 0.35, 0.05, 1.25, 0.50 }
+            hitstun = 0.30, cooldown = 2.10, hb = { 0.40, 0.22, 1.25, 0.50 }
         })
         ApplySkillStats(sUlt, {
             clip = "Ground_Stab", damage = 0, startup = 8, active = 18, recovery = 10,
@@ -348,13 +348,13 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             }
         },
 
-        -- Upper Slash (7 + 3 + 3 + 10 = 23)
+        -- Upper Slash (8 + 3 + 2 + 13 = 26)
         Upper_Slash = {
             keyframes = {
-                { frame = 0, duration = 7,  afterimage = false, weapon_x =  0.14, weapon_y =  0.28, weapon_angle = 108 },
+                { frame = 0, duration = 8,  afterimage = false, weapon_x =  0.14, weapon_y =  0.28, weapon_angle = 108 },
                 { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.40, weapon_y = -0.18, weapon_angle =  12 },
-                { frame = 0, duration = 3,  afterimage = true,  weapon_x =  0.26, weapon_y = -0.46, weapon_angle = -52 },
-                { frame = 0, duration = 10, afterimage = false, weapon_x =  0.14, weapon_y = -0.36, weapon_angle = -36 }
+                { frame = 0, duration = 2,  afterimage = true,  weapon_x =  0.26, weapon_y = -0.46, weapon_angle = -52 },
+                { frame = 0, duration = 13, afterimage = false, weapon_x =  0.14, weapon_y = -0.36, weapon_angle = -36 }
             }
         },
 
@@ -376,12 +376,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             }
         },
 
-        -- Heavy Anchor Counter Parry Guard (2 + 22 + 10 = 34)
+        -- Heavy Anchor Counter Parry Guard (2 + 16 + 13 = 31)
         Anchor_Parry = {
             keyframes = {
                 { frame = 0, duration = 2,  afterimage = false, weapon_x = -0.24, weapon_y = -0.10, weapon_angle = -38 },
-                { frame = 0, duration = 22, afterimage = false, weapon_x = -0.22, weapon_y = -0.12, weapon_angle = -44 },
-                { frame = 0, duration = 10, afterimage = false, weapon_x = -0.08, weapon_y = -0.04, weapon_angle = -18 }
+                { frame = 0, duration = 16, afterimage = false, weapon_x = -0.22, weapon_y = -0.12, weapon_angle = -44 },
+                { frame = 0, duration = 13, afterimage = false, weapon_x = -0.08, weapon_y = -0.04, weapon_angle = -18 }
             }
         },
 
@@ -573,14 +573,14 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
         Normal_Slash = {
             input_trigger   = Keys.KeyRight,
             animation       = "Heavy_Overhead",
-            damage          = 26,
+            damage          = 24,
             attack_height   = "overhead",
-            startup_frames  = 13,
+            startup_frames  = 12,
             active_frames   = 5,
-            recovery_frames = 12,
+            recovery_frames = 13,
             hitStun         = 0.42,
-            cooldown_time   = 0.48,
-            hitbox = { x_offset_pct = 0.45, y_offset_pct = -0.10, width_pct = 2.15, height_pct = 0.85 },
+            cooldown_time   = 0.55,
+            hitbox = { x_offset_pct = 0.45, y_offset_pct = -0.04, width_pct = 2.05, height_pct = 0.85 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
@@ -595,15 +595,15 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         LerpPart(character, "hat",        0.02, -0.38,  -4.0, -0.04, -0.40, -14.0, t)
                         LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.28,  0.34,  18.0, t)
                         LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.22,  0.34, -12.0, t)
-                    elseif f <= 18 then
-                        local t = (f - 12) / 6.0
+                    elseif f <= 17 then
+                        local t = (f - 12) / 5.0
                         LerpPart(character, "body",      -0.06,  0.00, -14.0,  0.08,  0.05,  22.0, t)
                         LerpPart(character, "head",      -0.02, -0.29,  -8.0,  0.12, -0.23,  10.0, t)
                         LerpPart(character, "hat",       -0.04, -0.40, -14.0,  0.11, -0.34,   8.0, t)
                         LerpPart(character, "left_leg",  -0.28,  0.34,  18.0, -0.32,  0.35,  26.0, t)
                         LerpPart(character, "right_leg",  0.22,  0.34, -12.0,  0.30,  0.35, -24.0, t)
                     else
-                        local t = (f - 18) / 12.0
+                        local t = (f - 17) / 13.0
                         LerpPart(character, "body",       0.08,  0.05,  22.0,  0.00,  0.02,   4.0, t)
                         LerpPart(character, "head",       0.12, -0.23,  10.0,  0.03, -0.27,   0.0, t)
                         LerpPart(character, "hat",        0.11, -0.34,   8.0,  0.02, -0.38,  -4.0, t)
@@ -662,11 +662,11 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             attack_height   = "mid",
             startup_frames  = 8,
             active_frames   = 5,
-            recovery_frames = 10,
+            recovery_frames = 13,
             hitStun         = 0.50,
-            cooldown_time   = 1.4,
+            cooldown_time   = 2.4,
             is_blockbreak   = true,
-            hitbox = { x_offset_pct = 0.40, y_offset_pct = -0.45, width_pct = 1.95, height_pct = 1.25 },
+            hitbox = { x_offset_pct = 0.45, y_offset_pct = -0.40, width_pct = 1.75, height_pct = 1.15 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
@@ -689,14 +689,14 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         LerpPart(character, "left_leg",  -0.28,  0.35,  22.0, -0.18,  0.32,   8.0, t)
                         LerpPart(character, "right_leg",  0.28,  0.35, -22.0,  0.22,  0.32, -10.0, t)
                     else
-                        local t = (f - 13) / 10.0
+                        local t = (f - 13) / 13.0
                         LerpPart(character, "body",      -0.02, -0.04, -10.0,  0.00,  0.02,   4.0, t)
                         LerpPart(character, "head",       0.00, -0.32,  -6.0,  0.03, -0.27,   0.0, t)
                         LerpPart(character, "hat",       -0.02, -0.43, -12.0,  0.02, -0.38,  -4.0, t)
                         LerpPart(character, "left_leg",  -0.18,  0.32,   8.0, -0.24,  0.34,  10.0, t)
                         LerpPart(character, "right_leg",  0.22,  0.32, -10.0,  0.24,  0.34, -10.0, t)
                     end
-                    if f == 7 then
+                    if f == 8 then
                         SpawnCosmicSlashTrail(player, true, true)
                     end
                 else
@@ -822,14 +822,14 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
         Event_Horizon = {
             input_trigger   = Keys.KeyLeft,
             animation       = "Heavy_Overhead",
-            damage          = 22,
+            damage          = 18,
             attack_height   = "overhead",
-            startup_frames  = 11,
+            startup_frames  = 13,
             active_frames   = 4,
-            recovery_frames = 12,
+            recovery_frames = 14,
             hitStun         = 0.38,
-            cooldown_time   = 1.8,
-            hitbox = { x_offset_pct = 0.45, y_offset_pct = -0.08, width_pct = 2.20, height_pct = 0.82 },
+            cooldown_time   = 2.1,
+            hitbox = { x_offset_pct = 0.45, y_offset_pct = -0.04, width_pct = 2.05, height_pct = 0.82 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
@@ -837,29 +837,29 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 AnchorSwords(character)
 
                 if stance == 0 then
-                    if f <= 10 then
-                        local t = f / 10.0
+                    if f <= 12 then
+                        local t = f / 12.0
                         LerpPart(character, "body",       0.00,  0.02,   4.0, -0.06,  0.00, -14.0, t)
                         LerpPart(character, "head",       0.03, -0.27,   0.0, -0.02, -0.29,  -8.0, t)
                         LerpPart(character, "hat",        0.02, -0.38,  -4.0, -0.04, -0.40, -14.0, t)
                         LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.28,  0.34,  18.0, t)
                         LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.22,  0.34, -12.0, t)
-                    elseif f <= 15 then
-                        local t = (f - 10) / 5.0
+                    elseif f <= 17 then
+                        local t = (f - 12) / 5.0
                         LerpPart(character, "body",      -0.06,  0.00, -14.0,  0.09,  0.04,  20.0, t)
                         LerpPart(character, "head",      -0.02, -0.29,  -8.0,  0.13, -0.24,   8.0, t)
                         LerpPart(character, "hat",       -0.04, -0.40, -14.0,  0.12, -0.35,   4.0, t)
                         LerpPart(character, "left_leg",  -0.28,  0.34,  18.0, -0.32,  0.35,  26.0, t)
                         LerpPart(character, "right_leg",  0.22,  0.34, -12.0,  0.30,  0.35, -24.0, t)
                     else
-                        local t = (f - 15) / 12.0
+                        local t = (f - 17) / 14.0
                         LerpPart(character, "body",       0.09,  0.04,  20.0,  0.00,  0.02,   4.0, t)
                         LerpPart(character, "head",       0.13, -0.24,   8.0,  0.03, -0.27,   0.0, t)
                         LerpPart(character, "hat",        0.12, -0.35,   4.0,  0.02, -0.38,  -4.0, t)
                         LerpPart(character, "left_leg",  -0.32,  0.35,  26.0, -0.24,  0.34,  10.0, t)
                         LerpPart(character, "right_leg",  0.30,  0.35, -24.0,  0.24,  0.34, -10.0, t)
                     end
-                    if f == 10 then
+                    if f == 13 then
                         SpawnCosmicSlashTrail(player, true, false)
                         PlaySkillSfx(player, SFX.heavy_wave_fire)
                         TriggerScreenShake(6, 6, 8)
@@ -947,12 +947,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             animation       = "Anchor_Parry",
             damage          = 0,
             startup_frames  = 2,
-            active_frames   = 22,
-            recovery_frames = 10,
+            active_frames   = 16,
+            recovery_frames = 13,
             hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun         = 0.70,
             is_counter      = true,
-            cooldown_time   = 2.4,
+            cooldown_time   = 2.6,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0
@@ -967,7 +967,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         LerpPart(character, "hat",        0.02, -0.38,  -4.0,  0.00, -0.38,  -8.0, t)
                         LerpPart(character, "left_leg",  -0.24,  0.34,  10.0, -0.26,  0.34,  14.0, t)
                         LerpPart(character, "right_leg",  0.24,  0.34, -10.0,  0.26,  0.34, -14.0, t)
-                    elseif f <= 24 then
+                    elseif f <= 18 then
                         local pulse = math.sin(f * 0.35) * 0.005
                         character:SetPartOffset("body",      -0.02,  0.02 + pulse, -6.0)
                         character:SetPartOffset("head",       0.01, -0.27 + pulse, -2.0)
@@ -975,7 +975,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         character:SetPartOffset("left_leg",  -0.26,  0.34,  14.0)
                         character:SetPartOffset("right_leg",  0.26,  0.34, -14.0)
                     else
-                        local t = (f - 24) / 10.0
+                        local t = (f - 18) / 13.0
                         LerpPart(character, "body",      -0.02,  0.02,  -6.0,  0.00,  0.02,   4.0, t)
                         LerpPart(character, "head",       0.01, -0.27,  -2.0,  0.03, -0.27,   0.0, t)
                         LerpPart(character, "hat",        0.00, -0.38,  -8.0,  0.02, -0.38,  -4.0, t)
@@ -1053,7 +1053,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                                 preset          = "Shockwave",
                                 shader          = "gravity_pulse_ring",
                                 spawn_at_target = true,
-                                x_offset_pct    = player.FacingRight and 0.14 or -0.14,
+                                x_offset_pct    = 0.156,
                                 scale           = 0.95,
                                 lifetime        = 0.24,
                                 color           = { 140, 225, 255 }
@@ -1086,7 +1086,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             recovery_frames = 7,
             hitStun         = 0.25,
             cooldown_time   = 0.85,
-            hitbox = { x_offset_pct = 0.45, y_offset_pct = 0.05, width_pct = 1.65, height_pct = 0.55 },
+            hitbox = { x_offset_pct = 0.45, y_offset_pct = 0.22, width_pct = 1.55, height_pct = 0.55 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -1149,7 +1149,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
             is_blockbreak     = true,
             hitStun           = 0.75,
             cooldown_time     = 8.0,
-            hitbox = { x_offset_pct = 0.50, y_offset_pct = 0.02, width_pct = 2.45, height_pct = 0.55 },
+            hitbox = { x_offset_pct = 0.50, y_offset_pct = 0.22, width_pct = 2.30, height_pct = 0.55 },
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
                 local stance = character.CustomData["stance"] or 0

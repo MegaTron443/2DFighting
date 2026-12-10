@@ -122,9 +122,9 @@ local function ApplyWaterBuffs(player, character, dt)
     character.WalkSpeedPct = 0.25 + (arcDom * 0.10)
     character.GravityPct   = 1.35 - (arcDom * 0.28)
 
-    -- Pure (White) -> gentle passive HP regen (up to ~3 HP/sec)
+    -- Pure (White) -> gentle passive HP regen (up to ~2 HP/sec)
     if pure > 0.15 and player.IsAlive and player.Health < player.MAX_HEALTH then
-        local acc = (character.CustomData["regen_acc"] or 0.0) + (pure * 3.0 * dt)
+        local acc = (character.CustomData["regen_acc"] or 0.0) + (pure * 2.0 * dt)
         if acc >= 1.0 then
             local heal = math.floor(acc)
             player.Health = math.min(player.MAX_HEALTH, player.Health + heal)
@@ -133,9 +133,9 @@ local function ApplyWaterBuffs(player, character, dt)
         character.CustomData["regen_acc"] = acc
     end
 
-    -- Red -> up to +45% bonus damage | Abyss -> up to +35% lifesteal
-    character.CustomData["dmg_mult"]  = 1.0 + (redDom * 0.45) + (abyss * 0.20)
-    character.CustomData["lifesteal"] = abyss * 0.35
+    -- Red -> up to +30% bonus damage | Abyss -> up to +25% lifesteal
+    character.CustomData["dmg_mult"]  = 1.0 + (redDom * 0.30) + (abyss * 0.12)
+    character.CustomData["lifesteal"] = abyss * 0.25
 end
 
 local Character = {
@@ -146,8 +146,8 @@ Channels a living Water Vector across his robes that dynamically shifts his stat
 
 PASSIVE (Water Vector Attunement):
 - Pure (White): Passive HP regeneration.
-- Solar (Red): Up to +45% bonus skill damage.
-- Abyss (Dark): Up to +35% lifesteal on hit.
+- Solar (Red): Up to +30% bonus skill damage.
+- Abyss (Dark): Up to +25% lifesteal on hit.
 - Arcane (Purple): Faster walk speed and lighter gravity.
 
 MOVE LIST:
@@ -245,9 +245,9 @@ MOVE LIST:
         -- Sanctified Ray (6 + 5 + 8 = 19)
         Staff_Backswing = {
             keyframes = {
-                { frame = 0, duration = 6, afterimage = false, weapon_x = -0.35, weapon_y = -0.10, weapon_angle = -58 },
-                { frame = 0, duration = 5, afterimage = true,  weapon_x = -0.55, weapon_y =  0.04, weapon_angle = -105 },
-                { frame = 0, duration = 8, afterimage = false, weapon_x = -0.15, weapon_y =  0.02, weapon_angle = -25 }
+                { frame = 0, duration = 6, afterimage = false, weapon_x = -0.20, weapon_y = -0.06, weapon_angle = -58 },
+                { frame = 0, duration = 5, afterimage = true,  weapon_x = -0.15, weapon_y =  0.04, weapon_angle = -102 },
+                { frame = 0, duration = 8, afterimage = false, weapon_x = -0.08, weapon_y =  0.02, weapon_angle = -25 }
             }
         },
 
@@ -434,14 +434,14 @@ MOVE LIST:
         Sanctified_Ray = {
             input_trigger   = Keys.KeyRight,
             animation       = "Staff_Backswing",
-            damage          = 14,
+            damage          = 12,
             attack_height   = "mid",
             startup_frames  = 6,
             active_frames   = 5,
             recovery_frames = 8,
             hitStun         = 0.30,
-            cooldown_time   = 0.45,
-            hitbox          = { x_offset_pct = 0.55, y_offset_pct = 0.0, width_pct = 1.45, height_pct = 0.80 },
+            cooldown_time   = 0.52,
+            hitbox          = { x_offset_pct = 0.55, y_offset_pct = 0.16, width_pct = 1.45, height_pct = 0.64 },
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -477,9 +477,9 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset       = "CounterFlash",
                         shader       = "priest_sanctified_ray",
-                        x_offset_pct = 0.08,
-                        y_offset_pct = -0.02,
-                        scale        = 1.45,
+                        x_offset_pct = 0.06,
+                        y_offset_pct = -0.01,
+                        scale        = 1.00,
                         lifetime     = 0.24,
                         color        = { 255, 252, 240 }
                     })
@@ -500,7 +500,7 @@ MOVE LIST:
             startup_frames  = 10,
             active_frames   = 4,
             recovery_frames = 8,
-            cooldown_time   = 5.0,
+            cooldown_time   = 6.5,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -555,7 +555,7 @@ MOVE LIST:
             startup_frames  = 7,
             active_frames   = 4,
             recovery_frames = 9,
-            cooldown_time   = 0.95,
+            cooldown_time   = 1.10,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -597,7 +597,7 @@ MOVE LIST:
                         speed_x_pct  = 0.46,
                         width_pct    = 0.055,
                         height_pct   = 0.072,
-                        damage       = 14,
+                        damage       = 12,
                         hitStun      = 0.32,
                         lifetime     = 2.2,
                         color        = { 255, 70, 30 },
@@ -605,7 +605,7 @@ MOVE LIST:
                             local ch   = owner.CurrentCharacter
                             local mult = ch.CustomData["dmg_mult"] or 1.0
                             local ls   = ch.CustomData["lifesteal"] or 0.0
-                            local dmg  = math.max(1, math.floor(14 * mult))
+                            local dmg  = math.max(1, math.floor(12 * mult))
 
                             local stacks = (ch.CustomData["sunburn"] or 0) + 1
                             if stacks >= 3 then
@@ -694,9 +694,9 @@ MOVE LIST:
 
                     SpawnVFX(player, {
                         preset       = "SlashArc",
-                        x_offset_pct = 0.05,
-                        y_offset_pct = -0.05,
-                        scale        = 1.15,
+                        x_offset_pct = 0.045,
+                        y_offset_pct = -0.055,
+                        scale        = 0.95,
                         lifetime     = 0.22,
                         flip_y       = true,
                         rotation     = -10,
@@ -730,7 +730,7 @@ MOVE LIST:
             active_frames   = 6,
             recovery_frames = 11,
             is_blockbreak   = true,
-            cooldown_time   = 2.6,
+            cooldown_time   = 3.2,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -771,7 +771,7 @@ MOVE LIST:
 
                     for idx = 1, 3 do
                         local randY  = baseOffsetsY[idx] + (math.random() - 0.5) * 0.05
-                        local maxLen = 0.36 + math.random() * 0.18
+                        local maxLen = 0.32 + math.random() * 0.14
                         local speed  = 6.5 + math.random() * 3.0
                         local seed   = math.random() * 100.0
                         local driftY = (math.random() - 0.5) * 24.0
@@ -788,7 +788,7 @@ MOVE LIST:
                             speed_y_pct        = 0.0,
                             width_pct          = 0.02,
                             height_pct         = 0.045,
-                            damage             = 7,
+                            damage             = 6,
                             hitStun            = 0.40,
                             is_blockbreak      = true,
                             attack_height      = "overhead",
@@ -820,7 +820,7 @@ MOVE LIST:
                                 p.Material:SetFloat("u_Progress", progress)
                             end,
                             on_hit             = function(owner, hit_player, p)
-                                DealChromaticHit(owner, hit_player, 7, 0.40, 0.12, 3)
+                                DealChromaticHit(owner, hit_player, 6, 0.40, 0.12, 2)
                                 PlaySkillSfx(owner, SFX.abyssal_hit, { pitch = 0.75 + idx * 0.08 })
                                 SpawnVFX(owner, {
                                     preset          = "BlockBreak",
@@ -884,7 +884,7 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset   = "Shockwave",
                         shader   = "priest_violet_warp",
-                        scale    = 1.40,
+                        scale    = 1.05,
                         lifetime = 0.30,
                         color    = { 175, 70, 255 }
                     })
@@ -899,7 +899,7 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset   = "Shockwave",
                         shader   = "priest_violet_warp",
-                        scale    = 1.40,
+                        scale    = 1.05,
                         lifetime = 0.30,
                         color    = { 210, 120, 255 }
                     })
@@ -966,8 +966,8 @@ MOVE LIST:
                         preset          = "Shockwave",
                         shader          = "priest_lux_telegraph",
                         spawn_at_target = true,
-                        y_offset_pct    = -0.55,
-                        scale           = 1.65,
+                        y_offset_pct    = -0.28,
+                        scale           = 1.15,
                         lifetime        = 0.42,
                         color           = { 255, 255, 255 }
                     })
@@ -991,9 +991,9 @@ MOVE LIST:
                         y_offset_pct       = 0.0,
                         speed_x_pct        = 0.0,
                         speed_y_pct        = 0.0,
-                        width_pct          = 0.18,
+                        width_pct          = 0.135,
                         height_pct         = 0.95,
-                        damage             = 12,
+                        damage             = 8,
                         hitStun            = 0.0,
                         is_blockbreak      = true,
                         destroy_on_hit     = false,
@@ -1006,13 +1006,13 @@ MOVE LIST:
                                 return
                             end
                             tickAcc = tickAcc + pDt
-                            if tickAcc >= 0.11 then
+                            if tickAcc >= 0.13 then
                                 tickAcc = 0.0
                                 proj:ResetHit()
                             end
                         end,
                         on_hit             = function(owner, hit_player, proj)
-                            DealChromaticHit(owner, hit_player, 12, 0.0, 0.0, 0)
+                            DealChromaticHit(owner, hit_player, 8, 0.0, 0.0, 0)
                             PlaySkillSfx(owner, SFX.ult_beam_tick)
                             SpawnVFX(owner, {
                                 preset          = "BlockBreak",

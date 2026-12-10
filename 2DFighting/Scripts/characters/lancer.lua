@@ -87,7 +87,7 @@ local SKY_CRESCENT_LAUNCH_Y_PCT  = -0.78
 local DRAGOON_LEAP_VEL_Y_PCT     = -0.72
 local DRAGOON_DIVE_VEL_X_PCT     = 0.68
 local DRAGOON_DIVE_VEL_Y_PCT     = 1.15
-local DRAGOON_VORTEX_RADIUS_PX   = 290.0
+local DRAGOON_VORTEX_RADIUS_PX   = 220.0
 
 local Character = {
     name = "Lancer",
@@ -420,9 +420,9 @@ MOVE LIST:
             startup_frames  = 4,
             active_frames   = 3,
             recovery_frames = 7,
-            hitbox          = { x_offset_pct = 0.75, y_offset_pct = 0.39, width_pct = 1.75, height_pct = 0.24 },
+            hitbox          = { x_offset_pct = 0.75, y_offset_pct = 0.37, width_pct = 1.75, height_pct = 0.28 },
             hitStun         = 0.28,
-            cooldown_time   = 0.38,
+            cooldown_time   = 0.42,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -506,7 +506,7 @@ MOVE LIST:
             startup_frames  = 7,
             active_frames   = 6,
             recovery_frames = 13,
-            hitbox          = { x_offset_pct = -0.85, y_offset_pct = -0.10, width_pct = 2.70, height_pct = 1.05 },
+            hitbox          = { x_offset_pct = -0.90, y_offset_pct = 0.42, width_pct = 2.80, height_pct = 0.52 },
             hitStun         = 0.48,
             cooldown_time   = 1.8,
             is_customlogic  = true,
@@ -553,11 +553,11 @@ MOVE LIST:
                         shader             = "wind_vortex",
                         rotate_to_velocity = false,
                         x_offset_pct       = 0.0,
-                        y_offset_pct       = 0.02,
+                        y_offset_pct       = 0.035,
                         speed_x_pct        = 0.0,
                         speed_y_pct        = 0.0,
-                        width_pct          = 0.16,
-                        height_pct         = 0.22,
+                        width_pct          = 0.145,
+                        height_pct         = 0.135,
                         damage             = 0,
                         destroy_on_hit     = false,
                         lifetime           = 0.28,
@@ -707,9 +707,9 @@ MOVE LIST:
             startup_frames  = 6,
             active_frames   = 5,
             recovery_frames = 11,
-            hitbox          = { x_offset_pct = -0.10, y_offset_pct = -0.70, width_pct = 1.45, height_pct = 1.00 },
-            hitStun         = 0.95,
-            cooldown_time   = 1.4,
+            hitbox          = { x_offset_pct = 0.15, y_offset_pct = -0.58, width_pct = 1.30, height_pct = 1.25 },
+            hitStun         = 0.80,
+            cooldown_time   = 1.8,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -772,12 +772,12 @@ MOVE LIST:
                     CreateProjectile(player, {
                         shader             = "wind_tornado",
                         rotate_to_velocity = false,
-                        x_offset_pct       = 0.0,
-                        y_offset_pct       = -0.14,
+                        x_offset_pct       = 0.015,
+                        y_offset_pct       = -0.10,
                         speed_x_pct        = 0.0,
                         speed_y_pct        = 0.0,
-                        width_pct          = 0.12,
-                        height_pct         = 0.21,
+                        width_pct          = 0.085,
+                        height_pct         = 0.25,
                         damage             = 0,
                         destroy_on_hit     = false,
                         lifetime           = 0.36,
@@ -850,9 +850,9 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset       = "SlashArc",
                         shader       = "lancer_crescent_arc",
-                        x_offset_pct = 0.05,
-                        y_offset_pct = -0.06,
-                        scale        = 1.65,
+                        x_offset_pct = 0.055,
+                        y_offset_pct = -0.075,
+                        scale        = 1.05,
                         lifetime     = 0.26,
                         rotation     = -8,
                         color        = { 85, 245, 165 }
@@ -874,7 +874,7 @@ MOVE LIST:
             startup_frames  = 9,
             active_frames   = 4,
             recovery_frames = 12,
-            cooldown_time   = 2.8,
+            cooldown_time   = 3.0,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -949,7 +949,7 @@ MOVE LIST:
         dragoon_dive = {
             input_trigger     = Keys.KeyTop + Keys.KeyBottom + Keys.KeyRight,
             animation         = "Lance_Dive",
-            damage            = 16,
+            damage            = 18,
             attack_height     = "overhead",
             startup_frames    = 8,
             active_frames     = 10,
@@ -1002,7 +1002,7 @@ MOVE LIST:
                             shader       = "lancer_dive_impact",
                             x_offset_pct = 0.03,
                             y_offset_pct = 0.04,
-                            scale        = 1.85,
+                            scale        = 1.45,
                             lifetime     = 0.38,
                             color        = { 85, 248, 165 }
                         })
@@ -1016,14 +1016,14 @@ MOVE LIST:
                             y_offset_pct       = -0.04,
                             speed_x_pct        = 0.0,
                             speed_y_pct        = 0.0,
-                            width_pct          = 0.24,
-                            height_pct         = 0.34,
-                            damage             = 5,
+                            width_pct          = 0.20,
+                            height_pct         = 0.26,
+                            damage             = 4,
                             hitStun            = 0.22,
                             knockback_pct      = 0.0,
                             is_blockbreak      = true,
                             destroy_on_hit     = false,
-                            lifetime           = 2.2,
+                            lifetime           = 1.55,
                             scroll_speed       = 15.0,
                             color              = { 80, 240, 155 },
                             trajectory         = function(proj, pDt)
@@ -1040,13 +1040,13 @@ MOVE LIST:
                                 end
 
                                 tickAcc = tickAcc + pDt
-                                if tickAcc >= 0.22 then
+                                if tickAcc >= 0.28 then
                                     tickAcc = 0.0
                                     proj:ResetHit()
                                 end
                             end,
                             on_hit             = function(owner, hit_player, proj)
-                                ApplyHitForce(owner, hit_player, 5, 0.22, 0.0)
+                                ApplyHitForce(owner, hit_player, 4, 0.22, 0.0)
                                 PlaySkillSfx(owner, SFX.dragoon_vortex_dot)
                             end
                         })
@@ -1091,7 +1091,7 @@ MOVE LIST:
                 end
             end,
             on_blockbreak = function(attacker, defender)
-                ApplyHitForce(attacker, defender, 20, 0.85, 0.10)
+                ApplyHitForce(attacker, defender, 22, 0.85, 0.10)
             end
         }
     }

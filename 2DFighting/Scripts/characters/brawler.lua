@@ -60,8 +60,8 @@ local PARRY_COUNTER_STUN         = 0.95
 local PARRY_KNOCKBACK_PCT        = 0.30
 
 local GUARD_CRUSH_LUNGE_MULT     = 1.40
-local GUARD_CRUSH_BASE_DAMAGE    = 28
-local GUARD_CRUSH_BREAK_DAMAGE   = 38
+local GUARD_CRUSH_BASE_DAMAGE    = 24
+local GUARD_CRUSH_BREAK_DAMAGE   = 34
 local GUARD_CRUSH_BREAK_STUN     = 1.15
 local GUARD_CRUSH_KNOCKBACK_PCT  = 0.32
 
@@ -74,8 +74,8 @@ local UPPERCUT_TARGET_LAUNCH_Y   = -0.78
 local METEOR_LEAP_VEL_Y_PCT      = -0.68
 local METEOR_DIVE_VEL_X_PCT      = 0.74
 local METEOR_DIVE_VEL_Y_PCT      = 1.28
-local METEOR_IMPACT_DAMAGE       = 36
-local METEOR_BREAK_DAMAGE        = 48
+local METEOR_IMPACT_DAMAGE       = 34
+local METEOR_BREAK_DAMAGE        = 44
 local METEOR_BREAK_STUN          = 1.25
 local METEOR_BREAK_KNOCKBACK_PCT = 0.36
 
@@ -324,7 +324,7 @@ MOVE LIST:
         -- Shoryuken rising uppercut
         Brawler_Uppercut = {
             keyframes = {
-                { frame = 0, duration = 4,  afterimage = false, weapon_x = -0.04, weapon_y =  0.20, weapon_angle =  26 },
+                { frame = 0, duration = 5,  afterimage = false, weapon_x = -0.04, weapon_y =  0.20, weapon_angle =  26 },
                 { frame = 0, duration = 8,  afterimage = true,  weapon_x =  0.28, weapon_y = -0.38, weapon_angle = -88 },
                 { frame = 0, duration = 14, afterimage = false, weapon_x =  0.14, weapon_y = -0.14, weapon_angle = -42 }
             }
@@ -335,7 +335,7 @@ MOVE LIST:
             keyframes = {
                 { frame = 0, duration = 8,  afterimage = false, weapon_x = -0.04, weapon_y = -0.34, weapon_angle = -72 },
                 { frame = 0, duration = 10, afterimage = true,  weapon_x =  0.44, weapon_y =  0.28, weapon_angle =  62 },
-                { frame = 0, duration = 16, afterimage = false, weapon_x =  0.18, weapon_y =  0.10, weapon_angle =  18 }
+                { frame = 0, duration = 18, afterimage = false, weapon_x =  0.18, weapon_y =  0.10, weapon_angle =  18 }
             }
         }
     },
@@ -429,9 +429,9 @@ MOVE LIST:
             startup_frames  = 3,
             active_frames   = 3,
             recovery_frames = 6,
-            hitbox          = { x_offset_pct = 0.75, y_offset_pct = 0.04, width_pct = 0.85, height_pct = 0.26 },
+            hitbox          = { x_offset_pct = 0.65, y_offset_pct = 0.34, width_pct = 1.05, height_pct = 0.34 },
             hitStun         = 0.24,
-            cooldown_time   = 0.28,
+            cooldown_time   = 0.34,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -467,7 +467,7 @@ MOVE LIST:
                 end
                 if f == 3 then
                     PlaySkillSfx(player, SFX.jab_swing)
-                    SpawnVFX(player, { preset = "HitSpark", shader = "brawler_punch_burst", x_offset_pct = 0.06, y_offset_pct = -0.01, scale = 0.78, lifetime = 0.16, color = { 255, 175, 55 } })
+                    SpawnVFX(player, { preset = "HitSpark", shader = "brawler_punch_burst", x_offset_pct = 0.055, y_offset_pct = 0.0, scale = 0.78, lifetime = 0.16, color = { 255, 175, 55 } })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -522,7 +522,7 @@ MOVE LIST:
                 if f == 7 then
                     PlaySkillSfx(player, SFX.sweep_swing)
                     SpawnVFX(player, { preset = "Dust", x_offset_pct = 0.06, scale = 0.90 })
-                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_sweep_arc", x_offset_pct = 0.06, y_offset_pct = 0.07, scale = 1.05, lifetime = 0.22, color = { 255, 165, 50 } })
+                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_sweep_arc", x_offset_pct = 0.045, y_offset_pct = 0.055, scale = 0.88, lifetime = 0.22, color = { 255, 165, 50 } })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -675,9 +675,9 @@ MOVE LIST:
             is_hyperframes    = true,
             hyper_start_frame = 3,
             hyper_frames      = 13,
-            hitbox            = { x_offset_pct = 0.80, y_offset_pct = 0.10, width_pct = 1.35, height_pct = 0.65 },
+            hitbox            = { x_offset_pct = 0.65, y_offset_pct = 0.16, width_pct = 1.45, height_pct = 0.78 },
             hitStun           = 0.70,
-            cooldown_time     = 3.6,
+            cooldown_time     = 3.8,
             is_blockbreak     = true,
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
@@ -713,7 +713,7 @@ MOVE LIST:
                     character:SpawnAfterimage(255, 150, 45)
                 elseif f == 12 then
                     PlaySkillSfx(player, SFX.crush_impact)
-                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_ground_slam", x_offset_pct = 0.07, y_offset_pct = 0.05, scale = 1.35, lifetime = 0.28, color = { 255, 155, 45 } })
+                    SpawnVFX(player, { preset = "Shockwave", shader = "brawler_ground_slam", x_offset_pct = 0.055, y_offset_pct = 0.045, scale = 1.05, lifetime = 0.28, color = { 255, 155, 45 } })
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -740,29 +740,29 @@ MOVE LIST:
                 rising_uppercut = {
             input_trigger   = Keys.KeyTop + Keys.KeyRight,
             animation       = "Brawler_Uppercut",
-            damage          = 24,
+            damage          = 21,
             attack_height   = "overhead",
             startup_frames  = 5,
             active_frames   = 8,
-            recovery_frames = 8,
-            hitbox          = { x_offset_pct = 0.65, y_offset_pct = -0.35, width_pct = 0.95, height_pct = 1.05 },
+            recovery_frames = 14,
+            hitbox          = { x_offset_pct = 0.60, y_offset_pct = -0.35, width_pct = 1.00, height_pct = 1.05 },
             hitStun         = 0.85,
-            cooldown_time   = 2.6,
+            cooldown_time   = 2.8,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local dir = player.FacingRight and 1 or -1
                 local frame = character.CurrentActionFrame
                 character:SetPartOffset("right_gauntlet", 0.34, 0.06, -45.0)
 
-                if frame <= 3 then
-                    local t = frame / 3.0
+                if frame <= 4 then
+                    local t = frame / 4.0
                     LerpPart(character, "body",          0.00,  0.02,   6.0,  0.02,  0.07,  16.0, t)
                     LerpPart(character, "head",          0.04, -0.27,   0.0,  0.05, -0.22,   2.0, t)
                     LerpPart(character, "left_gauntlet",-0.34,  0.02, -52.0, -0.24,  0.12, -26.0, t)
                     LerpPart(character, "left_leg",     -0.22,  0.34,  12.0, -0.26,  0.34,  22.0, t)
                     LerpPart(character, "right_leg",     0.22,  0.34, -12.0,  0.26,  0.34, -22.0, t)
-                elseif frame <= 11 then
-                    local t = (frame - 3) / 8.0
+                elseif frame <= 13 then
+                    local t = (frame - 4) / 9.0
                     LerpPart(character, "body",          0.02,  0.07,  16.0,  0.03, -0.04, -10.0, t)
                     LerpPart(character, "head",          0.05, -0.22,   2.0,  0.05, -0.32,  -8.0, t)
                     LerpPart(character, "left_gauntlet",-0.24,  0.12, -26.0, -0.36,  0.14,  10.0, t)
@@ -772,7 +772,7 @@ MOVE LIST:
                         character:SpawnAfterimage(255, 145, 42)
                     end
                 else
-                    local t = (frame - 11) / 10.0
+                    local t = (frame - 13) / 14.0
                     LerpPart(character, "body",          0.03, -0.04, -10.0,  0.00,  0.02,   6.0, t)
                     LerpPart(character, "head",          0.05, -0.32,  -8.0,  0.04, -0.27,   0.0, t)
                     LerpPart(character, "left_gauntlet",-0.36,  0.14,  10.0, -0.34,  0.02, -52.0, t)
@@ -788,9 +788,9 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset       = "SlashArc",
                         shader       = "brawler_uppercut_arc",
-                        x_offset_pct = 0.05,
-                        y_offset_pct = -0.05,
-                        scale        = 1.35,
+                        x_offset_pct = 0.04,
+                        y_offset_pct = -0.06,
+                        scale        = 0.95,
                         lifetime     = 0.26,
                         color        = { 255, 165, 45 }
                     })
@@ -824,7 +824,7 @@ MOVE LIST:
             hyper_frames      = 16,
             hitbox            = { x_offset_pct = 0.55, y_offset_pct = 0.12, width_pct = 1.45, height_pct = 0.85 },
             hitStun           = 0.90,
-            cooldown_time     = 6.5,
+            cooldown_time     = 7.5,
             is_blockbreak     = true,
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
@@ -878,7 +878,7 @@ MOVE LIST:
                         })
                         TriggerScreenShake(14, 18, 16)
                         SpawnVFX(player, { preset = "Explosion", x_offset_pct = 0.04, y_offset_pct = 0.06, scale = 1.35, color = { 255, 135, 35 } })
-                        SpawnVFX(player, { preset = "Shockwave", shader = "brawler_meteor_impact", x_offset_pct = 0.04, y_offset_pct = 0.05, scale = 1.65, lifetime = 0.34, color = { 255, 160, 45 } })
+                        SpawnVFX(player, { preset = "Shockwave", shader = "brawler_meteor_impact", x_offset_pct = 0.045, y_offset_pct = 0.05, scale = 1.25, lifetime = 0.34, color = { 255, 160, 45 } })
                         SpawnVFX(player, { preset = "Dust", scale = 1.4 })
                     end
                 end

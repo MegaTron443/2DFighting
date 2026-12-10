@@ -46,12 +46,12 @@ local function PlaySkillSfx(player, entry, overrides)
 end
 
 local REGEN_INTERVAL_SEC         = 1.5
-local CROUCH_REGEN_INTERVAL_SEC  = 0.4
+local CROUCH_REGEN_INTERVAL_SEC  = 0.75
 local REGEN_HP_AMOUNT            = 1
 
 local VACUUM_PULL_KNOCKBACK_PCT  = -0.18
-local AEGIS_HEAL_AMOUNT          = 18
-local AEGIS_COUNTER_DAMAGE       = 26
+local AEGIS_HEAL_AMOUNT          = 14
+local AEGIS_COUNTER_DAMAGE       = 22
 local AEGIS_COUNTER_STUN         = 1.00
 local AEGIS_KNOCKBACK_PCT        = 0.35
 
@@ -94,12 +94,12 @@ ARMORED GRAPPLER / JUGGERNAUT
 Colossal fortress fighter who absorbs hits with hyper-armor, pulls enemies close, and inflicts crushing grabs.
 
 PASSIVE (Fortress Anchor):
-Regenerates 1 HP every 1.5 seconds while grounded and out of hitstun, and braces behind his tower shield while crouching to regen 1 HP every 0.4 seconds.
+Regenerates 1 HP every 1.5 seconds while grounded and out of hitstun, and braces behind his tower shield while crouching to regen 1 HP every 0.75 seconds.
 
 MOVE LIST:
 - Vacuum Clap (Top): Wide shockwave clap with negative knockback that pulls foes inward.
 - Boulder Toss (Bottom): Throws a massive arcing boulder hitting overhead from afar.
-- Fortress Aegis (Left): Counter stance restoring 18 HP while blasting attackers away.
+- Fortress Aegis (Left): Counter stance restoring 14 HP while blasting attackers away.
 - Juggernaut Tackle (Right): Armored freight-train shoulder charge plowing forward.
 - Spinebuster Grab (Top+Bottom): Armored unblockable command grab launching foes sky-high.
 - Sky Snatch (Top+Right): Armored anti-air slam snatching jumpers out of the sky.
@@ -369,7 +369,7 @@ MOVE LIST:
             startup_frames  = 6,
             active_frames   = 4,
             recovery_frames = 10,
-            hitbox          = { x_offset_pct = 0.65, y_offset_pct = 0.05, width_pct = 1.45, height_pct = 0.55 },
+            hitbox          = { x_offset_pct = 0.65, y_offset_pct = 0.18, width_pct = 1.45, height_pct = 0.58 },
             hitStun         = 0.42,
             cooldown_time   = 0.9,
             is_customlogic  = true,
@@ -408,8 +408,8 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset       = "Shockwave",
                         shader       = "titan_vacuum_clap",
-                        x_offset_pct = 0.08,
-                        scale        = 1.45,
+                        x_offset_pct = 0.07,
+                        scale        = 1.15,
                         lifetime     = 0.28,
                         color        = { 56, 224, 255 }
                     })
@@ -427,14 +427,14 @@ MOVE LIST:
         boulder_toss = {
             input_trigger   = Keys.KeyBottom,
             animation       = "Titan_Throw",
-            damage          = 20,
+            damage          = 12,
             attack_height   = "overhead",
             startup_frames  = 13,
             active_frames   = 3,
             recovery_frames = 18,
-            hitbox          = { x_offset_pct = 0.60, y_offset_pct = 0.30, width_pct = 0.70, height_pct = 0.50 },
+            hitbox          = { x_offset_pct = 0.55, y_offset_pct = 0.18, width_pct = 0.70, height_pct = 0.52 },
             hitStun         = 0.55,
-            cooldown_time   = 2.4,
+            cooldown_time   = 2.8,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -478,7 +478,7 @@ MOVE LIST:
                         speed_y_pct        = -0.52,
                         width_pct          = 0.065,
                         height_pct         = 0.095,
-                        damage             = 22,
+                        damage             = 18,
                         attack_height      = "overhead",
                         hitStun            = 0.60,
                         color              = { 255, 255, 255 },
@@ -491,13 +491,13 @@ MOVE LIST:
         fortress_aegis = {
             input_trigger   = Keys.KeyLeft,
             animation       = "Titan_Aegis",
-            damage          = 24,
+            damage          = 0,
             startup_frames  = 3,
             active_frames   = 14,
             recovery_frames = 18,
-            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 1.15, height_pct = 1.0 },
+            hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun         = 0.90,
-            cooldown_time   = 3.5,
+            cooldown_time   = 3.8,
             is_counter      = true,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
@@ -533,7 +533,7 @@ MOVE LIST:
                         preset       = "BlockSpark",
                         shader       = "titan_aegis_barrier",
                         x_offset_pct = 0.05,
-                        scale        = 1.45,
+                        scale        = 1.20,
                         lifetime     = 0.34,
                         color        = { 56, 224, 255 }
                     })
@@ -550,7 +550,7 @@ MOVE LIST:
                     preset       = "Shockwave",
                     shader       = "titan_aegis_barrier",
                     x_offset_pct = 0.06,
-                    scale        = 1.65,
+                    scale        = 1.35,
                     lifetime     = 0.32,
                     color        = { 40, 165, 255 }
                 })
@@ -572,7 +572,7 @@ MOVE LIST:
             is_hyperframes    = true,
             hyper_start_frame = 2,
             hyper_frames      = 14,
-            hitbox            = { x_offset_pct = 0.60, y_offset_pct = 0.15, width_pct = 1.05, height_pct = 0.65 },
+            hitbox            = { x_offset_pct = 0.55, y_offset_pct = 0.15, width_pct = 0.95, height_pct = 0.65 },
             hitStun           = 0.55,
             cooldown_time     = 2.8,
             is_customlogic    = true,
@@ -610,9 +610,9 @@ MOVE LIST:
                     SpawnVFX(player, {
                         preset       = "Shockwave",
                         shader       = "titan_tackle_ram",
-                        x_offset_pct = 0.08,
+                        x_offset_pct = 0.055,
                         y_offset_pct = 0.0,
-                        scale        = 1.45,
+                        scale        = 1.10,
                         lifetime     = 0.26,
                         color        = { 56, 224, 255 }
                     })
@@ -637,7 +637,7 @@ MOVE LIST:
         spinebuster_grab = {
             input_trigger     = Keys.KeyTop + Keys.KeyBottom,
             animation         = "Titan_Grab",
-            damage            = 38,
+            damage            = 32,
             attack_height     = "mid",
             startup_frames    = 7,
             active_frames     = 4,
@@ -647,7 +647,7 @@ MOVE LIST:
             hyper_frames      = 8,
             hitbox            = { x_offset_pct = 0.50, y_offset_pct = 0.10, width_pct = 0.85, height_pct = 0.70 },
             hitStun           = 1.05,
-            cooldown_time     = 4.5,
+            cooldown_time     = 5.0,
             is_blockbreak     = true,
             is_customlogic    = true,
             on_customlogic    = function(player, character, dt)
@@ -697,7 +697,7 @@ MOVE LIST:
                 TriggerScreenShake(14, 16, 14)
             end,
             on_blockbreak = function(attacker, defender)
-                ApplyLaunchForce(attacker, defender, 42, 1.15, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
+                ApplyLaunchForce(attacker, defender, 36, 1.15, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
                 PlaySkillSfx(attacker, SFX.grab_slam, { pitch = 0.60 })
                 SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
                 SetHitstop(10)
@@ -709,7 +709,7 @@ MOVE LIST:
         sky_snatch = {
             input_trigger     = Keys.KeyTop + Keys.KeyRight,
             animation         = "Titan_Snatch",
-            damage            = 28,
+            damage            = 24,
             attack_height     = "overhead",
             startup_frames    = 6,
             active_frames     = 8,
@@ -755,7 +755,7 @@ MOVE LIST:
                         shader       = "titan_hammer_arc",
                         x_offset_pct = 0.05,
                         y_offset_pct = -0.05,
-                        scale        = 1.55,
+                        scale        = 1.15,
                         lifetime     = 0.26,
                         flip_y       = true,
                         rotation     = -12,
@@ -775,7 +775,7 @@ MOVE LIST:
         cataclysm_slam = {
             input_trigger     = Keys.KeyTop + Keys.KeyBottom + Keys.KeyRight,
             animation         = "Titan_Cataclysm",
-            damage            = 42,
+            damage            = 36,
             attack_height     = "overhead",
             startup_frames    = 11,
             active_frames     = 10,
@@ -839,7 +839,7 @@ MOVE LIST:
                         shader       = "titan_cataclysm_crater",
                         x_offset_pct = 0.06,
                         y_offset_pct = 0.06,
-                        scale        = 1.95,
+                        scale        = 1.40,
                         lifetime     = 0.42,
                         color        = { 56, 224, 255 }
                     })
@@ -848,7 +848,7 @@ MOVE LIST:
                         shader       = "titan_aegis_barrier",
                         x_offset_pct = 0.06,
                         y_offset_pct = 0.06,
-                        scale        = 1.75,
+                        scale        = 1.25,
                         lifetime     = 0.32,
                         color        = { 40, 145, 255 }
                     })
@@ -857,12 +857,12 @@ MOVE LIST:
                     CreateProjectile(player, {
                         shader             = "ground_shockwave",
                         rotate_to_velocity = false,
-                        x_offset_pct       = 0.07,
-                        y_offset_pct       = 0.065,
+                        x_offset_pct       = 0.065,
+                        y_offset_pct       = 0.075,
                         speed_x_pct        = 0.52,
-                        width_pct          = 0.11,
-                        height_pct         = 0.11,
-                        damage             = 18,
+                        width_pct          = 0.095,
+                        height_pct         = 0.095,
+                        damage             = 14,
                         attack_height      = "low",
                         hitStun            = 0.55,
                         color              = { 255, 255, 255 }
@@ -882,7 +882,7 @@ MOVE LIST:
                 SetHitstop(10)
             end,
             on_blockbreak = function(attacker, defender)
-                ApplyHitForce(attacker, defender, 48, 1.20, 0.36)
+                ApplyHitForce(attacker, defender, 42, 1.20, 0.36)
                 SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
                 SetHitstop(11)
             end

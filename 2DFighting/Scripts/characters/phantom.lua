@@ -412,14 +412,14 @@ MOVE LIST:
 
         crimson_rupture = {
             input_trigger   = Keys.KeyBottom,
-            damage          = 14,
+            damage          = 12,
             attack_height   = "low",
             startup_frames  = 8,
             active_frames   = 5,
             recovery_frames = 14,
             hitbox          = { x_offset_pct = 0.70, y_offset_pct = 0.58, width_pct = 1.25, height_pct = 0.42 },
             hitStun         = 0.44,
-            cooldown_time   = 1.6,
+            cooldown_time   = 1.9,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -456,24 +456,24 @@ MOVE LIST:
                     elseif f == 8 then
                         PlaySkillSfx(player, SFX.rupture_slam)
                         TriggerScreenShake(6, 8, 6)
-                        SpawnBloodSlash(player, 0.07, 0.04, 1.45, 72, false)
+                        SpawnBloodSlash(player, 0.07, 0.04, 1.10, 72, false)
                         SpawnVFX(player, {
                             preset       = "Shockwave",
                             shader       = "phantom_blood_ring",
                             x_offset_pct = 0.06,
                             y_offset_pct = 0.05,
-                            scale        = 1.25,
+                            scale        = 0.95,
                             lifetime     = 0.24,
                             color        = BLOOD_PRIMARY
                         })
 
                         CreateProjectile(player, {
-                            x_offset_pct   = 0.08,
-                            y_offset_pct   = 0.045,
+                            x_offset_pct   = 0.065,
+                            y_offset_pct   = 0.04,
                             speed_x_pct    = 0.52,
-                            width_pct      = 0.095,
-                            height_pct     = 0.145,
-                            damage         = 14,
+                            width_pct      = 0.075,
+                            height_pct     = 0.105,
+                            damage         = 11,
                             hitStun        = 0.42,
                             knockback_pct  = 0.16,
                             lifetime       = 0.85,
@@ -516,7 +516,7 @@ MOVE LIST:
             end,
             on_hit = function(attacker, defender, skill)
                 local armed = HasChakram(attacker.CurrentCharacter)
-                local dmg = armed and 14 or 12
+                local dmg = armed and 12 or 11
                 local kb  = armed and 0.16 or 0.10
                 ApplyHitForce(attacker, defender, dmg, skill.HitStun, kb)
                 PlaySkillSfx(attacker, armed and SFX.rupture_hit or SFX.slide_hit)
@@ -530,7 +530,7 @@ MOVE LIST:
             startup_frames  = 5,
             active_frames   = 6,
             recovery_frames = 11,
-            hitbox          = { x_offset_pct = 0.70, y_offset_pct = -0.05, width_pct = 1.45, height_pct = 0.95 },
+            hitbox          = { x_offset_pct = 0.65, y_offset_pct = 0.05, width_pct = 1.55, height_pct = 0.85 },
             hitStun         = 0.44,
             cooldown_time   = 1.1,
             is_customlogic  = true,
@@ -539,7 +539,7 @@ MOVE LIST:
                 local armed = HasChakram(character)
 
                 if armed then
-                    SetHitbox(character.ActiveSkill, 0.75, -0.05, 1.55, 1.0)
+                    SetHitbox(character.ActiveSkill, 0.65, 0.05, 1.55, 0.85)
 
                     if f <= 4 then
                         local t = f / 4.0
@@ -569,10 +569,10 @@ MOVE LIST:
                     end
                     if f == 5 then
                         PlaySkillSfx(player, SFX.cleave_slash)
-                        SpawnBloodSlash(player, 0.08, -0.01, 1.65, -8, false)
+                        SpawnBloodSlash(player, 0.055, -0.01, 1.05, -8, false)
                     end
                 else
-                    SetHitbox(character.ActiveSkill, 0.55, 0.10, 0.95, 0.45)
+                    SetHitbox(character.ActiveSkill, 0.55, 0.28, 0.95, 0.45)
 
                     if f <= 3 then
                         local t = f / 3.0
@@ -629,7 +629,7 @@ MOVE LIST:
             recovery_frames = 9,
             hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun         = 0.0,
-            cooldown_time   = 1.8,
+            cooldown_time   = 2.5,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
                 local f = character.CurrentActionFrame
@@ -778,7 +778,7 @@ MOVE LIST:
             startup_frames  = 5,
             active_frames   = 7,
             recovery_frames = 14,
-            hitbox          = { x_offset_pct = 0.65, y_offset_pct = -0.35, width_pct = 1.25, height_pct = 1.25 },
+            hitbox          = { x_offset_pct = 0.55, y_offset_pct = -0.35, width_pct = 1.35, height_pct = 1.25 },
             hitStun         = 0.82,
             cooldown_time   = 2.8,
             is_customlogic  = true,
@@ -824,7 +824,7 @@ MOVE LIST:
                     player:SetVelocity(FacingDir(player) * character.WalkSpeed * 0.85, character.JumpForce * 0.92)
                 elseif f == 5 then
                     PlaySkillSfx(player, SFX.ascent_slash)
-                    SpawnBloodSlash(player, 0.06, -0.06, 1.75, -62, true)
+                    SpawnBloodSlash(player, 0.045, -0.06, 1.05, -62, true)
                 end
             end,
             on_hit = function(attacker, defender, skill)
@@ -842,7 +842,7 @@ MOVE LIST:
             recovery_frames = 18,
             hitbox          = { x_offset_pct = 0.0, y_offset_pct = 0.0, width_pct = 0.0, height_pct = 0.0 },
             hitStun         = 0.90,
-            cooldown_time   = 6.5,
+            cooldown_time   = 7.5,
             is_blockbreak   = true,
             is_customlogic  = true,
             on_customlogic  = function(player, character, dt)
@@ -882,7 +882,7 @@ MOVE LIST:
                             shader       = "phantom_eclipse_charge",
                             x_offset_pct = 0.05,
                             y_offset_pct = -0.03,
-                            scale        = 1.85,
+                            scale        = 1.45,
                             lifetime     = 0.34,
                             color        = BLOOD_PRIMARY
                         })
@@ -906,7 +906,7 @@ MOVE LIST:
                 if f == 15 then
                     PlaySkillSfx(player, SFX.orb_fire)
                     TriggerScreenShake(8, 8, 8)
-                    SpawnBloodSlash(player, 0.07, -0.02, 1.85, 35, false)
+                    SpawnBloodSlash(player, 0.07, -0.02, 1.20, 35, false)
 
                     player:SetVelocity(-FacingDir(player) * character.WalkSpeed * 0.55, character.JumpForce * 0.35)
 
@@ -936,7 +936,7 @@ MOVE LIST:
                                 preset          = "Explosion",
                                 shader          = "phantom_eclipse_burst",
                                 spawn_at_target = true,
-                                scale           = 2.25,
+                                scale           = 1.65,
                                 lifetime        = 0.42,
                                 color           = BLOOD_PRIMARY
                             })
