@@ -347,7 +347,7 @@ public class CombatResolver
         }
         VFXPreset spark = skill.Damage >= HeavyHitstopDamageThreshold ? VFXPreset.HeavyHitSpark : VFXPreset.HitSpark;
         _vfx?.SpawnPreset(spark, defender.Position, attacker.FacingRight);
-        gamedata.SoundHandler?.PlaySound(defender, SoundType.Hurt);
+        gamedata.SoundHandler?.PlayHitSound(defender, skill.Damage);
         ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, DefaultCleanKnockbackPct);
     }
 }

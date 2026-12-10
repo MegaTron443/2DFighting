@@ -21,6 +21,8 @@ if (args.Length > 0)
         int soundExit = SoundBankTests.RunAll();
         return (onlineExit == 0 && gaExit == 0 && soundExit == 0) ? 0 : 1;
     }
+    // Runtime SFX are loaded from pre-baked WAV files under Assets/Sounds/SFX/.
+    // (Originally synthesized and exported once using the archived Engines/Audio/ProceduralSoundBank.cs.)
 }
 
 const int TrainingModeSubSteps = 10;

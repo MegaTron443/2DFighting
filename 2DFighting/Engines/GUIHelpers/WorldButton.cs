@@ -189,12 +189,12 @@ public class WorldButton : IDisposable
             else
                 PhysicsEngine.HitstopTimer = MathF.Max(PhysicsEngine.HitstopTimer, MicroHitstopSeconds);
 
-            context.Data.SoundHandler?.PlayEx(null, "prism_chime", "sfx_world", pitch: 1.15f, volumeMult: 0.70f);
+            context.Data.SoundHandler?.PlayEx(null, "ui_hit", "sfx_world", pitch: 1.10f, volumeMult: 0.78f);
         }
         else
         {
             _recoilOffsetPx = new Vector2(0f, 4f);
-            context.Data.SoundHandler?.PlayEx(null, "prism_chime", "sfx_world", pitch: 1.35f, volumeMult: 0.45f);
+            context.Data.SoundHandler?.PlayEx(null, "ui_click", "sfx_world", pitch: 1.15f, volumeMult: 0.60f);
         }
 
         OnTrigger?.Invoke(context);

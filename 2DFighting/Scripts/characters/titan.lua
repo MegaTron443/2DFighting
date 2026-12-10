@@ -1,41 +1,44 @@
 local SFX = {
     -- Vacuum Clap (KeyTop)
-    clap_windup        = { sound = "cosmic_light_slash", pitch = 0.85, volume = 0.75 },
-    clap_shockwave     = { sound = "cosmic_sub_drop",    pitch = 0.80, volume = 0.95 },
-    clap_hit           = { sound = "cosmic_heavy_slash", pitch = 0.85, volume = 0.85 },
+    clap_windup        = { sound = "stone_heave",          pitch = 0.98, volume = 0.78, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    clap_shockwave     = { sound = "titan_vacuum_clap",    pitch = 0.95, volume = 0.95, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    clap_hit           = { sound = "titan_heavy_hit",      pitch = 0.94, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Boulder Toss (KeyBottom)
-    boulder_heave      = { sound = "cosmic_heavy_slash", pitch = 0.75, volume = 0.85 },
-    boulder_throw      = { sound = "cosmic_sub_drop",    pitch = 0.90, volume = 0.90 },
+    boulder_heave      = { sound = "stone_heave",          pitch = 0.88, volume = 0.88, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    boulder_throw      = { sound = "titan_boulder_throw",  pitch = 0.95, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Fortress Aegis (KeyLeft)
-    aegis_stance       = { sound = "prism_chime",        pitch = 0.85, volume = 0.75 },
-    aegis_counter      = { sound = "cosmic_sub_drop",    pitch = 0.70, volume = 1.00 },
-    aegis_heal         = { sound = "prism_chime",        pitch = 1.35, volume = 0.80 },
+    aegis_stance       = { sound = "titan_aegis_stance",   pitch = 0.94, volume = 0.84, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    aegis_counter      = { sound = "titan_heavy_hit",      pitch = 0.90, volume = 0.96, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    aegis_heal         = { sound = "combat_heal",          pitch = 0.90, volume = 0.78, pitch_jitter = 0.02, volume_jitter = 0.04 },
 
     -- Juggernaut Tackle (KeyRight)
-    tackle_charge      = { sound = "cosmic_recall",      pitch = 0.75, volume = 0.85 },
-    tackle_hit         = { sound = "cosmic_heavy_slash", pitch = 0.78, volume = 0.95 },
+    tackle_charge      = { sound = "titan_tackle_charge",  pitch = 0.95, volume = 0.88, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    tackle_hit         = { sound = "titan_heavy_hit",      pitch = 0.92, volume = 0.95, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Spinebuster Grab (KeyTop + KeyBottom)
-    grab_lunge         = { sound = "cosmic_heavy_slash", pitch = 0.80, volume = 0.85 },
-    grab_slam          = { sound = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
+    grab_lunge         = { sound = "titan_heavy_whoosh",   pitch = 0.92, volume = 0.86, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    grab_slam          = { sound = "titan_cataclysm_slam", pitch = 0.92, volume = 0.98, pitch_jitter = 0.06, volume_jitter = 0.06 },
 
     -- Sky Snatch (KeyTop + KeyRight)
-    snatch_swing       = { sound = "cosmic_heavy_slash", pitch = 0.90, volume = 0.90 },
-    snatch_hit         = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 0.95 },
+    snatch_swing       = { sound = "titan_heavy_whoosh",   pitch = 0.98, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    snatch_hit         = { sound = "titan_heavy_hit",      pitch = 0.90, volume = 0.95, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Cataclysm Slam (KeyTop + KeyBottom + KeyRight)
-    cataclysm_leap     = { sound = "cosmic_heavy_slash", pitch = 0.82, volume = 0.90 },
-    cataclysm_impact   = { sound = "cosmic_sub_drop",    pitch = 0.60, volume = 1.00 },
+    cataclysm_leap     = { sound = "stone_heave",          pitch = 0.94, volume = 0.90, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    cataclysm_impact   = { sound = "titan_cataclysm_slam", pitch = 0.88, volume = 1.00, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    cataclysm_hit      = { sound = "titan_heavy_hit",      pitch = 0.88, volume = 0.98, pitch_jitter = 0.02, volume_jitter = 0.04 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
     if overrides ~= nil then
         for k, v in pairs(overrides) do
@@ -698,7 +701,7 @@ MOVE LIST:
             end,
             on_blockbreak = function(attacker, defender)
                 ApplyLaunchForce(attacker, defender, 36, 1.15, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
-                PlaySkillSfx(attacker, SFX.grab_slam, { pitch = 0.60 })
+                PlaySkillSfx(attacker, SFX.grab_slam, { pitch = 0.84 })
                 SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
                 SetHitstop(10)
                 TriggerImpactFrame(6, 2)
@@ -878,11 +881,13 @@ MOVE LIST:
             end,
             on_hit = function(attacker, defender, skill)
                 ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.34)
+                PlaySkillSfx(attacker, SFX.cataclysm_hit)
                 SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
                 SetHitstop(10)
             end,
             on_blockbreak = function(attacker, defender)
                 ApplyHitForce(attacker, defender, 42, 1.20, 0.36)
+                PlaySkillSfx(attacker, SFX.cataclysm_hit, { pitch = 0.84 })
                 SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
                 SetHitstop(11)
             end

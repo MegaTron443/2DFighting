@@ -1,41 +1,46 @@
 local SFX = {
     -- Shared / Stance VFX
-    heavy_slash       = { sound = "cosmic_heavy_slash", pitch = 0.85, volume = 0.90 },
-    heavy_upper_slash = { sound = "cosmic_heavy_slash", pitch = 1.05, volume = 0.90 },
-    light_slash       = { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.75 },
-    slash_chime_heavy = { sound = "prism_chime",        pitch = 0.95, volume = 0.35 },
-    slash_chime_light = { sound = "prism_chime",        pitch = 1.65, volume = 0.30 },
+    heavy_slash       = { sound = "cosmic_heavy_slash",       pitch = 0.90, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    heavy_upper_slash = { sound = "cosmic_heavy_slash",       pitch = 0.96, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    light_slash       = { sound = "cosmic_light_slash",       pitch = 1.03, volume = 0.74, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    heavy_hit         = { sound = "gravity_heavy_hit",        pitch = 0.92, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    light_hit         = { sound = "gravity_light_hit",        pitch = 1.02, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.05 },
 
     -- Stance Switch
-    to_light_stance   = { sound = "prism_chime",        pitch = 1.35, volume = 0.85 },
-    to_heavy_stance   = { sound = "cosmic_recall",      pitch = 0.85, volume = 0.95 },
+    to_light_stance   = { sound = "gravity_to_light",         pitch = 1.02, volume = 0.85, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    to_heavy_stance   = { sound = "gravity_to_heavy",         pitch = 0.92, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Gravity Upper
-    light_upper_cast  = { sound = "prism_chime",        pitch = 1.40, volume = 0.75 },
-    light_upper_drop  = { sound = "cosmic_sub_drop",    pitch = 1.25, volume = 0.80 },
+    heavy_upper_hit   = { sound = "gravity_upper_hit",        pitch = 0.94, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    light_upper_cast  = { sound = "prism_chime",              pitch = 1.02, volume = 0.74, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    light_upper_drop  = { sound = "gravity_anchor_drop",      pitch = 0.98, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    light_upper_hit   = { sound = "gravity_slam_impact",      pitch = 0.98, volume = 0.88, pitch_jitter = 0.06, volume_jitter = 0.06 },
 
     -- Event Horizon
-    heavy_wave_fire   = { sound = "cosmic_sub_drop",    pitch = 1.12, volume = 0.80 },
-    light_orb_fire    = { sound = "cosmic_recall",      pitch = 0.90, volume = 0.85 },
+    heavy_wave_fire   = { sound = "void_rumble",              pitch = 0.96, volume = 0.84, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    light_orb_fire    = { sound = "gravity_orb_cast",         pitch = 0.98, volume = 0.85, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Anchor Counter
-    counter_parry     = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.95 },
-    counter_slam      = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 0.95 },
-    light_pull_cast   = { sound = "cosmic_recall",      pitch = 0.80, volume = 0.90 },
-    light_pull_hit    = { sound = "cosmic_recall",      pitch = 1.15, volume = 0.85 },
+    parry_stance      = { sound = "gravity_parry_stance",     pitch = 0.94, volume = 0.80, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    counter_parry     = { sound = "combat_counter",           pitch = 0.96, volume = 0.94, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    counter_slam      = { sound = "gravity_slam_impact",      pitch = 0.90, volume = 0.96, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    light_pull_cast   = { sound = "cosmic_recall",            pitch = 0.88, volume = 0.86, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    light_pull_hit    = { sound = "gravity_pull_hit",         pitch = 0.98, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Collapse Execution (Ultimate)
-    heavy_ult_hit     = { sound = "cosmic_sub_drop",    pitch = 0.85, volume = 1.00 },
-    heavy_ult_execute = { sound = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
-    light_ult_pulse   = { sound = "cosmic_sub_drop",    pitch = 0.95, volume = 0.95 },
+    heavy_ult_hit     = { sound = "gravity_slam_impact",      pitch = 0.88, volume = 0.98, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    heavy_ult_execute = { sound = "gravity_collapse_execute", pitch = 0.88, volume = 1.00, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    light_ult_pulse   = { sound = "cosmic_sub_drop",          pitch = 0.94, volume = 0.92, pitch_jitter = 0.06, volume_jitter = 0.06 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
     if overrides ~= nil then
         for k, v in pairs(overrides) do
@@ -107,10 +112,8 @@ local function SpawnCosmicSlashTrail(player, isHeavy, isUpper)
 
     if isHeavy then
         PlaySkillSfx(player, isUpper and SFX.heavy_upper_slash or SFX.heavy_slash)
-        PlaySkillSfx(player, SFX.slash_chime_heavy, { pitch = isUpper and 1.15 or 0.90 })
     else
         PlaySkillSfx(player, SFX.light_slash)
-        PlaySkillSfx(player, SFX.slash_chime_light)
     end
 end
 
@@ -645,10 +648,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                 local stance = owner.CurrentCharacter.CustomData["stance"] or 0
                 if stance == 0 then
                     ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.22)
+                    PlaySkillSfx(owner, SFX.heavy_hit)
                     SetHitstop(5)
                     TriggerScreenShake(10, 5, 10)
                 else
                     ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.11)
+                    PlaySkillSfx(owner, SFX.light_hit)
                     SetHitstop(2)
                     TriggerScreenShake(3, 1, 4)
                 end
@@ -756,6 +761,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                                     target:SetVelocityPct(0, AIR_PULL_SLAM_VEL_Y_PCT)
                                 end
                                 ApplyHitForce(owner, target, 14, 0.85, 0.04)
+                                PlaySkillSfx(owner, SFX.light_upper_hit)
                                 SetHitstop(5)
                                 TriggerScreenShake(0, 14, 10)
                                 SpawnVFX(owner, {
@@ -805,6 +811,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     end
 
                     ApplyLaunchForce(owner, hit_player, skill.Damage, 0.60, 0.08, -0.78)
+                    PlaySkillSfx(owner, SFX.heavy_upper_hit)
                     SetHitstop(5)
                     TriggerScreenShake(0, 12, 10)
                     TriggerPaletteShift(140, 40, 255, 0.45, 6, 0.35)
@@ -815,6 +822,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         hit_player:SetVelocityPct(0, AIR_PULL_SLAM_VEL_Y_PCT)
                     end
                     ApplyHitForce(owner, hit_player, 10, 0.85, 0.04)
+                    PlaySkillSfx(owner, SFX.light_hit)
                 end
             end
         },
@@ -984,6 +992,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     end
 
                     if f == 2 then
+                        PlaySkillSfx(player, SFX.parry_stance)
                         SpawnVFX(player, {
                             preset       = "Shockwave",
                             shader       = "gravity_pulse_ring",
@@ -1215,7 +1224,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     if frame >= 8 and frame <= 24 and ((frame - 8) % 4 == 0) then
                         local pulseIdx = ((frame - 8) / 4) + 1
                         PlaySkillSfx(player, SFX.light_ult_pulse, {
-                            pitch         = 0.90 + (pulseIdx * 0.08),
+                            pitch         = 0.92 + (pulseIdx * 0.025),
                             duck_world    = 0.08,
                             duck_frames   = 8,
                             duck_recovery = 0.45

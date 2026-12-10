@@ -373,7 +373,7 @@ public class Player : IDisposable
         _services?.VFXManager.SpawnPreset(VFXPreset.Shockwave, Position, FacingRight);
         if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation)
         {
-            _services?.Sound?.PlaySound(this, SoundType.RoundStart);
+            _services?.Sound?.PlayEx(this, "combat_tag_in", "sfx_character", pitch: 1.0f, volumeMult: 0.85f);
         }
 
         return true;
@@ -429,6 +429,10 @@ public class Player : IDisposable
         }
 
         _services?.VFXManager.SpawnPreset(VFXPreset.Dust, AssistPosition, AssistFacingRight);
+        if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation)
+        {
+            _services?.Sound?.PlayEx(this, "combat_tag_in", "sfx_character", pitch: 1.25f, volumeMult: 0.70f);
+        }
         return true;
     }
 
@@ -603,6 +607,11 @@ public class Player : IDisposable
 
         Velocity.X = escapeDir * CurrentCharacter.WalkSpeed * AIR_TECH_VX_MULT;
         Velocity.Y = CurrentCharacter.JumpForce * AIR_TECH_VY_MULT;
+
+        if (!PhysicsEngine.IsHeadlessThread && !PhysicsEngine.SuppressPresentation)
+        {
+            _services?.Sound?.PlayEx(this, "combat_tech", "sfx_character", pitch: 1.15f, volumeMult: 0.72f);
+        }
     }
 
     public void ConsumeInput()

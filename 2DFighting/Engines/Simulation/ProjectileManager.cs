@@ -36,7 +36,7 @@ public class ProjectileManager
             ActiveProjectiles.Add(snapshot[i].CloneForSnapshot());
     }
 
-    public void Update(float dt, MatchManager matchManager)
+    public void Update(float dt, MatchManager matchManager, SoundHandler? soundHandler = null)
     {
         foreach (var proj in ActiveProjectiles)
         {
@@ -44,8 +44,8 @@ public class ProjectileManager
             proj.Update(dt);
         }
 
-        ResolveProjectileClashes();
-        ResolveProjectileHits(matchManager);
+        ResolveProjectileClashes(soundHandler);
+        ResolveProjectileHits(matchManager, soundHandler);
 
         ActiveProjectiles.RemoveAll(p => !p.IsActive);
     }
@@ -58,7 +58,7 @@ public class ProjectileManager
         }
     }
 
-    private void ResolveProjectileClashes()
+    private void ResolveProjectileClashes(SoundHandler? soundHandler)
     {
         for (int i = 0; i < ActiveProjectiles.Count; i++)
         {
@@ -72,6 +72,8 @@ public class ProjectileManager
 
                 if (Raylib.CheckCollisionRecs(a.GetHitbox(), b.GetHitbox()))
                 {
+                    _vfx?.SpawnPreset(VFXPreset.BlockSpark, (a.Position + b.Position) * 0.5f, true);
+                    soundHandler?.PlayEx(null, "combat_block", "sfx_world", pitch: 1.35f, volumeMult: 0.70f);
                     a.Destroy();
                     b.Destroy();
                 }
@@ -79,7 +81,7 @@ public class ProjectileManager
         }
     }
 
-    private void ResolveProjectileHits(MatchManager matchManager)
+    private void ResolveProjectileHits(MatchManager matchManager, SoundHandler? soundHandler)
     {
         foreach (var proj in ActiveProjectiles)
         {
@@ -98,6 +100,9 @@ public class ProjectileManager
                 {
                     proj.Destroy();
                     defender.Health = Math.Min(Player.MAX_HEALTH, defender.Health + CounterProjectileHealAmount);
+                    _vfx?.SpawnPreset(VFXPreset.CounterFlash, defender.Position, defender.FacingRight);
+                    soundHandler?.PlaySound(defender, SoundType.OnCounter);
+                    soundHandler?.PlayEx(defender, "combat_heal", "sfx_character", pitch: 1.20f, volumeMult: 0.60f);
                     continue;
                 }
 
@@ -115,6 +120,7 @@ public class ProjectileManager
                         isBlocked: true
                     );
                     proj.Owner.ComboCount = prevCombo;
+                    soundHandler?.PlaySound(defender, SoundType.Block);
                 }
                 else
                 {
@@ -136,6 +142,7 @@ public class ProjectileManager
                     else
                     {
                         CombatResolver.ApplyHitForce(proj.Owner, defender, proj.Damage, proj.HitStun, proj.KnockbackPct);
+                        soundHandler?.PlayHitSound(defender, proj.Damage);
                     }
                 }
 

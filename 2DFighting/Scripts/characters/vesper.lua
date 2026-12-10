@@ -11,23 +11,36 @@ local CYBER_BLUE             = { 55, 195, 255 }
 local CYBER_OVERWOUND        = { 180, 246, 255 }
 
 local SFX = {
-    bow_fire          = { synth = "cosmic_light_slash", pitch = 1.50, volume = 0.80 },
-    bow_overwound     = { synth = "cosmic_heavy_slash", pitch = 1.40, volume = 0.90 },
-    zenith_ricochet   = { synth = "prism_chime",        pitch = 1.60, volume = 0.85 },
-    pylon_plant       = { synth = "prism_chime",        pitch = 1.05, volume = 0.85 },
-    shotgun_blast     = { synth = "cosmic_sub_drop",    pitch = 1.30, volume = 0.90 },
-    orrery_charge     = { synth = "cosmic_recall",      pitch = 0.75, volume = 0.90 },
-    orrery_fire       = { synth = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
-    orrery_focused    = { synth = "cosmic_heavy_slash", pitch = 0.80, volume = 1.00 },
+    bow_fire          = { sound = "cyber_bow_twang",      pitch = 1.02, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    bow_overwound     = { sound = "vesper_bow_overwound", pitch = 0.95, volume = 0.92, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    zenith_ricochet   = { sound = "vesper_ricochet_ping", pitch = 1.00, volume = 0.84, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    pylon_plant       = { sound = "vesper_pylon_deploy",  pitch = 1.00, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    pylon_lock        = { sound = "vesper_pylon_lock",    pitch = 0.98, volume = 0.84, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    shotgun_blast     = { sound = "cyber_shotgun",        pitch = 0.98, volume = 0.90, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    shotgun_hit       = { sound = "vesper_shotgun_hit",   pitch = 0.98, volume = 0.86, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    snare_fire        = { sound = "vesper_snare_fire",    pitch = 1.00, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    snare_hit         = { sound = "vesper_snare_hit",     pitch = 0.96, volume = 0.88, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    orrery_charge     = { sound = "vesper_orrery_charge",       pitch = 0.94, volume = 0.90, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    orrery_fire       = { sound = "vesper_orrery_beam",         pitch = 0.98, volume = 0.94, pitch_jitter = 0.05, volume_jitter = 0.05, duck_world = 0.12, duck_frames = 14, duck_recovery = 0.55 },
+    orrery_focused    = { sound = "vesper_orrery_beam_charged", pitch = 0.94, volume = 0.98, pitch_jitter = 0.05, volume_jitter = 0.05, duck_world = 0.06, duck_frames = 18, duck_recovery = 0.65 },
+    orrery_hit        = { sound = "vesper_orrery_hit",          pitch = 0.96, volume = 0.96, pitch_jitter = 0.05, volume_jitter = 0.05, duck_world = 0.08, duck_frames = 20, duck_recovery = 0.70 },
+    orrery_hit_charged = { sound = "vesper_orrery_hit_charged", pitch = 0.92, volume = 1.00, pitch_jitter = 0.05, volume_jitter = 0.05, duck_world = 0.04, duck_frames = 26, duck_recovery = 0.85 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        synth  = entry.synth,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
+    if entry.duck_world ~= nil then
+        payload.duck_world    = entry.duck_world
+        payload.duck_frames   = entry.duck_frames
+        payload.duck_recovery = entry.duck_recovery
+    end
     if overrides ~= nil then
         for k, v in pairs(overrides) do
             payload[k] = v
@@ -487,6 +500,7 @@ MOVE LIST:
                                     character.CustomData[bounceKey] = 1
                                     proj:SetVelocity(-proj.VelX, proj.VelY)
                                     proj:ResetHit()
+                                    PlaySkillSfx(player, SFX.zenith_ricochet, { pitch = 1.00 })
                                     SpawnVFX(player, {
                                         preset       = "Shockwave",
                                         shader       = "vesper_ricochet",
@@ -508,6 +522,7 @@ MOVE LIST:
                                     character.CustomData["pending_split_x"]   = proj.PosX
                                     character.CustomData["pending_split_y"]   = proj.PosY
                                     character.CustomData["pending_split_dir"] = proj.VelX >= 0 and 1 or -1
+                                    PlaySkillSfx(player, SFX.zenith_ricochet, { pitch = 1.04 })
                                     SpawnVFX(player, {
                                         preset       = "Shockwave",
                                         shader       = "vesper_ricochet",
@@ -556,7 +571,7 @@ MOVE LIST:
                 character:SetPartOffset("head", 0.02, -0.29, -12.0)
 
                 if character.CurrentActionFrame == 8 then
-                    PlaySkillSfx(player, SFX.bow_fire, { pitch = 1.65 })
+                    PlaySkillSfx(player, SFX.bow_fire, { pitch = 1.05 })
 
                     local proj = CreateProjectile(player, {
                         sprite_sheet       = "Assets/Characters/vesper/Arrow.png",
@@ -641,6 +656,7 @@ MOVE LIST:
                                 character.CustomData["pylon_timer"]  = 4.8
                                 character.CustomData["pylon_x"]      = proj.PosX
                                 character.CustomData["pylon_y"]      = proj.PosY
+                                PlaySkillSfx(player, SFX.pylon_lock)
                                 SpawnVFX(player, {
                                     preset       = "Shockwave",
                                     shader       = "vesper_ricochet",
@@ -688,6 +704,7 @@ MOVE LIST:
             end,
             on_hit = function(attacker, defender, skill)
                 ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.26)
+                PlaySkillSfx(attacker, SFX.shotgun_hit)
                 SetHitstop(3)
             end
         },
@@ -706,7 +723,7 @@ MOVE LIST:
             on_customlogic  = function(player, character, dt)
                 EquipWeapon(character, "bow")
                 if character.CurrentActionFrame == 7 then
-                    PlaySkillSfx(player, SFX.bow_fire, { pitch = 1.15 })
+                    PlaySkillSfx(player, SFX.snare_fire)
                     CreateProjectile(player, {
                         x_offset_pct  = 0.06,
                         y_offset_pct  = -0.01,
@@ -725,6 +742,7 @@ MOVE LIST:
                                 ch.CustomData["snare_timer"] = 2.4
                             end
                             ApplyHitForce(owner, target, 8, 0.34, 0.04)
+                            PlaySkillSfx(owner, SFX.snare_hit)
                             SpawnVFX(owner, { preset = "Shockwave", shader = "vesper_ricochet", spawn_at_target = true, scale = 1.1, lifetime = 0.28, color = CYBER_BLUE })
                         end
                     })
@@ -753,7 +771,7 @@ MOVE LIST:
                 end
 
                 if f == 5 then
-                    PlaySkillSfx(player, SFX.shotgun_blast, { pitch = 1.15 })
+                    PlaySkillSfx(player, SFX.shotgun_blast, { pitch = 1.00 })
                     TriggerScreenShake(8, 4, 6)
                     SpawnVFX(player, { preset = "HeavyHitSpark", shader = "vesper_shotgun_blast", x_offset_pct = 0.055, scale = 0.95, lifetime = 0.24, color = CYBER_OVERWOUND })
 
@@ -852,6 +870,7 @@ MOVE LIST:
                         color          = beamColor,
                         on_hit         = function(owner, hit_player, proj)
                             ApplyHitForce(owner, hit_player, beamDamage, beamHitStun, beamKnockback)
+                            PlaySkillSfx(owner, hasPylon and SFX.orrery_hit_charged or SFX.orrery_hit, { pitch = hasPylon and 0.92 or 1.00 })
                             SetHitstop(beamHitstop)
                             SpawnVFX(owner, {
                                 preset          = "Explosion",

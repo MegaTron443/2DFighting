@@ -15,33 +15,44 @@ local BLOOD_CREST             = { 255, 195, 205 }
 local SHADOW_VIOLET           = { 115, 35, 185 }
 
 local SFX = {
-    chakram_throw     = { sound = "cosmic_heavy_slash", pitch = 1.15, volume = 0.85 },
-    chakram_hit       = { sound = "cosmic_heavy_slash", pitch = 1.30, volume = 0.80 },
-    chakram_recall    = { sound = "cosmic_recall",      pitch = 1.25, volume = 0.75 },
+    chakram_throw     = { sound = "chakram_spin",            pitch = 1.00, volume = 0.86, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    chakram_hit       = { sound = "phantom_blade_hit",       pitch = 1.00, volume = 0.84, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    chakram_recall    = { sound = "phantom_chakram_catch",   pitch = 1.00, volume = 0.82, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
-    rupture_slam      = { sound = "cosmic_sub_drop",    pitch = 0.85, volume = 0.90 },
-    rupture_hit       = { sound = "cosmic_heavy_slash", pitch = 0.95, volume = 0.85 },
-    slide_hit         = { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.75 },
+    rupture_slam      = { sound = "phantom_blood_slam",      pitch = 0.94, volume = 0.90, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    rupture_hit       = { sound = "phantom_heavy_hit",       pitch = 0.96, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    slide_whoosh      = { sound = "phantom_shadow_slide",    pitch = 1.02, volume = 0.78, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    slide_hit         = { sound = "phantom_shadow_hit",      pitch = 1.02, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.05 },
 
-    cleave_slash      = { sound = "cosmic_heavy_slash", pitch = 1.05, volume = 0.85 },
-    jab_slash         = { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.70 },
+    cleave_slash      = { sound = "blade_cleave",            pitch = 1.00, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    cleave_hit        = { sound = "phantom_blade_hit",       pitch = 0.96, volume = 0.86, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    jab_slash         = { sound = "phantom_shadow_whoosh",   pitch = 1.02, volume = 0.76, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    jab_hit           = { sound = "phantom_shadow_hit",      pitch = 1.04, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.05 },
 
-    blink_cast        = { sound = "cosmic_recall",      pitch = 1.40, volume = 0.80 },
-    kunai_throw       = { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.75 },
-    ascent_slash      = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.90 },
+    blink_cast        = { sound = "shadow_blink",            pitch = 1.00, volume = 0.84, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    kunai_throw       = { sound = "phantom_kunai_fan",       pitch = 1.02, volume = 0.82, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    ascent_slash      = { sound = "blade_cleave",            pitch = 1.04, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    ascent_hit        = { sound = "phantom_heavy_hit",       pitch = 0.98, volume = 0.90, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
-    orb_charge        = { sound = "cosmic_recall",      pitch = 0.80, volume = 0.85 },
-    orb_fire          = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 0.95 },
-    orb_explode       = { sound = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
+    orb_charge        = { sound = "phantom_eclipse_charge",  pitch = 0.94, volume = 0.86, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    orb_fire          = { sound = "void_rumble",             pitch = 0.88, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    orb_explode       = { sound = "phantom_eclipse_explode", pitch = 0.90, volume = 0.98, pitch_jitter = 0.06, volume_jitter = 0.06, duck_world = 0.06, duck_frames = 14, duck_recovery = 0.60 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
+    if entry.duck_world ~= nil then
+        payload.duck_world    = entry.duck_world
+        payload.duck_frames   = entry.duck_frames
+        payload.duck_recovery = entry.duck_recovery
+    end
     if overrides ~= nil then
         for k, v in pairs(overrides) do
             payload[k] = v
@@ -396,7 +407,7 @@ MOVE LIST:
                             local isReturning = (proj ~= nil and proj.ElapsedTime > CHAKRAM_TURN_TIME)
                             local pull = isReturning and -0.14 or 0.07
                             ApplyHitForce(owner, hit_player, CHAKRAM_HIT_DAMAGE, CHAKRAM_HIT_STUN, pull)
-                            PlaySkillSfx(owner, SFX.chakram_hit, { pitch = isReturning and 1.45 or 1.25 })
+                            PlaySkillSfx(owner, SFX.chakram_hit, { pitch = isReturning and 1.04 or 0.98 })
                             SetHitstop(3)
                             SpawnVFX(owner, {
                                 preset          = "HeavyHitSpark",
@@ -506,6 +517,9 @@ MOVE LIST:
                         LerpPart(character, "right_leg",  0.40,  0.34, -76.0,  0.19,  0.34,  -8.0, t)
                     end
 
+                    if f == 4 then
+                        PlaySkillSfx(player, SFX.slide_whoosh)
+                    end
                     if f >= 4 and f <= 10 then
                         player:Translate(FacingDir(player) * character.WalkSpeed * 1.9 * dt, 0)
                         if f % 2 == 0 then
@@ -617,6 +631,7 @@ MOVE LIST:
                 local dmg = armed and 15 or 10
                 local kb  = armed and 0.15 or 0.06
                 ApplyHitForce(attacker, defender, dmg, skill.HitStun, kb)
+                PlaySkillSfx(attacker, armed and SFX.cleave_hit or SFX.jab_hit)
                 SetHitstop(armed and 4 or 2)
             end
         },
@@ -829,6 +844,7 @@ MOVE LIST:
             end,
             on_hit = function(attacker, defender, skill)
                 ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, 0.07, -0.74)
+                PlaySkillSfx(attacker, SFX.ascent_hit)
                 SetHitstop(5)
             end
         },

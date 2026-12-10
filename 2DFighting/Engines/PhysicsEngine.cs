@@ -151,7 +151,7 @@ public class PhysicsEngine
 
         Combat.ResolveSimultaneousHits(data, p1, p2);
 
-        Projectiles.Update(dt, Match);
+        Projectiles.Update(dt, Match, data.SoundHandler);
 
         p1.TryHandleForcedTagOnKO(data);
         p2.TryHandleForcedTagOnKO(data);
@@ -207,7 +207,7 @@ public class PhysicsEngine
 
             Combat.ResolveSimultaneousHits(data, p1, p2);
 
-            Projectiles.Update(dt, Match);
+            Projectiles.Update(dt, Match, data.SoundHandler);
             if (!suppressPresentation)
             {
                 _services?.VFXManager.Update(dt);
@@ -283,7 +283,7 @@ public class PhysicsEngine
 
             Combat.ResolveSimultaneousHits(data, p1, p2);
 
-            Projectiles.Update(dt, Match);
+            Projectiles.Update(dt, Match, data.SoundHandler);
             if (!isTrainingTick)
             {
                 _services?.VFXManager.Update(dt);
@@ -312,13 +312,19 @@ public class PhysicsEngine
     {
         if (player.CurrentCharacter?.ActiveSkill != null && player.CurrentCharacter.CurrentActionFrame == 1)
         {
-            data.SoundHandler?.PlaySkillSound(player, player.CurrentCharacter.ActiveSkill.Name);
+            data.SoundHandler?.PlaySkillSound(
+                player,
+                player.CurrentCharacter.ActiveSkill.Name,
+                allowFallback: !player.CurrentCharacter.ActiveSkill.CustomLogic);
         }
 
         if (player.IsAssistActive && player.AssistActionFrame == 1 &&
             player.ActiveAssistSkill != null && player.ActivePartnerCharacter != null)
         {
-            data.SoundHandler?.PlaySkillSound(player.ActivePartnerCharacter, player.ActiveAssistSkill.Name);
+            data.SoundHandler?.PlaySkillSound(
+                player.ActivePartnerCharacter,
+                player.ActiveAssistSkill.Name,
+                allowFallback: !player.ActiveAssistSkill.CustomLogic);
         }
     }
 
@@ -342,7 +348,7 @@ public class PhysicsEngine
                 p2.Health = Player.MAX_HEALTH;
                 p2.TimeSinceHitstun = 0f;
                 _services?.VFXManager.SpawnPreset(VFXPreset.HealGlow, p2.Position, p2.FacingRight);
-                data.SoundHandler?.PlaySound(SoundType.RoundStart);
+                data.SoundHandler?.PlayEx(p2, "combat_heal", "sfx_world", pitch: 1.05f, volumeMult: 0.55f);
             }
         }
 
@@ -351,7 +357,7 @@ public class PhysicsEngine
             p1.Health = Player.MAX_HEALTH;
             p1.HitstunTimer = 0f;
             _services?.VFXManager.SpawnPreset(VFXPreset.HealGlow, p1.Position, p1.FacingRight);
-            data.SoundHandler?.PlaySound(SoundType.RoundStart);
+            data.SoundHandler?.PlayEx(p1, "combat_heal", "sfx_world", pitch: 1.00f, volumeMult: 0.55f);
         }
     }
 

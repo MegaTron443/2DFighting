@@ -1,45 +1,53 @@
 local SFX = {
     -- Chrono Lunge (KeyRight)
-    lunge_thrust       = { sound = "cosmic_light_slash", pitch = 1.65, volume = 0.78 },
-    lunge_hit          = { sound = "cosmic_light_slash", pitch = 1.35, volume = 0.70 },
-    echo_strike        = { sound = "cosmic_light_slash", pitch = 1.85, volume = 0.55 },
+    lunge_thrust       = { sound = "chronos_rapier_thrust",    pitch = 1.02, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    lunge_hit          = { sound = "chronos_rapier_hit",       pitch = 1.02, volume = 0.82, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    echo_strike        = { sound = "chronos_echo_strike",      pitch = 1.04, volume = 0.60, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    echo_hit           = { sound = "chronos_rapier_hit",       pitch = 1.04, volume = 0.65, pitch_jitter = 0.06, volume_jitter = 0.05 },
 
     -- Temporal Shift (KeyTop)
-    overclock_on       = { sound = "cosmic_recall",      pitch = 1.45, volume = 0.85 },
-    overclock_off      = { sound = "cosmic_recall",      pitch = 0.85, volume = 0.75 },
-    shift_locked       = { sound = "default",            pitch = 0.70, volume = 0.50 },
+    overclock_on       = { sound = "chronos_overclock_on",     pitch = 1.02, volume = 0.85, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    overclock_off      = { sound = "chronos_overclock_off",    pitch = 0.94, volume = 0.78, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    shift_locked       = { sound = "ui_locked",                pitch = 0.95, volume = 0.65, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Stasis Riposte (KeyLeft)
-    parry_stance       = { sound = "prism_chime",        pitch = 1.35, volume = 0.75 },
-    timestop_trigger   = { sound = "cosmic_sub_drop",    pitch = 0.65, volume = 1.00 },
-    timestop_chime     = { sound = "prism_chime",        pitch = 1.75, volume = 0.90 },
-    timestop_resume    = { sound = "cosmic_recall",      pitch = 1.35, volume = 0.80 },
+    parry_stance       = { sound = "chronos_stasis_stance",    pitch = 1.00, volume = 0.78, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    timestop_trigger   = { sound = "time_stop",                pitch = 0.96, volume = 0.96, pitch_jitter = 0.02, volume_jitter = 0.03, duck_world = 0.05, duck_frames = 14, duck_recovery = 0.65 },
+    timestop_chime     = { sound = "time_tick",                pitch = 0.92, volume = 0.88, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    timestop_resume    = { sound = "chronos_time_resume",      pitch = 1.00, volume = 0.82, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Phase Cross (KeyBottom)
-    phase_dash         = { sound = "cosmic_heavy_slash", pitch = 1.55, volume = 0.82 },
-    phase_hit          = { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.75 },
-    fracture_pop       = { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.65 },
+    phase_dash         = { sound = "chronos_phase_dash",       pitch = 1.02, volume = 0.84, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    phase_hit          = { sound = "chronos_rapier_hit",       pitch = 0.96, volume = 0.78, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    fracture_pop       = { sound = "time_tick",                pitch = 0.98, volume = 0.70, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Rift Rewind (KeyTop + KeyRight)
-    rift_slash         = { sound = "cosmic_heavy_slash", pitch = 1.25, volume = 0.88 },
-    rift_tear          = { sound = "prism_chime",        pitch = 1.55, volume = 0.85 },
-    rift_recall        = { sound = "cosmic_recall",      pitch = 1.65, volume = 0.95 },
+    rift_slash         = { sound = "chronos_rift_slash",       pitch = 0.98, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    rift_tear          = { sound = "chronos_rift_tear",        pitch = 0.96, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.04 },
+    rift_recall        = { sound = "cosmic_recall",            pitch = 1.04, volume = 0.92, pitch_jitter = 0.02, volume_jitter = 0.04 },
 
     -- Maximum Overclock (KeyTop + KeyBottom + KeyRight)
-    max_charge         = { sound = "prism_chime",        pitch = 1.25, volume = 0.85 },
-    max_burst          = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 0.95 },
-    max_chime          = { sound = "prism_chime",        pitch = 1.80, volume = 0.90 },
-    tired_crash        = { sound = "cosmic_sub_drop",    pitch = 0.72, volume = 0.85 },
-    tired_recover      = { sound = "prism_chime",        pitch = 1.25, volume = 0.75 },
+    max_charge         = { sound = "chronos_overclock_charge", pitch = 0.98, volume = 0.85, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    max_burst          = { sound = "time_stop",                pitch = 1.02, volume = 0.94, pitch_jitter = 0.02, volume_jitter = 0.04, duck_world = 0.08, duck_frames = 12, duck_recovery = 0.55 },
+    max_chime          = { sound = "prism_chime",              pitch = 1.04, volume = 0.84, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    tired_crash        = { sound = "chronos_burnout",          pitch = 0.92, volume = 0.86, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    tired_recover      = { sound = "combat_heal",              pitch = 1.02, volume = 0.75, pitch_jitter = 0.02, volume_jitter = 0.04 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
+    if entry.duck_world ~= nil then
+        payload.duck_world    = entry.duck_world
+        payload.duck_frames   = entry.duck_frames
+        payload.duck_recovery = entry.duck_recovery
+    end
     if overrides ~= nil then
         for k, v in pairs(overrides) do
             payload[k] = v
@@ -271,6 +279,7 @@ local function TriggerEchoStrike(player, character, echoType, ex, ey, dir)
         vfxShader = "chronos_phase_dash"
         customOnHit = function(owner, target, proj)
             ApplyHitForce(owner, target, 4, 0.24, 0.05)
+            PlaySkillSfx(owner, SFX.echo_hit)
             local ch = owner.CurrentCharacter
             if ch ~= nil then
                 local existing = ch.CustomData["fracture_ticks"] or 0
@@ -738,7 +747,7 @@ MOVE LIST:
                     character.CustomData["fracture_timer"] = (fracTicks > 0) and FRACTURE_INTERVAL or 0.0
 
                     ApplyHitForce(player, opp, FRACTURE_TICK_DMG, FRACTURE_TICK_STUN, 0.02)
-                    PlaySkillSfx(player, SFX.fracture_pop, { pitch = 1.45 + (FRACTURE_TICKS - fracTicks) * 0.14 })
+                    PlaySkillSfx(player, SFX.fracture_pop, { pitch = 0.95 + (FRACTURE_TICKS - fracTicks) * 0.04 })
                     SpawnVFX(player, {
                         preset          = "Shockwave",
                         shader          = "chronos_delayed_converge",

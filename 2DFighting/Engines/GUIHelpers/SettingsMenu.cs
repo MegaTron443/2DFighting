@@ -39,6 +39,7 @@ public static class SettingsMenu
             SoundHandler? activeSound = ctx.Data.SoundHandler ?? ctx.Data.Services?.Sound;
             if (activeSound != null)
                 activeSound.Volume = cfg.Sound.Volume / 100f;
+            activeSound?.PlayEx(null, "ui_click", "sfx_world", pitch: 0.90f + (cfg.Sound.Volume / 200f), volumeMult: 0.65f);
             AppConfig.Save("config.json", cfg);
         }));
 
@@ -49,6 +50,7 @@ public static class SettingsMenu
             SoundHandler? activeSound = ctx.Data.SoundHandler ?? ctx.Data.Services?.Sound;
             if (activeSound != null)
                 activeSound.Volume = cfg.Sound.Volume / 100f;
+            activeSound?.PlayEx(null, "ui_click", "sfx_world", pitch: 0.90f + (cfg.Sound.Volume / 200f), volumeMult: 0.65f);
             AppConfig.Save("config.json", cfg);
         }));
 

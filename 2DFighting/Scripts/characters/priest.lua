@@ -1,42 +1,50 @@
 local SFX = {
     -- Sanctified Ray (White / Pure)
-    sanctified_cast    = { sound = "prism_chime",        pitch = 1.25, volume = 0.80 },
-    sanctified_hit     = { sound = "cosmic_light_slash", pitch = 1.50, volume = 0.65 },
+    sanctified_cast    = { sound = "holy_bell",             pitch = 0.98, volume = 0.84, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    sanctified_hit     = { sound = "priest_sanctified_hit", pitch = 1.00, volume = 0.82, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Benediction Pulse (White HoT)
-    benediction_cast   = { sound = "prism_chime",        pitch = 1.50, volume = 0.90 },
-    benediction_tick   = { sound = "prism_chime",        pitch = 1.75, volume = 0.35 },
+    benediction_cast   = { sound = "holy_bell",             pitch = 1.03, volume = 0.88, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    benediction_tick   = { sound = "combat_heal",           pitch = 1.04, volume = 0.44, pitch_jitter = 0.02, volume_jitter = 0.04 },
 
     -- Crimson Fireball (Red / Solar)
-    fireball_cast      = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.80 },
-    fireball_hit       = { sound = "cosmic_light_slash", pitch = 1.10, volume = 0.70 },
-    sunburn_detonate   = { sound = "cosmic_sub_drop",    pitch = 0.90, volume = 0.95 },
+    fireball_cast      = { sound = "fire_whoosh",           pitch = 1.00, volume = 0.84, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    fireball_hit       = { sound = "priest_fire_hit",       pitch = 0.98, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    sunburn_detonate   = { sound = "fire_explode",          pitch = 0.90, volume = 0.96, pitch_jitter = 0.06, volume_jitter = 0.06, duck_world = 0.10, duck_frames = 10, duck_recovery = 0.45 },
 
     -- Chromatic Uppercut
-    uppercut_slash     = { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.85 },
-    uppercut_hit       = { sound = "cosmic_heavy_slash", pitch = 1.15, volume = 0.80 },
+    uppercut_slash     = { sound = "priest_water_slash",    pitch = 1.00, volume = 0.82, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    uppercut_hit       = { sound = "priest_chromatic_hit",  pitch = 0.98, volume = 0.86, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Abyssal Heresy (Dark / Lifesteal Tentacles)
-    abyssal_cast       = { sound = "cosmic_sub_drop",    pitch = 0.80, volume = 0.90 },
-    abyssal_hit        = { sound = "cosmic_recall",      pitch = 0.75, volume = 0.70 },
+    abyssal_cast       = { sound = "void_rumble",           pitch = 0.88, volume = 0.88, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    abyssal_hit        = { sound = "priest_abyss_lash",     pitch = 0.96, volume = 0.78, pitch_jitter = 0.05, volume_jitter = 0.05 },
 
     -- Violet Warp (Purple / Arcane Blink)
-    warp_depart        = { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.85 },
-    warp_arrive        = { sound = "prism_chime",        pitch = 1.60, volume = 0.75 },
+    warp_depart        = { sound = "shadow_blink",          pitch = 1.04, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    warp_arrive        = { sound = "prism_chime",           pitch = 1.04, volume = 0.76, pitch_jitter = 0.02, volume_jitter = 0.04 },
+    warp_hit           = { sound = "priest_chromatic_hit",  pitch = 1.02, volume = 0.82, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Lux Aeterna (Full-Spectrum Ultimate Beam)
-    ult_telegraph      = { sound = "prism_chime",        pitch = 1.35, volume = 0.90 },
-    ult_beam_fire      = { sound = "prism_chime",        pitch = 1.80, volume = 1.00 },
-    ult_beam_tick      = { sound = "cosmic_light_slash", pitch = 1.65, volume = 0.45 },
+    ult_telegraph      = { sound = "priest_lux_telegraph",  pitch = 0.98, volume = 0.94, pitch_jitter = 0.02, volume_jitter = 0.04, duck_world = 0.35, duck_frames = 14, duck_recovery = 0.50 },
+    ult_beam_fire      = { sound = "priest_lux_beam",       pitch = 0.96, volume = 0.98, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    ult_beam_tick      = { sound = "priest_lux_tick",       pitch = 1.00, volume = 0.60, pitch_jitter = 0.04, volume_jitter = 0.05 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
+    if entry.duck_world ~= nil then
+        payload.duck_world    = entry.duck_world
+        payload.duck_frames   = entry.duck_frames
+        payload.duck_recovery = entry.duck_recovery
+    end
     if overrides ~= nil then
         for k, v in pairs(overrides) do
             payload[k] = v
@@ -630,7 +638,7 @@ MOVE LIST:
                             else
                                 ch.CustomData["sunburn"] = stacks
                                 ApplyHitForce(owner, hit_player, dmg, 0.32, 0.14)
-                                PlaySkillSfx(owner, SFX.fireball_hit, { pitch = 1.0 + (stacks * 0.12) })
+                                PlaySkillSfx(owner, SFX.fireball_hit, { pitch = 0.96 + (stacks * 0.03) })
                                 SetHitstop(2)
                                 SpawnVFX(owner, {
                                     preset          = "HitSpark",
@@ -821,7 +829,7 @@ MOVE LIST:
                             end,
                             on_hit             = function(owner, hit_player, p)
                                 DealChromaticHit(owner, hit_player, 6, 0.40, 0.12, 2)
-                                PlaySkillSfx(owner, SFX.abyssal_hit, { pitch = 0.75 + idx * 0.08 })
+                                PlaySkillSfx(owner, SFX.abyssal_hit, { pitch = 0.92 + idx * 0.03 })
                                 SpawnVFX(owner, {
                                     preset          = "BlockBreak",
                                     spawn_at_target = true,
@@ -909,6 +917,7 @@ MOVE LIST:
             end,
             on_hit = function(owner, hit_player, skill)
                 DealChromaticHit(owner, hit_player, skill.Damage, skill.HitStun, 0.14, 0)
+                PlaySkillSfx(owner, SFX.warp_hit)
             end
         },
 
@@ -975,9 +984,9 @@ MOVE LIST:
 
                 if f == 14 then
                     PlaySkillSfx(player, SFX.ult_beam_fire, {
-                        duck_world    = 0.08,
-                        duck_frames   = 18,
-                        duck_recovery = 0.65
+                        duck_world    = 0.04,
+                        duck_frames   = 24,
+                        duck_recovery = 0.85
                     })
                     TriggerScreenShake(8, 12, 16)
 

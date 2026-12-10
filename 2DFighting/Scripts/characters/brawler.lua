@@ -1,41 +1,45 @@
 local SFX = {
     -- Quick Jab (KeyTop)
-    jab_swing          = { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.70 },
-    jab_hit            = { sound = "cosmic_heavy_slash", pitch = 1.45, volume = 0.75 },
+    jab_swing          = { sound = "brawler_jab_whoosh",      pitch = 1.03, volume = 0.72, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    jab_hit            = { sound = "brawler_jab_hit",         pitch = 1.02, volume = 0.82, pitch_jitter = 0.06, volume_jitter = 0.05 },
 
     -- Low Sweep (KeyBottom)
-    sweep_swing        = { sound = "cosmic_light_slash", pitch = 1.15, volume = 0.75 },
-    sweep_hit          = { sound = "cosmic_heavy_slash", pitch = 1.05, volume = 0.85 },
+    sweep_swing        = { sound = "brawler_sweep_whoosh",    pitch = 0.96, volume = 0.78, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    sweep_hit          = { sound = "brawler_medium_hit",      pitch = 0.95, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Iron Parry (KeyLeft)
-    parry_stance       = { sound = "prism_chime",        pitch = 1.10, volume = 0.65 },
-    parry_counter      = { sound = "cosmic_heavy_slash", pitch = 0.90, volume = 0.95 },
-    parry_heal         = { sound = "prism_chime",        pitch = 1.50, volume = 0.75 },
+    parry_stance       = { sound = "parry_stance",            pitch = 0.94, volume = 0.75, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    parry_counter      = { sound = "combat_counter",          pitch = 0.92, volume = 0.94, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    parry_heal         = { sound = "combat_heal",             pitch = 1.02, volume = 0.72, pitch_jitter = 0.02, volume_jitter = 0.04 },
 
     -- Kinetic Blast (KeyRight)
-    blast_fire         = { sound = "cosmic_heavy_slash", pitch = 1.25, volume = 0.85 },
-    blast_overdrive    = { sound = "cosmic_sub_drop",    pitch = 1.55, volume = 0.90 },
-    blast_hit          = { sound = "cosmic_sub_drop",    pitch = 1.35, volume = 0.75 },
+    blast_fire         = { sound = "brawler_kinetic_blast",   pitch = 1.00, volume = 0.84, pitch_jitter = 0.05, volume_jitter = 0.05 },
+    blast_overdrive    = { sound = "brawler_overdrive_blast", pitch = 0.95, volume = 0.92, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    blast_hit          = { sound = "brawler_thermal_burst",   pitch = 0.98, volume = 0.82, pitch_jitter = 0.06, volume_jitter = 0.06 },
 
     -- Guard Crush Slam (KeyTop + KeyBottom)
-    crush_charge       = { sound = "cosmic_recall",      pitch = 0.85, volume = 0.80 },
-    crush_impact       = { sound = "cosmic_sub_drop",    pitch = 0.75, volume = 1.00 },
+    crush_charge       = { sound = "brawler_gauntlet_charge", pitch = 0.94, volume = 0.82, pitch_jitter = 0.03, volume_jitter = 0.05 },
+    crush_impact       = { sound = "heavy_slam",              pitch = 0.92, volume = 0.96, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    crush_hit          = { sound = "brawler_heavy_hit",       pitch = 0.93, volume = 0.94, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Rising Uppercut (KeyTop + KeyRight)
-    uppercut_launch    = { sound = "cosmic_heavy_slash", pitch = 1.35, volume = 0.90 },
-    uppercut_hit       = { sound = "cosmic_heavy_slash", pitch = 1.15, volume = 0.95 },
+    uppercut_launch    = { sound = "brawler_uppercut_whoosh", pitch = 1.00, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    uppercut_hit       = { sound = "brawler_heavy_hit",       pitch = 0.96, volume = 0.92, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Meteor Dive (KeyTop + KeyBottom + KeyRight)
-    meteor_leap        = { sound = "cosmic_light_slash", pitch = 1.30, volume = 0.85 },
-    meteor_slam        = { sound = "cosmic_sub_drop",    pitch = 0.68, volume = 1.00 },
+    meteor_leap        = { sound = "brawler_meteor_leap",     pitch = 0.98, volume = 0.85, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    meteor_slam        = { sound = "brawler_meteor_impact",   pitch = 0.90, volume = 0.98, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    meteor_hit         = { sound = "brawler_heavy_hit",       pitch = 0.88, volume = 0.96, pitch_jitter = 0.03, volume_jitter = 0.04 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
     if overrides ~= nil then
         for k, v in pairs(overrides) do
@@ -650,7 +654,7 @@ MOVE LIST:
                         on_hit        = function(owner, hit_player, proj)
                             AddGauntletHeat(owner.CurrentCharacter, 15.0)
                             ApplyHitForce(owner, hit_player, projDmg, isOverdrive and 0.40 or 0.34, projKb)
-                            PlaySkillSfx(owner, SFX.blast_hit, { pitch = isOverdrive and 1.15 or 1.35 })
+                            PlaySkillSfx(owner, SFX.blast_hit, { pitch = isOverdrive and 0.92 or 1.00 })
                             SpawnVFX(owner, {
                                 preset          = "Explosion",
                                 spawn_at_target = true,
@@ -723,6 +727,10 @@ MOVE LIST:
                 local hot = heat >= OVERDRIVE_THRESHOLD
 
                 ApplyHitForce(attacker, defender, dmg, skill.HitStun, GUARD_CRUSH_KNOCKBACK_PCT)
+                PlaySkillSfx(attacker, SFX.crush_hit, {
+                    pitch  = hot and 0.88 or 0.96,
+                    volume = hot and 0.98 or 0.90
+                })
                 SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.30 or 1.15, color = { 255, 165, 45 } })
                 SetHitstop(hot and 7 or 6)
                 TriggerScreenShake(hot and 12 or 10, 8, 10)
@@ -730,7 +738,7 @@ MOVE LIST:
             on_blockbreak = function(attacker, defender)
                 AddGauntletHeat(attacker.CurrentCharacter, 35.0)
                 ApplyHitForce(attacker, defender, GUARD_CRUSH_BREAK_DAMAGE, GUARD_CRUSH_BREAK_STUN, GUARD_CRUSH_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.crush_impact, { pitch = 0.65 })
+                PlaySkillSfx(attacker, SFX.crush_impact, { pitch = 0.85 })
                 SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.25, color = { 255, 120, 35 } })
                 SetHitstop(8)
                 TriggerScreenShake(14, 10, 14)
@@ -803,7 +811,7 @@ MOVE LIST:
                 local hot = heat >= OVERDRIVE_THRESHOLD
 
                 ApplyLaunchForce(attacker, defender, dmg, skill.HitStun, UPPERCUT_TARGET_LAUNCH_X, UPPERCUT_TARGET_LAUNCH_Y)
-                PlaySkillSfx(attacker, SFX.uppercut_hit)
+                PlaySkillSfx(attacker, SFX.uppercut_hit, { pitch = hot and 0.92 or 1.02 })
                 SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.30 or 1.15, color = { 255, 175, 50 } })
                 SetHitstop(hot and 7 or 6)
                 TriggerScreenShake(8, 12, 10)
@@ -890,6 +898,10 @@ MOVE LIST:
                 local hot = heat >= OVERDRIVE_THRESHOLD
 
                 ApplyHitForce(attacker, defender, dmg, skill.HitStun, METEOR_BREAK_KNOCKBACK_PCT)
+                PlaySkillSfx(attacker, SFX.meteor_hit, {
+                    pitch  = hot and 0.80 or 0.86,
+                    volume = hot and 1.00 or 0.94
+                })
                 SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.45 or 1.35, color = { 255, 145, 35 } })
                 SetHitstop(hot and 9 or 8)
                 TriggerImpactFrame(5, 1)
@@ -898,7 +910,7 @@ MOVE LIST:
             on_blockbreak = function(attacker, defender)
                 AddGauntletHeat(attacker.CurrentCharacter, 40.0)
                 ApplyHitForce(attacker, defender, METEOR_BREAK_DAMAGE, METEOR_BREAK_STUN, METEOR_BREAK_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.meteor_slam, { pitch = 0.60 })
+                PlaySkillSfx(attacker, SFX.meteor_slam, { pitch = 0.82 })
                 SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.40, color = { 255, 110, 30 } })
                 SetHitstop(10)
                 TriggerImpactFrame(6, 2)

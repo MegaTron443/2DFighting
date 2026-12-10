@@ -1,42 +1,45 @@
 local SFX = {
     -- Spear Poke (KeyRight)
-    poke_thrust        = { sound = "cosmic_light_slash", pitch = 1.45, volume = 0.70 },
-    poke_hit           = { sound = "cosmic_light_slash", pitch = 1.25, volume = 0.65 },
+    poke_thrust        = { sound = "lancer_spear_whoosh",    pitch = 1.02, volume = 0.80, pitch_jitter = 0.06, volume_jitter = 0.05 },
+    poke_hit           = { sound = "lancer_pierce_hit",      pitch = 1.02, volume = 0.78, pitch_jitter = 0.06, volume_jitter = 0.05 },
 
     -- Wind Vortex Slash (KeyBottom)
-    vortex_slash       = { sound = "cosmic_heavy_slash", pitch = 1.25, volume = 0.85 },
-    vortex_hit         = { sound = "cosmic_heavy_slash", pitch = 1.05, volume = 0.80 },
+    vortex_slash       = { sound = "wind_gale",              pitch = 0.98, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    vortex_hit         = { sound = "lancer_wind_hit",        pitch = 0.98, volume = 0.84, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Royal Deflect (KeyLeft)
-    deflect_stance     = { sound = "cosmic_light_slash", pitch = 1.60, volume = 0.55 },
-    deflect_reflect    = { sound = "prism_chime",        pitch = 1.45, volume = 0.90 },
-    deflect_counter    = { sound = "cosmic_heavy_slash", pitch = 1.35, volume = 0.95 },
+    deflect_stance     = { sound = "parry_stance",           pitch = 1.00, volume = 0.74, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    deflect_reflect    = { sound = "lancer_deflect_reflect", pitch = 1.02, volume = 0.90, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    deflect_counter    = { sound = "lancer_heavy_hit",       pitch = 0.96, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Gale Launcher (KeyTop)
-    gale_cast_heavy    = { sound = "cosmic_heavy_slash", pitch = 1.40, volume = 0.85 },
-    gale_cast_wind     = { sound = "cosmic_light_slash", pitch = 1.65, volume = 0.65 },
-    gale_hit           = { sound = "cosmic_heavy_slash", pitch = 1.20, volume = 0.85 },
+    gale_cast_heavy    = { sound = "blade_cleave",           pitch = 1.00, volume = 0.80, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    gale_cast_wind     = { sound = "lancer_tornado_rise",    pitch = 0.98, volume = 0.82, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    gale_hit           = { sound = "lancer_wind_hit",        pitch = 0.95, volume = 0.86, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Sky Crescent (KeyTop + KeyRight)
-    crescent_slash     = { sound = "cosmic_heavy_slash", pitch = 1.30, volume = 0.90 },
-    crescent_hit       = { sound = "cosmic_heavy_slash", pitch = 1.10, volume = 0.85 },
+    crescent_slash     = { sound = "blade_cleave",           pitch = 0.98, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    crescent_hit       = { sound = "lancer_heavy_hit",       pitch = 0.95, volume = 0.90, pitch_jitter = 0.04, volume_jitter = 0.05 },
 
     -- Tempest Shot (KeyTop + KeyBottom)
-    tempest_fire       = { sound = "cosmic_heavy_slash", pitch = 1.15, volume = 0.85 },
-    tempest_break      = { sound = "cosmic_sub_drop",    pitch = 1.10, volume = 0.90 },
+    tempest_fire       = { sound = "wind_gale",              pitch = 0.94, volume = 0.88, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    tempest_break      = { sound = "combat_block_break",     pitch = 0.96, volume = 0.92, pitch_jitter = 0.03, volume_jitter = 0.04 },
 
     -- Dragoon Dive (KeyTop + KeyBottom + KeyRight)
-    dragoon_leap       = { sound = "cosmic_light_slash", pitch = 1.35, volume = 0.80 },
-    dragoon_slam       = { sound = "cosmic_sub_drop",    pitch = 1.05, volume = 0.95 },
-    dragoon_vortex_dot = { sound = "cosmic_light_slash", pitch = 1.55, volume = 0.40 },
+    dragoon_leap       = { sound = "lancer_tornado_rise",    pitch = 1.02, volume = 0.82, pitch_jitter = 0.04, volume_jitter = 0.05 },
+    dragoon_slam       = { sound = "lancer_dragoon_slam",    pitch = 0.92, volume = 0.96, pitch_jitter = 0.06, volume_jitter = 0.06 },
+    dragoon_break      = { sound = "lancer_heavy_hit",       pitch = 0.88, volume = 0.96, pitch_jitter = 0.03, volume_jitter = 0.04 },
+    dragoon_vortex_dot = { sound = "lancer_vortex_tick",     pitch = 1.02, volume = 0.56, pitch_jitter = 0.07, volume_jitter = 0.05 },
 }
 
 local function PlaySkillSfx(player, entry, overrides)
     if entry == nil then return end
     local payload = {
-        sound  = entry.sound,
-        pitch  = entry.pitch  or 1.0,
-        volume = entry.volume or 0.85
+        sound         = entry.sound,
+        pitch         = entry.pitch         or 1.0,
+        volume        = entry.volume        or 0.85,
+        pitch_jitter  = entry.pitch_jitter  or 0.04,
+        volume_jitter = entry.volume_jitter or 0.05,
     }
     if overrides ~= nil then
         for k, v in pairs(overrides) do
@@ -1092,6 +1095,7 @@ MOVE LIST:
             end,
             on_blockbreak = function(attacker, defender)
                 ApplyHitForce(attacker, defender, 22, 0.85, 0.10)
+                PlaySkillSfx(attacker, SFX.dragoon_break)
             end
         }
     }
