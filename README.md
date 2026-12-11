@@ -184,3 +184,41 @@ dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-sound-test
 dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-token-tests     # 6 Lua <-> Tokens <-> AvaloniaXML IR tests
 dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-avalonia-tests  # 5 Avalonia Studio, gizmo & auto-save tests
 ```
+
+## Licensing
+
+This project uses a split-licensing model to keep the core engine, visual coding tools, and runtime open-source while protecting the game's original characters, content, identity, and commercial release on Steam.
+
+### 1. C# Engine, Tools, & Host Source Code — GNU GPL v3.0
+All C# source code, project files, Avalonia XAML UI definitions, and solution build configurations across the following directories are licensed under the **GNU General Public License v3.0 (GPLv3)** (see the `LICENSE` file for the full license text):
+
+* `2DFighting.Engine/` (Core 60Hz deterministic simulation, rollback networking, physics, audio, and rendering engine)
+* `2DFighting.Avalonia/` (2DFighting Character Studio editor)
+* `2DFighting.Tokens/` (Lua-to-IR lexer, parser, validator, and emitter)
+* `2DFighting.Tests/` (Automated test suites)
+* `2DFighting/*.cs` & `2DFighting/2DFighting.csproj` (C# host entry point)
+
+**Allowed:** Forking, modifying, studying, and distributing the C# source code.  
+**Required:** Any distributed fork or derivative of the C# codebase must remain open-source under GPLv3 with full source code made available.
+
+### 2. Lua Character Scripts (`2DFighting/Scripts`), Assets (`2DFighting/Assets`), & Branding — All Rights Reserved
+All game content outside of the C# source code listed above is proprietary and **All Rights Reserved (ARR)**, unless explicitly stated otherwise in `THIRD-PARTY-NOTICES.txt`. This includes:
+
+* **Gameplay & Character Scripts (`2DFighting/Scripts/`):** All `.lua` files, fighter movesets, state machines, frame data, AI logic, and stage/game definitions.
+* **Visual & Audio Assets (`2DFighting/Assets/`):** All character sprites, textures, `.fs` GLSL shaders, animations, UI graphics, fonts, music, and `.wav` sound effects.
+* **Trademarks & Identity:** The name **"2DFighting"**, original character names and designs (*Brawler, Chronos, GravitySamurai, Lancer, Phantom, ChromaticPriest, Titan, Vesper*), logos, icons, promotional materials, and original world/lore elements.
+
+#### Rules for Forks & Redistribution
+You may not copy, redistribute, sell, or bundle `2DFighting/Scripts/`, `2DFighting/Assets/`, or the game's name and branding in any fork or external release without explicit written permission. Anyone distributing a modified build of the C# engine or Character Studio must supply their own original scripts and assets and publish under a distinct name.
+
+*(Note: Players and modders are welcome to create and share original third-party mods for use with official copies of 2DFighting, provided those mods do not redistribute official `2DFighting/Scripts/` or `2DFighting/Assets/` files without permission.)*
+
+---
+
+## Contributing
+
+Contributions to the C# codebase (`2DFighting.Engine/`, `2DFighting.Avalonia/`, `2DFighting.Tokens/`, `2DFighting.Tests/`, and `2DFighting/*.cs`) are welcome via Pull Requests!
+
+By submitting a Pull Request to this repository, you agree that:
+1. Your contribution is licensed under the **GNU GPL v3.0**.
+2. You grant **[@MegaTron443](https://github.com/MegaTron443)** (and the copyright holder of **2DFighting**) a perpetual, worldwide, non-exclusive, royalty-free license to use, modify, and distribute your contribution in official commercial releases (including builds linked with proprietary SDKs such as Steamworks).
