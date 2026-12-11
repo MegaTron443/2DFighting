@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\2DFighting.Engine\2DFighting.Engine.csproj" />
+    <ProjectReference Include="..\2DFighting.Tests\2DFighting.Tests.csproj" />
+    <ProjectReference Include="..\2DFighting.Tokens\2DFighting.Tokens.csproj" />
   </ItemGroup>
 
   <ItemGroup>

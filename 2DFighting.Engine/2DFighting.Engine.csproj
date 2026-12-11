@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="2DFighting" />
+    <InternalsVisibleTo Include="2DFighting.Tests" />
   </ItemGroup>
 
 </Project>
