@@ -15,7 +15,9 @@
       "KeyTop": "KEY_T",
       "KeyRight": "KEY_H",
       "KeyLeft": "KEY_F",
-      "KeyBottom": "KEY_G"
+      "KeyBottom": "KEY_G",
+      "TagSwitch": "KEY_R",
+      "Assist": "KEY_Y"
     },
     "P2": {
       "Left": "KEY_LEFT",
@@ -25,11 +27,14 @@
       "KeyTop": "KEY_I",
       "KeyRight": "KEY_L",
       "KeyLeft": "KEY_J",
-      "KeyBottom": "KEY_K"
+      "KeyBottom": "KEY_K",
+      "TagSwitch": "KEY_U",
+      "Assist": "KEY_O"
     }
   },
   "Sound": {
     "Volume": 100
   },
-  "AIDifficulty": "Hard"
+  "AIDifficulty": "Hard",
+  "steam_id": 0
 }

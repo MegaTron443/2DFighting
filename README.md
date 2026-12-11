@@ -1,6 +1,6 @@
-# 2DFighting [WIP]
+# 2DFighting
 
-A feature-rich **C#** and **Lua** 2D arena fighting game featuring custom GLSL shaders, Steam multiplayer & Workshop support, an adaptive tactical AI system, and genetic algorithm character balancing.
+A deterministic 60Hz 2D arena fighting game built with **C# (.NET 10)**, **Raylib-cs**, **MoonSharp (Lua 2.0.0)**, and **Steamworks.NET**, featuring **1v1 & 2v2 Tag-Team combat**, **rollback netcode**, **Steam Workshop mod sync**, **66 custom GLSL shaders**, **adaptive tactical AI**, and **genetic algorithm auto-balancing**.
 
 ---
 
@@ -13,38 +13,81 @@ A feature-rich **C#** and **Lua** 2D arena fighting game featuring custom GLSL s
 
 ### Character Select & Roster
 <div align="center">
-<img src="docs/media/character-select.gif" alt="Character Select Screen" width="800" />
+  <img src="docs/media/character-select.gif" alt="Character Select Screen" width="800" />
 </div>
-
-## Playable Roster
-
-Characters are driven by modular skeletal/part-based sprites (`Assets/Characters/`) and fully scripted movesets in Lua (`Scripts/characters/`):
-
-| Character | Script | Signature Visuals / Shaders |
-| :--- | :--- | :--- |
-| **Gravity** | `gravity.lua` | Dual-sword wielder with custom `gravity_ink.fs` shader effects |
-| **Lancer** | `lancer.lua` | Agile spearman featuring cape physics and `lancer_wind.fs` wind VFX |
-| **Priest** | `priest.lua` | Staff-wielding caster powered by `priest_water.fs` & `rainbow_water.fs` shaders |
 
 ---
 
-## Key Features
+## Playable Roster
 
-### Combat, Physics & Rendering
-* **Deterministic Simulation:** Built on deterministic RNG (`DeterministicRng.cs`), dedicated hit/hurtbox combat resolution (`CombatResolver.cs`), and custom physics (`PhysicsEngine.cs`).
-* **Custom Shader & VFX Pipeline:** Includes fragment shaders (`.fs`) for elemental projectiles, abyss tentacles, wind tornadoes/vortices, cosmic blasts, and screen-space post-processing (`PostFXManager.cs`, `ShaderManager.cs`, `VFXManager.cs`).
-* **Dynamic Camera & Audio:** Smooth camera tracking with impact screen shake (`CameraManager.cs`, `CameraShake.cs`), multi-bus audio mixing (`AudioBusMixer.cs`), and procedural sound generation (`ProceduralSoundBank.cs`).
+All 8 base fighters combine modular part-based sprite rigs (`2DFighting/Assets/Characters/<id>/`), custom GLSL fragment shaders, per-character sound banks, and full movesets scripted in Lua (`2DFighting/Scripts/characters/`):
 
-### Adaptive AI & Automated Balancing
-* **Tactical AI Opponent:** Multi-layered AI (`PlayerAI.cs`) featuring state evaluation (`AIStateEvaluator.cs`), macro tactical modeling (`MacroTacticalModel.cs`), live player adaptation (`AIAdaptation.cs`), and dynamic Lua move parsing (`LuaMoveTranslator.cs`).
-* **Genetic Balance Trainer:** Built-in evolutionary training framework (`GeneticBalanceTrainer.cs`, `CharacterBalanceModels.cs`) to simulate matchups and tune character balance parameters.
+| Fighter | Lua Script | Archetype & Mechanics | Signature Shaders |
+| :--- | :--- | :--- | :--- |
+| **Brawler** | `brawler.lua` | Rushdown boxer with overdrive aura, parries, guard crush, and meteor dive impacts | `brawler_overdrive`, `brawler_punch_burst`, `brawler_parry_shield`, `brawler_meteor_impact` |
+| **Chronos** | `chronos.lua` | Temporal rapier duelist with a 4-state Overclock/Tired system, time-stop riposte, delayed echo strikes, and Rift Rewind recall | `chronos_armor`, `chronos_stasis_wave`, `chronos_delayed_converge`, `chronos_rift` |
+| **GravitySamurai** | `gravity.lua` | Dual-stance swordsman with gravity wells, counters, crescent waves, and execution collapses | `gravity_ink`, `gravity_singularity_orb`, `gravity_collapse_burst`, `gravity_meteor_anchor` |
+| **Lancer** | `lancer.lua` | Aerial spearman with wind vortices, deflect barriers, tornadoes, and dragoon dives | `lancer_wind`, `wind_vortex`, `wind_tornado`, `lancer_deflect_barrier` |
+| **Phantom** | `phantom.lua` | High-mobility blood/shadow assassin with chakrams, blink rifts, kunai fans, and eclipse bursts | `phantom_blood`, `cosmic_slash`, `phantom_blink_rift`, `blood_eclipse_orb` |
+| **ChromaticPriest** | `priest.lua` | Color-shifting water/spectral caster with healing pulses, sunburn fireballs, abyssal tentacles, violet warp, and Lux Aeterna beam | `priest_water`, `rainbow_water`, `abyss_tentacle`, `priest_sunburn_nova` |
+| **Titan** | `titan.lua` | Heavy grappler/bruiser with vacuum clap, boulder toss, aegis barrier, juggernaut tackle, and cataclysm slams | `cobalt_titan`, `titan_aegis_barrier`, `titan_cataclysm_crater`, `ground_shockwave` |
+| **Vesper** | `vesper.lua` | Cyber-archer zoner with ricochet arrows, deployable pylon stakes, tether snares, recoil vault, and Grand Orrery beam | `vesper_cyber`, `vesper_pylon`, `vesper_ricochet`, `vesper_orrery_beam` |
 
-### Online Multiplayer & Steam Integration
-* **Netcode & Lobbies:** Snapshot-based online matches (`OnlineMatchSession.cs`, `SimulationSnapshot.cs`) over Steam networking (`SteamNetTransport.cs`, `SteamLobbyManager.cs`).
-* **Community & Progression:** Integrated Steam Rich Presence (`SteamRichPresence.cs`), Steam Workshop mod support (`SteamWorkshopManager.cs`, `ModManager.cs`), and local/Steam leaderboards (`LeaderboardDatabase.cs`, `SteamLeaderboardSync.cs`).
+---
 
-### Lua Modding API
-* Create custom fighters, projectiles, and skills without recompiling C# code. See [`LUA_API.md`](LUA_API.md) for full documentation on bindings, hooks, and character scripting.
+## Game Modes
+
+* **Local:** `Local 1v1`, `Local 2v2` (Tag Versus), and `VS AI`
+* **Online (Steam):** `Online 1v1` and `Online 2v2` with queue filters (`Vanilla`, `Vanilla + Mods`, `Mods Only`), automatic Steam Workshop mod download/hash verification, and Season 1 Leaderboards
+* **Training & Dev Lab:** `AI vs AI` (10x turbo simulation), `GA Auto-Balance` (multi-generation headless roster evolution), and live Lua mod reload
+
+---
+
+## Key Features & Engineering
+
+### Combat, Tag-Team & Deterministic Simulation
+* Fixed **60Hz** simulation loop (`Timer`, `PhysicsEngine`, `CombatResolver`, `MatchManager`, `ProjectileManager`) wired through dependency-injected **`EngineServices`** so online rollback, UI, and headless AI/GA workers run in isolated simulation contexts.
+* **2v2 Tag-Team combat** supporting active fighter swapping (`TagSwitch`), recoverable bench health, forced incoming tag-in on KO, and off-screen `Assist` calls with independent cooldown tracking and HUD team badges (`CombatHud`).
+* Cross-platform **PCG32** `DeterministicRng` shared across physics, combat, projectiles, and MoonSharp's `math.random`.
+
+### Custom Shaders & Modular VFX
+* **66 custom GLSL `.fs` shaders** (`ShaderManager`, `PostFXManager`) driving character rim/material overlays, elemental projectiles, time-stop waves, abyssal tentacles, wind tornadoes, and screen-space post-processing.
+* Layered skeletal/part sprite rendering with velocity afterimages (`CharacterRenderer`, `AfterimageSystem`), smooth tracking camera with impact shake (`CameraManager`, `CameraShake`), and a Strategy + Preset Registry VFX system (`VFXManager`, `Engines/VFX/VFXTypes.cs`, `VFXRenderers.cs`).
+
+### Baked Audio Pipeline
+* **`BakedSoundBank`** loads **119 base SFX keys** (**357 mono 16-bit 44.1kHz WAVs**, 3 variants per key) from `2DFighting/Assets/Sounds/SFX/`. *(The original `ProceduralSoundBank.cs` synthesizer was archived after baking the WAVs.)*
+* Routed through `SoundHandler`, `AudioBusMixer`, `NativeAudio`, and `Character_Sounds` with pitch/volume jitter, hit-driven world ducking, and fallback sound handling.
+
+### Rollback Netcode & Steamworks Integration
+* **Rollback & Snapshots:** `OnlineMatchSession` and `SimulationSnapshot` capture, hash, and restore full match state (both team slots, recoverable HP, assist entities, active projectiles, key edges, telemetry, and PCG32 `RngState`), driven by compact `NetInput` bitmasks (`TagSwitch` and `Assist` included).
+* **Steam Multiplayer & Workshop:** `SteamManager`, `SteamNetTransport`, `SteamLobbyManager` (dual-character handshake for 2v2 queues), `SteamWorkshopManager` (`ISteamUGC` auto-subscribe/download/progress tracking), `SteamRichPresence`, and `SteamLeaderboardSync`.
+
+### Hardened Lua Modding
+* **Sandboxed MoonSharp 2.0.0 runtime** (`LuaEngine`, `CharacterLoader`, `ModManager`): strict `CoreModules` whitelist (`OS`/`IO`/`Debug`/`Dynamic` excluded), `InvalidScriptLoader`, per-call instruction cap against infinite loops, and path traversal checks.
+* Shared Lua prelude forwarding `Clamp`, `Lerp`, `SmoothStep`, `LerpPart`, `FacingDir`, and `PlaySkillSfx`, paired with standardized `(player, target, ...)` callback signatures.
+* Full scripting documentation in [`LUA_API.md`](LUA_API.md) and quick-reference rules/pitfalls in [`ForAgents.md`](ForAgents.md).
+
+### Adaptive AI & Genetic Auto-Balance
+* **Tactical AI (`PlayerRelated/AIRelated/`):** Multi-layered combat bot (`PlayerAI`, `AIStateEvaluator`, `MacroTacticalModel`, `AIAdaptation`, `AIInputExecutor`, `AITacticalExecutor`, `LuaMoveTranslator`) that parses Lua movesets dynamically and adapts to opponent habits.
+* **Genetic Balance Trainer (`Engines/Balance/`):** `GeneticBalanceTrainer` and `CharacterBalanceModels` run headless multi-generation simulations to tune fighter balance parameters without GPU/audio overhead.
+
+---
+
+## Default Controls (`2DFighting/config.json`)
+
+| Action | Player 1 | Player 2 |
+| :--- | :--- | :--- |
+| Move Left / Right | `A` / `D` | `Left` / `Right` |
+| Jump / Crouch | `W` / `S` | `Up` / `Down` |
+| Skill Top (`KeyTop`) | `T` | `I` |
+| Skill Left (`KeyLeft`) | `F` | `J` |
+| Skill Bottom (`KeyBottom`) | `G` | `K` |
+| Skill Right (`KeyRight`) | `H` | `L` |
+| Tag Switch (`TagSwitch`) | `R` | `U` |
+| Quick Assist (`Assist`) | `Y` | `O` |
+
+* **Pause Menu:** `=` (`KEY_EQUAL`) — local modes only
+* **Hitbox / Hurtbox Debug Overlay:** `CapsLock`
 
 ---
 
@@ -52,46 +95,66 @@ Characters are driven by modular skeletal/part-based sprites (`Assets/Characters
 
 ```text
 2DFighting/
-├── 2DFighting.slnx                 # Solution file
-├── LUA_API.md                      # Complete Lua scripting & modding reference
+├── 2DFighting.slnx                         # Solution file
+├── LUA_API.md                              # Complete Lua modding & API reference
+├── ForAgents.md                            # Quick-reference Lua rules & rollback gotchas
+├── docs/media/                             # Showcase GIFs for README
 └── 2DFighting/
-    ├── Program.cs                  # Entry point
-    ├── 2DFighting.csproj           # Project configuration
-    ├── config.json                 # Runtime configuration
-    ├── steam_appid.txt             # Steamworks App ID
+    ├── Program.cs                          # Entry point & headless test CLI flags
+    ├── 2DFighting.csproj                   # .NET 10 configuration & NuGet references
+    ├── config.json                         # Display, controls, audio & AI difficulty config
+    ├── steam_appid.txt                     # Steamworks App ID
     ├── Assets/
-    │   ├── Characters/             # Layered character sprite parts (gravity, lancer, priest)
-    │   ├── Shaders/                # Custom GLSL fragment shaders (.fs)
-    │   └── Sounds/                 # Audio assets
-    ├── Characters/                 # Character loading, animation, rendering, afterimages & skills
+    │   ├── Characters/                     # Sprite parts for all 8 base fighters
+    │   ├── Shaders/                        # 66 GLSL fragment shaders (.fs)
+    │   └── Sounds/SFX/                     # 357 baked 44.1kHz mono WAVs (119 base keys)
+    ├── Characters/                         # Loader, animations, renderer, afterimages & sound banks
     ├── Engines/
-    │   ├── Audio/                  # Audio bus mixer & procedural sound bank
-    │   ├── Balance/                # Genetic algorithm balance trainer
-    │   ├── Camera/                 # Camera controller & screen shake
-    │   ├── GUIHelpers/             # Menus, paginated roster, combat HUD & leaderboards
-    │   ├── Networking/             # Steamworks lobbies, P2P transport, snapshots & Workshop
-    │   ├── Scene/                  # Multi-layer scenes & platforms
-    │   ├── Shaders/                # Built-in shader definitions
-    │   ├── Simulation/             # Deterministic RNG, match manager, combat & projectiles
-    │   └── Stats/                  # Leaderboard models & database
-    ├── PlayerRelated/
-    │   └── AIRelated/              # Tactical AI, adaptation & Lua move translator
-    └── Scripts/
-        ├── Projectile.cs           # Scriptable projectile behavior
-        └── characters/             # Lua character definitions (playable fighters + WIP prototypes)
+    │   ├── Audio/                          # AudioBusMixer, BakedSoundBank, NativeAudio
+    │   ├── Balance/                        # GeneticBalanceTrainer & balance genome models
+    │   ├── Camera/                         # CameraManager & impact screen shake
+    │   ├── GUIHelpers/Screens/             # MainMenu, CharacterSelect, PlayingHud, Settings, GameOver
+    │   ├── Networking/                     # Rollback snapshots, Steamworks lobbies, transport & Workshop
+    │   ├── Scene/                          # Multi-layer arena scenes & platforms
+    │   ├── Shaders/                        # Built-in shader definitions & uniform helpers
+    │   ├── Simulation/                     # DeterministicRng (PCG32), MatchManager, CombatResolver, Projectiles
+    │   ├── Stats/                          # Match telemetry, SQLite/local & Steam leaderboards
+    │   └── VFX/                            # Modular VFX types & strategy renderers
+    ├── PlayerRelated/AIRelated/            # Tactical AI, adaptation & Lua move translator
+    ├── Scripts/
+    │   ├── Projectile.cs                   # Scriptable projectile factory & trajectories
+    │   └── characters/                     # 8 Lua fighter definitions
+    └── Tests/                              # Headless Online, GA & SoundBank test suites
 ```
+
+---
+
 ## Getting Started
+
 ### Prerequisites
-- .NET SDK (matching the target framework in 2DFighting.csproj)
-- Steam client running in the background (required for Steamworks lobby, networking, and Workshop initialization via steam_appid.txt)
-- Raylib, MoonSharp libs.
+* [.NET 10 SDK](https://dotnet.microsoft.com/download)
+* Steam client running in the background (required for Steamworks lobbies, P2P networking, and Workshop integration via `2DFighting/steam_appid.txt`)
+* NuGet dependencies (`Raylib-cs 4.2.0`, `MoonSharp 2.0.0`, `Steamworks.NET.AnyCPU 2026.165.3`) are restored automatically on build.
+
 ### Build & Run
-**Clone the repository:**
-```
+```bash
 git clone https://github.com/megatron443/2dfighting.git
 cd 2dfighting
-```
-**Run the game:**
-```
 dotnet run --project 2DFighting/2DFighting.csproj
+```
+
+---
+
+## Automated Tests
+
+The binary includes built-in headless CLI test runners covering rollback netcode, Lua determinism, genetic balancing, and the baked audio pipeline (24 tests total):
+
+```bash
+# Run all test suites (Online + GA + Sound)
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-all-tests
+
+# Or run individual suites:
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-online-tests  # 7 rollback, disconnect & Lua determinism tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-ga-tests      # 7 genetic balance & headless eval tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-sound-tests   # 10 baked WAV, ABI & SoundHandler tests
 ```
