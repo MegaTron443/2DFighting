@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:TwoDFighting.Avalonia.Views"
+        x:Class="TwoDFighting.Avalonia.Views.MainWindow"
+        Title="2DFighting Character Studio"
+        Width="1360"
+        Height="860"
+        MinWidth="1040"
+        MinHeight="680"
+        Background="#11151E">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveNowCommand}" />
+  </Window.KeyBindings>
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="10">
+    <!-- Top Workspace Bar -->
+    <Border Grid.Row="0" Classes="StudioCard" Padding="10,7" Margin="0,0,0,8">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="Studio" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,4,0" />
+          <TextBlock Text="Mod:" Classes="FieldLabel" />
+          <TextBox x:Name="ModNameBox" Text="{Binding ModName}" Width="105" />
+          <TextBlock Text="ID:" Classes="FieldLabel" Margin="4,0,0,0" />
+          <TextBox Text="{Binding FighterId}" Width="105" />
+          <CheckBox Content="Auto" IsChecked="{Binding AutoSaveEnabled}" ToolTip.Tip="Auto-save to Mods/&lt;ModName&gt;" Margin="4,0,0,0" />
+          <Button Content="Save" Classes="Accent" Padding="10,5" Command="{Binding SaveNowCommand}" ToolTip.Tip="Save now (Ctrl+S)" />
+          <Button Content="Undo" Classes="ToolbarBtn" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTooltip}" />
+          <Button Content="Redo" Classes="ToolbarBtn" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding RedoTooltip}" />
+          <Button Content="Export .zip" Classes="ToolbarBtn" Command="{Binding ExportZipCommand}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <ComboBox ItemsSource="{Binding VanillaOptions}"
+                    DisplayMemberBinding="{Binding DisplayName}"
+                    SelectedItem="{Binding SelectedVanillaOption}"
+                    MinWidth="145" />
+          <Button Content="Load" Classes="ToolbarBtn" Command="{Binding LoadSelectedVanillaCommand}" />
+          <Button Content="New" Classes="ToolbarBtn" Command="{Binding NewStarterCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main 3-Pane Studio Workspace -->
+    <Grid Grid.Row="1" ColumnDefinitions="310,6,*,6,440">
+      <views:CharacterInspectorPanel Grid.Column="0" />
+      <GridSplitter Grid.Column="1" Background="#252C3B" ResizeDirection="Columns" />
+      <views:SkillPreviewPanel Grid.Column="2" />
+      <GridSplitter Grid.Column="3" Background="#252C3B" ResizeDirection="Columns" />
+      <views:VisualCodingPanel Grid.Column="4" />
+    </Grid>
+
+    <!-- Bottom Status Bar -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="2,6,2,0">
+      <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="12" Foreground="#4ADE80" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Text="{Binding ValidationError}" FontSize="12" Foreground="#F87171" VerticalAlignment="Center" />
+    </Grid>
+  </Grid>
+</Window>

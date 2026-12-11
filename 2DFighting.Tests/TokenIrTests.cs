@@ -19,6 +19,7 @@ public static class TokenIrTests
             ("All8RealFighters_LuaToTokensToAxmlToLua_RoundTripAndHeadlessParity", Test3_AllRealFightersRoundTripAndParity),
             ("Determinism_KeyOrderIndependence_AcrossLuaAndAvaloniaXml", Test4_DeterminismKeyOrderIndependence),
             ("RawLuaBlockEscapeHatch_PreservesVerbatimSourceAndLineRange", Test5_RawLuaBlockEscapeHatch),
+            ("BlockMarkersIdPreservation_And_ConnectionRules", Test6_BlockMarkersAndConnectionRules),
         };
 
         int failed = 0;
@@ -632,6 +633,79 @@ public static class TokenIrTests
         return (errors.Count == 0,
             errors.Count == 0
                 ? $"RawLuaBlock preserved repeat..until (lines {repeatRaw?.StartLine}..{repeatRaw?.EndLine}) through AXML round-trip and executed in MoonSharp."
+                : string.Join(" | ", errors));
+    }
+
+    private static (bool Passed, string Details) Test6_BlockMarkersAndConnectionRules()
+    {
+        var errors = new List<string>();
+        var translator = new CharacterIrTranslator();
+
+        var ir = new CharacterIr
+        {
+            Name = "MarkerHero",
+            Description = "Checks START/END markers and ID preservation",
+            Skills = new Dictionary<string, SkillIr>
+            {
+                ["slash"] = new SkillIr
+                {
+                    Name = "slash",
+                    InputTrigger = "Keys.KeyRight",
+                    Animation = "idle",
+                    IsCustomLogic = true,
+                    OnCustomLogic = new List<ActionBlock>
+                    {
+                        new OnFrameEqualsBlock
+                        {
+                            Id = "blk_frame_gate",
+                            Frame = 3,
+                            Body = new List<ActionBlock>
+                            {
+                                new SetHitstopBlock { Id = "blk_hitstop_3", Frames = "4" },
+                                new TeleportCleanBlock { Id = "blk_tp_clean", Target = "player", X = "500", Y = "420", ZeroVelocity = true }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        string lua1 = translator.IrToLua(ir);
+        string axml1 = translator.IrToAvaloniaXml(ir);
+
+        FailIf(errors, !lua1.Contains("-- START ID:blk_frame_gate VisualBlock:OnFrameEquals", StringComparison.Ordinal), "Lua missing START marker for blk_frame_gate.");
+        FailIf(errors, !lua1.Contains("-- END ID:blk_frame_gate VisualBlock:OnFrameEquals", StringComparison.Ordinal), "Lua missing END marker for blk_frame_gate.");
+        FailIf(errors, !lua1.Contains("-- START ID:blk_tp_clean VisualBlock:TeleportClean", StringComparison.Ordinal), "Lua missing START marker for blk_tp_clean.");
+        FailIf(errors, !lua1.Contains("-- END ID:blk_tp_clean VisualBlock:TeleportClean", StringComparison.Ordinal), "Lua missing END marker for blk_tp_clean.");
+
+        FailIf(errors, !axml1.Contains("<!-- START ID:blk_frame_gate VisualBlock:OnFrameEquals -->", StringComparison.Ordinal), "AXML missing START XML comment.");
+        FailIf(errors, !axml1.Contains("<!-- END ID:blk_tp_clean VisualBlock:TeleportClean -->", StringComparison.Ordinal), "AXML missing END XML comment.");
+        FailIf(errors, !axml1.Contains("Id=\"blk_tp_clean\"", StringComparison.Ordinal), "AXML missing Id attribute on TeleportClean.");
+
+        CharacterIr fromLua = translator.LuaToIr(lua1);
+        CharacterIr fromAxml = translator.AvaloniaXmlToIr(axml1);
+
+        FailIf(errors, fromLua.Skills["slash"].OnCustomLogic[0].Id != "blk_frame_gate", "LuaToIr did not preserve outer block Id.");
+        var eqLua = (OnFrameEqualsBlock)fromLua.Skills["slash"].OnCustomLogic[0];
+        FailIf(errors, eqLua.Body[0].Id != "blk_hitstop_3", "LuaToIr did not preserve nested SetHitstop Id.");
+        FailIf(errors, eqLua.Body[1].Id != "blk_tp_clean", "LuaToIr did not preserve nested TeleportClean Id.");
+
+        var eqAxml = (OnFrameEqualsBlock)fromAxml.Skills["slash"].OnCustomLogic[0];
+        FailIf(errors, eqAxml.Id != "blk_frame_gate" || eqAxml.Body[1].Id != "blk_tp_clean", "AvaloniaXmlToIr did not preserve block Ids.");
+
+        // Connection rules check
+        FailIf(errors, BlockConnectionRules.CanConnect(CallbackContext.OnHit, null, BlockType.OnFrameEquals).Allowed,
+            "OnFrameEquals must be rejected inside OnHit.");
+        FailIf(errors, BlockConnectionRules.CanConnect(CallbackContext.OnCustomLogic, BlockType.OnFrameEquals, BlockType.OnFrameEquals).Allowed,
+            "Nested OnFrameEquals inside OnFrameEquals must be rejected.");
+        FailIf(errors, BlockConnectionRules.CanConnect(CallbackContext.OnCustomLogic, BlockType.SpawnProjectile, BlockType.ApplyHitForce, "Trajectory").Allowed,
+            "ApplyHitForce must be rejected inside ProjectileTrajectory.");
+        FailIf(errors, !BlockConnectionRules.CanConnect(CallbackContext.OnCustomLogic, BlockType.SpawnProjectile, BlockType.ApplyHitForce, "OnHit").Allowed,
+            "ApplyHitForce should be allowed inside ProjectileOnHit.");
+
+        return (errors.Count == 0,
+            errors.Count == 0
+                ? "Verified Lua/AXML START/END markers, custom Id preservation, and BlockConnectionRules."
                 : string.Join(" | ", errors));
     }
 }

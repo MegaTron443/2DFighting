@@ -5,6 +5,7 @@ namespace TwoDFighting.Tokens;
 
 public abstract class ActionBlock
 {
+    public string Id { get; set; } = string.Empty;
     public abstract BlockType Type { get; }
 }
 

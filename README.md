@@ -119,14 +119,22 @@ All 8 base fighters combine modular part-based sprite rigs (`2DFighting/Assets/C
 │   └── Scripts/Projectile.cs               # Scriptable projectile factory & trajectories
 ├── 2DFighting.Tokens/                      # Bidirectional Character IR library (Lua <-> Tokens <-> AXML)
 │   ├── 2DFighting.Tokens.csproj
-│   ├── Models/                             # BlockType enum, typed ActionBlocks & CharacterIr graph
-│   ├── Lexing/                             # Positioned Lua 5.2 lexer
+│   ├── Models/                             # BlockType enum, typed ActionBlocks (with Id) & CharacterIr graph
+│   ├── Validation/                         # BlockConnectionRules (tree guards) & BlockIdAssigner
+│   ├── Lexing/                             # Positioned Lua 5.2 lexer & START/END marker capture
 │   ├── Parsing/                            # Recursive Lua-to-IR parser
-│   ├── Emission/                           # Deterministic IR-to-Lua emitter
-│   ├── AvaloniaXml/                        # Deterministic AXML serializer & deserializer
+│   ├── Emission/                           # Deterministic IR-to-Lua emitter with VisualBlock markers
+│   ├── AvaloniaXml/                        # Deterministic AXML serializer & deserializer with block markers
 │   └── CharacterIrTranslator.cs            # High-level translation & canonical hash facade
-├── 2DFighting.Tests/                       # Headless test library (Online, GA, Sound, Tokens)
+├── 2DFighting.Avalonia/                    # Avalonia 11 Character Studio (Skill Preview, Gizmos & Block Editor)
+│   ├── 2DFighting.Avalonia.csproj
+│   ├── Services/                           # ModWorkspaceService (Mods/<ModName> auto-save/.zip) & SkillPreviewEvaluator
+│   ├── ViewModels/                         # CharacterEditorViewModel & Scratch-style VisualBlockNodeViewModel
+│   ├── Controls/                           # SkillPreviewCanvas (interactive drag gizmos) & VisualBlockView
+│   └── Views/                              # MainWindow.axaml
+├── 2DFighting.Tests/                       # Headless test library (Online, GA, Sound, Tokens, Avalonia)
 │   ├── 2DFighting.Tests.csproj
+│   ├── AvaloniaUiTests.cs
 │   ├── GeneticBalanceTests.cs
 │   ├── OnlineMatchTests.cs
 │   ├── SoundBankTests.cs
@@ -163,15 +171,16 @@ dotnet run --project 2DFighting/2DFighting.csproj
 
 ## Automated Tests
 
-The binary includes built-in headless CLI test runners in `2DFighting.Tests` covering rollback netcode, Lua determinism, genetic balancing, the baked audio pipeline, and bidirectional Token IR translation (29 tests total):
+The binary includes built-in headless CLI test runners in `2DFighting.Tests` covering rollback netcode, Lua determinism, genetic balancing, the baked audio pipeline, bidirectional Token IR translation, and the Avalonia Character Studio (35 tests total):
 
 ```bash
-# Run all test suites (Online + GA + Sound + Tokens)
+# Run all test suites (Online + GA + Sound + Tokens + Avalonia)
 dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-all-tests
 
 # Or run individual suites:
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-online-tests  # 7 rollback, disconnect & Lua determinism tests
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-ga-tests      # 7 genetic balance & headless eval tests
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-sound-tests   # 10 baked WAV, ABI & SoundHandler tests
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-token-tests   # 5 Lua <-> Tokens <-> AvaloniaXML IR tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-online-tests    # 7 rollback, disconnect & Lua determinism tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-ga-tests        # 7 genetic balance & headless eval tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-sound-tests     # 10 baked WAV, ABI & SoundHandler tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-token-tests     # 6 Lua <-> Tokens <-> AvaloniaXML IR tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-avalonia-tests  # 5 Avalonia Studio, gizmo & auto-save tests
 ```

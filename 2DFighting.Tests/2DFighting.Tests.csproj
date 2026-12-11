@@ -9,6 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="11.2.5" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\2DFighting.Avalonia\2DFighting.Avalonia.csproj" />
     <ProjectReference Include="..\2DFighting.Engine\2DFighting.Engine.csproj" />
     <ProjectReference Include="..\2DFighting.Tokens\2DFighting.Tokens.csproj" />
   </ItemGroup>

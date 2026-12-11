@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="2DFighting.Engine/2DFighting.Engine.csproj" />
   <Project Path="2DFighting.Tokens/2DFighting.Tokens.csproj" />
+  <Project Path="2DFighting.Avalonia/2DFighting.Avalonia.csproj" />
   <Project Path="2DFighting.Tests/2DFighting.Tests.csproj" />
   <Project Path="2DFighting/2DFighting.csproj" />
 </Solution>

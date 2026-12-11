@@ -22,6 +22,12 @@ public readonly record struct LuaToken(
     int StartOffset,
     int EndOffset);
 
+public readonly record struct LuaBlockMarker(
+    int TokenIndex,
+    bool IsStart,
+    string Id,
+    string VisualBlockType);
+
 public sealed class LuaLexer
 {
     private static readonly HashSet<string> Keywords = new(StringComparer.Ordinal)
@@ -36,6 +42,7 @@ public sealed class LuaLexer
     private int _line = 1;
 
     public string Source => _src;
+    public List<LuaBlockMarker> Markers { get; } = new();
 
     public LuaLexer(string source)
     {
@@ -58,7 +65,7 @@ public sealed class LuaLexer
 
             if (c == '-' && Peek(1) == '-')
             {
-                SkipComment();
+                SkipComment(tokens.Count);
                 continue;
             }
 
@@ -138,7 +145,7 @@ public sealed class LuaLexer
         return i < _src.Length && _src[i] == '[' ? eq : -1;
     }
 
-    private void SkipComment()
+    private void SkipComment(int currentTokenIndex)
     {
         Advance(); // -
         Advance(); // -
@@ -150,9 +157,41 @@ public sealed class LuaLexer
             return;
         }
 
+        int lineStart = _pos;
         while (_pos < _src.Length && _src[_pos] != '\n')
         {
             Advance();
+        }
+
+        string commentText = _src.Substring(lineStart, _pos - lineStart).Trim();
+        TryRecordMarker(commentText, currentTokenIndex);
+    }
+
+    private void TryRecordMarker(string commentText, int tokenIndex)
+    {
+        bool isStart;
+        string rest;
+        if (commentText.StartsWith("START ID:", StringComparison.Ordinal))
+        {
+            isStart = true;
+            rest = commentText.Substring("START ID:".Length);
+        }
+        else if (commentText.StartsWith("END ID:", StringComparison.Ordinal))
+        {
+            isStart = false;
+            rest = commentText.Substring("END ID:".Length);
+        }
+        else
+        {
+            return;
+        }
+
+        int vbIdx = rest.IndexOf("VisualBlock:", StringComparison.Ordinal);
+        string id = vbIdx >= 0 ? rest.Substring(0, vbIdx).Trim() : rest.Trim();
+        string vbType = vbIdx >= 0 ? rest.Substring(vbIdx + "VisualBlock:".Length).Trim() : string.Empty;
+        if (id.Length > 0)
+        {
+            Markers.Add(new LuaBlockMarker(tokenIndex, isStart, id, vbType));
         }
     }
 

@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TwoDFighting.Avalonia.ViewModels"
+             xmlns:local="using:TwoDFighting.Avalonia.Controls"
+             x:Class="TwoDFighting.Avalonia.Controls.VisualBlockView">
+  <Border CornerRadius="6"
+          Margin="0,3,0,3"
+          Padding="0"
+          BorderThickness="1.5"
+          Background="#222836"
+          BorderBrush="{Binding SelectionBorderColor}">
+
+    <Grid ColumnDefinitions="8,*">
+      <!-- Category Color Strip -->
+      <Border Grid.Column="0"
+              CornerRadius="5,0,0,5"
+              Background="{Binding CategoryColor}" />
+
+      <StackPanel Grid.Column="1" Margin="8,6" Spacing="6">
+        <!-- Header Bar -->
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="{Binding HeaderTitle}"
+                  Click="OnSelectBlockClick"
+                  ToolTip.Tip="{Binding BlockId}"
+                  Padding="8,2"
+                  FontSize="12"
+                  FontWeight="Bold"
+                  Background="#2D3648"
+                  Foreground="#FFFFFF" />
+          <TextBlock Text="{Binding SummaryText}"
+                     FontSize="11"
+                     Foreground="#CBD5E1"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Typed Editable Fields -->
+        <ItemsControl ItemsSource="{Binding Fields}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,10,2">
+                <TextBlock Text="{Binding Label}"
+                           FontSize="11"
+                           Foreground="#94A3B8"
+                           VerticalAlignment="Center" />
+                <TextBox Text="{Binding Value}"
+                         MinWidth="62"
+                         MaxWidth="240"
+                         FontSize="11"
+                         Padding="5,2"
+                         GotFocus="OnFieldGotFocus"
+                         ToolTip.Tip="{Binding Hint}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Primary Nested Blocks (Then / Body / Trajectory) -->
+        <Border IsVisible="{Binding HasPrimaryChildren}"
+                BorderBrush="#334155"
+                BorderThickness="2,0,0,0"
+                Padding="8,2,0,2"
+                Margin="4,2,0,0">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{Binding PrimarySlotLabel}"
+                       FontSize="10"
+                       FontWeight="SemiBold"
+                       Foreground="#FBBF24" />
+            <ItemsControl ItemsSource="{Binding Children}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <local:VisualBlockView DataContext="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- Secondary Nested Blocks (Else / OnHit) -->
+        <Border IsVisible="{Binding HasSecondaryChildren}"
+                BorderBrush="#475569"
+                BorderThickness="2,0,0,0"
+                Padding="8,2,0,2"
+                Margin="4,2,0,0">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{Binding SecondarySlotLabel}"
+                       FontSize="10"
+                       FontWeight="SemiBold"
+                       Foreground="#F87171" />
+            <ItemsControl ItemsSource="{Binding SecondaryChildren}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <local:VisualBlockView DataContext="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

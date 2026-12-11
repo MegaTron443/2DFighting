@@ -70,7 +70,7 @@ public sealed class AvaloniaXmlToIrDeserializer
                 case "CharacterIr.Prelude":
                     foreach (XElement pEl in child.Elements())
                     {
-                        ActionBlock block = ParseActionBlock(pEl);
+                        ActionBlock block = AvaloniaXmlBlockReader.ParseActionBlock(pEl);
                         if (block is RawLuaBlock raw)
                             ir.PreludeBlocks.Add(raw);
                         else
@@ -100,7 +100,7 @@ public sealed class AvaloniaXmlToIrDeserializer
 
                 case "CharacterIr.OnPassive":
                     foreach (XElement bEl in child.Elements())
-                        ir.OnPassive.Add(ParseActionBlock(bEl));
+                        ir.OnPassive.Add(AvaloniaXmlBlockReader.ParseActionBlock(bEl));
                     break;
 
                 case "CharacterIr.Skills":
@@ -233,16 +233,16 @@ public sealed class AvaloniaXmlToIrDeserializer
                         };
                         break;
                     case "Skill.OnCustomLogic":
-                        foreach (XElement b in sub.Elements()) s.OnCustomLogic.Add(ParseActionBlock(b));
+                        foreach (XElement b in sub.Elements()) s.OnCustomLogic.Add(AvaloniaXmlBlockReader.ParseActionBlock(b));
                         break;
                     case "Skill.OnHit":
-                        foreach (XElement b in sub.Elements()) s.OnHit.Add(ParseActionBlock(b));
+                        foreach (XElement b in sub.Elements()) s.OnHit.Add(AvaloniaXmlBlockReader.ParseActionBlock(b));
                         break;
                     case "Skill.OnCounter":
-                        foreach (XElement b in sub.Elements()) s.OnCounter.Add(ParseActionBlock(b));
+                        foreach (XElement b in sub.Elements()) s.OnCounter.Add(AvaloniaXmlBlockReader.ParseActionBlock(b));
                         break;
                     case "Skill.OnBlockBreak":
-                        foreach (XElement b in sub.Elements()) s.OnBlockBreak.Add(ParseActionBlock(b));
+                        foreach (XElement b in sub.Elements()) s.OnBlockBreak.Add(AvaloniaXmlBlockReader.ParseActionBlock(b));
                         break;
                 }
             }
@@ -251,283 +251,9 @@ public sealed class AvaloniaXmlToIrDeserializer
         }
     }
 
-    private static ActionBlock ParseActionBlock(XElement el)
-    {
-        string typeStr = Attr(el, "BlockType") ?? el.Name.LocalName;
-        if (!Enum.TryParse<BlockType>(typeStr, ignoreCase: false, out BlockType bt))
-            throw new FormatException($"Unknown BlockType '{typeStr}' on <{el.Name.LocalName}>.");
+    internal static string? Attr(XElement el, string name) => el.Attribute(name)?.Value;
 
-        switch (bt)
-        {
-            case BlockType.OnFrameEquals:
-            {
-                var b = new OnFrameEqualsBlock
-                {
-                    Frame = ParseIntAttr(el, "Frame"),
-                    FrameVar = Attr(el, "FrameVar") ?? "f"
-                };
-                foreach (XElement child in el.Elements()) b.Body.Add(ParseActionBlock(child));
-                return b;
-            }
-
-            case BlockType.OnFrameRange:
-            {
-                var b = new OnFrameRangeBlock
-                {
-                    StartFrame = NullableIntAttr(el, "StartFrame"),
-                    EndFrame = NullableIntAttr(el, "EndFrame"),
-                    StartExclusive = OptBoolAttr(el, "StartExclusive", false),
-                    FrameVar = Attr(el, "FrameVar") ?? "f"
-                };
-                foreach (XElement child in el.Elements()) b.Body.Add(ParseActionBlock(child));
-                return b;
-            }
-
-            case BlockType.IfCondition:
-            {
-                var b = new IfConditionBlock
-                {
-                    Condition = RequireAttr(el, "Condition")
-                };
-                foreach (XElement sub in el.Elements())
-                {
-                    switch (sub.Name.LocalName)
-                    {
-                        case "IfCondition.Then":
-                            foreach (XElement c in sub.Elements()) b.ThenBody.Add(ParseActionBlock(c));
-                            break;
-                        case "IfCondition.ElseIf":
-                        {
-                            var brBody = new List<ActionBlock>();
-                            foreach (XElement c in sub.Elements()) brBody.Add(ParseActionBlock(c));
-                            b.ElseIfBranches.Add(new ElseIfBranch(RequireAttr(sub, "Condition"), brBody));
-                            break;
-                        }
-                        case "IfCondition.Else":
-                            foreach (XElement c in sub.Elements()) b.ElseBody.Add(ParseActionBlock(c));
-                            break;
-                        default:
-                            b.ThenBody.Add(ParseActionBlock(sub));
-                            break;
-                    }
-                }
-                return b;
-            }
-
-            case BlockType.ForLoop:
-            {
-                var b = new ForLoopBlock
-                {
-                    IteratorVar = Attr(el, "IteratorVar") ?? "i",
-                    StartExpr = Attr(el, "StartExpr") ?? "1",
-                    EndExpr = Attr(el, "EndExpr") ?? "1",
-                    StepExpr = Attr(el, "StepExpr")
-                };
-                foreach (XElement child in el.Elements()) b.Body.Add(ParseActionBlock(child));
-                return b;
-            }
-
-            case BlockType.LerpPartWindow:
-                return new LerpPartWindowBlock
-                {
-                    Target = Attr(el, "Target") ?? "character",
-                    PartName = RequireAttr(el, "PartName"),
-                    X0 = RequireAttr(el, "X0"),
-                    Y0 = RequireAttr(el, "Y0"),
-                    R0 = RequireAttr(el, "R0"),
-                    X1 = RequireAttr(el, "X1"),
-                    Y1 = RequireAttr(el, "Y1"),
-                    R1 = RequireAttr(el, "R1"),
-                    TExpr = RequireAttr(el, "TExpr")
-                };
-
-            case BlockType.SetPartOffset:
-                return new SetPartOffsetBlock
-                {
-                    Target = Attr(el, "Target") ?? "character",
-                    PartName = RequireAttr(el, "PartName"),
-                    X = RequireAttr(el, "X"),
-                    Y = RequireAttr(el, "Y"),
-                    Rotation = RequireAttr(el, "Rotation")
-                };
-
-            case BlockType.SetPartVisible:
-                return new SetPartVisibleBlock
-                {
-                    Target = Attr(el, "Target") ?? "character",
-                    PartName = RequireAttr(el, "PartName"),
-                    VisibleExpr = RequireAttr(el, "VisibleExpr")
-                };
-
-            case BlockType.SetShaderUniform:
-            {
-                var b = new SetShaderUniformBlock
-                {
-                    Target = Attr(el, "Target") ?? "character",
-                    Method = Attr(el, "Method") ?? "SetShaderFloat",
-                    PartName = Attr(el, "PartName"),
-                    UniformName = RequireAttr(el, "UniformName")
-                };
-                foreach (XElement arg in el.Elements())
-                    if (arg.Name.LocalName == "Arg") b.Values.Add(RequireAttr(arg, "Value"));
-                return b;
-            }
-
-            case BlockType.SpawnAfterimage:
-            {
-                var b = new SpawnAfterimageBlock { Target = Attr(el, "Target") ?? "character" };
-                foreach (XElement arg in el.Elements())
-                    if (arg.Name.LocalName == "Arg") b.Args.Add(RequireAttr(arg, "Value"));
-                return b;
-            }
-
-            case BlockType.SetVelocity:
-                return new SetVelocityBlock
-                {
-                    Target = Attr(el, "Target") ?? "player",
-                    Vx = RequireAttr(el, "Vx"),
-                    Vy = RequireAttr(el, "Vy")
-                };
-
-            case BlockType.Translate:
-                return new TranslateBlock
-                {
-                    Target = Attr(el, "Target") ?? "player",
-                    Dx = RequireAttr(el, "Dx"),
-                    Dy = RequireAttr(el, "Dy")
-                };
-
-            case BlockType.TeleportClean:
-                return new TeleportCleanBlock
-                {
-                    Target = Attr(el, "Target") ?? "player",
-                    X = RequireAttr(el, "X"),
-                    Y = RequireAttr(el, "Y"),
-                    ZeroVelocity = OptBoolAttr(el, "ZeroVelocity", false)
-                };
-
-            case BlockType.SetCustomData:
-                return new SetCustomDataBlock
-                {
-                    Target = Attr(el, "Target") ?? "character",
-                    Key = RequireAttr(el, "Key"),
-                    ValueExpr = RequireAttr(el, "ValueExpr")
-                };
-
-            case BlockType.ApplyHitForce:
-                return new ApplyHitForceBlock
-                {
-                    Attacker = Attr(el, "Attacker") ?? "player",
-                    Defender = Attr(el, "Defender") ?? "target",
-                    Damage = RequireAttr(el, "Damage"),
-                    HitStun = RequireAttr(el, "HitStun"),
-                    KnockbackPct = RequireAttr(el, "KnockbackPct"),
-                    VerticalBoostPct = Attr(el, "VerticalBoostPct")
-                };
-
-            case BlockType.ApplyLaunchForce:
-                return new ApplyLaunchForceBlock
-                {
-                    Attacker = Attr(el, "Attacker") ?? "player",
-                    Defender = Attr(el, "Defender") ?? "target",
-                    Damage = RequireAttr(el, "Damage"),
-                    HitStun = RequireAttr(el, "HitStun"),
-                    HorizontalPct = RequireAttr(el, "HorizontalPct"),
-                    VerticalPct = RequireAttr(el, "VerticalPct")
-                };
-
-            case BlockType.SetHitbox:
-                return new SetHitboxBlock
-                {
-                    SkillExpr = Attr(el, "SkillExpr") ?? "skill",
-                    XOffsetPct = RequireAttr(el, "XOffsetPct"),
-                    YOffsetPct = RequireAttr(el, "YOffsetPct"),
-                    WidthPct = RequireAttr(el, "WidthPct"),
-                    HeightPct = RequireAttr(el, "HeightPct")
-                };
-
-            case BlockType.SetHitstop:
-                return new SetHitstopBlock { Frames = RequireAttr(el, "Frames") };
-
-            case BlockType.SpawnProjectile:
-            {
-                var b = new SpawnProjectileBlock
-                {
-                    Owner = Attr(el, "Owner") ?? "player",
-                    AssignToVar = Attr(el, "AssignToVar"),
-                    IsLocalAssign = OptBoolAttr(el, "IsLocalAssign", false),
-                    TrajectoryPresetExpr = Attr(el, "TrajectoryPresetExpr"),
-                    TrajectoryProjParam = Attr(el, "TrajectoryProjParam") ?? "proj",
-                    TrajectoryDtParam = Attr(el, "TrajectoryDtParam") ?? "dt",
-                    OnHitProjParam = Attr(el, "OnHitProjParam") ?? "proj"
-                };
-                foreach (XElement sub in el.Elements())
-                {
-                    switch (sub.Name.LocalName)
-                    {
-                        case "SpawnProjectile.Config":
-                            foreach (XElement fEl in sub.Elements())
-                                if (fEl.Name.LocalName == "Field")
-                                    b.ConfigFields[RequireAttr(fEl, "Key")] = RequireAttr(fEl, "Value");
-                            break;
-                        case "SpawnProjectile.Trajectory":
-                            foreach (XElement child in sub.Elements()) b.Trajectory.Add(ParseActionBlock(child));
-                            break;
-                        case "SpawnProjectile.OnHit":
-                            foreach (XElement child in sub.Elements()) b.OnHit.Add(ParseActionBlock(child));
-                            break;
-                    }
-                }
-                return b;
-            }
-
-            case BlockType.SpawnVFX:
-            {
-                var b = new SpawnVFXBlock { Owner = Attr(el, "Owner") ?? "player" };
-                foreach (XElement fEl in el.Elements())
-                    if (fEl.Name.LocalName == "Field")
-                        b.ConfigFields[RequireAttr(fEl, "Key")] = RequireAttr(fEl, "Value");
-                return b;
-            }
-
-            case BlockType.PlaySkillSfx:
-            {
-                var b = new PlaySkillSfxBlock
-                {
-                    Owner = Attr(el, "Owner") ?? "player",
-                    SfxKey = RequireAttr(el, "SfxKey"),
-                    IsRawExpression = OptBoolAttr(el, "IsRawExpression", false)
-                };
-                foreach (XElement oEl in el.Elements())
-                    if (oEl.Name.LocalName == "Override")
-                        b.Overrides[RequireAttr(oEl, "Key")] = RequireAttr(oEl, "Value");
-                return b;
-            }
-
-            case BlockType.CameraOrPostFX:
-            {
-                var b = new CameraOrPostFXBlock { FunctionName = RequireAttr(el, "FunctionName") };
-                foreach (XElement arg in el.Elements())
-                    if (arg.Name.LocalName == "Arg") b.Args.Add(RequireAttr(arg, "Value"));
-                return b;
-            }
-
-            case BlockType.RawLuaBlock:
-                return new RawLuaBlock
-                {
-                    StartLine = OptIntAttr(el, "StartLine", 0),
-                    EndLine = OptIntAttr(el, "EndLine", 0),
-                    Source = el.Value.Replace("\r\n", "\n", StringComparison.Ordinal)
-                };
-
-            default:
-                throw new NotSupportedException($"Unsupported BlockType: {bt}");
-        }
-    }
-
-    private static string? Attr(XElement el, string name) => el.Attribute(name)?.Value;
-
-    private static string RequireAttr(XElement el, string name) =>
+    internal static string RequireAttr(XElement el, string name) =>
         el.Attribute(name)?.Value ?? throw new FormatException($"Missing required attribute '{name}' on <{el.Name.LocalName}>.");
 
     private static string RequireKeyAttr(XElement el)
@@ -563,7 +289,7 @@ public sealed class AvaloniaXmlToIrDeserializer
         return val;
     }
 
-    private static int ParseIntAttr(XElement el, string name)
+    internal static int ParseIntAttr(XElement el, string name)
     {
         string raw = RequireAttr(el, name);
         if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int val))
@@ -571,7 +297,7 @@ public sealed class AvaloniaXmlToIrDeserializer
         return val;
     }
 
-    private static int OptIntAttr(XElement el, string name, int fallback)
+    internal static int OptIntAttr(XElement el, string name, int fallback)
     {
         string? raw = Attr(el, name);
         if (string.IsNullOrWhiteSpace(raw)) return fallback;
@@ -580,7 +306,7 @@ public sealed class AvaloniaXmlToIrDeserializer
         return val;
     }
 
-    private static int? NullableIntAttr(XElement el, string name)
+    internal static int? NullableIntAttr(XElement el, string name)
     {
         string? raw = Attr(el, name);
         if (string.IsNullOrWhiteSpace(raw)) return null;
@@ -589,7 +315,7 @@ public sealed class AvaloniaXmlToIrDeserializer
         return val;
     }
 
-    private static bool OptBoolAttr(XElement el, string name, bool fallback)
+    internal static bool OptBoolAttr(XElement el, string name, bool fallback)
     {
         string? raw = Attr(el, name);
         if (string.IsNullOrWhiteSpace(raw)) return fallback;

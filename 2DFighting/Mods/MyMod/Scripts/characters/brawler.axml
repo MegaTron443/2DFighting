@@ -1,0 +1,1547 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CharacterIr xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Name="Brawler" xmlns="https://2dfighting.local/schemas/character-ir">
+  <CharacterIr.Description><![CDATA[GAUNTLET RUSHDOWN / OVERDRIVE PUGILIST
+Relentless close-quarters brawler wielding twin kinetic gauntlets that superheat as he lands blows.
+
+PASSIVE (Kinetic Overdrive):
+Landing strikes builds Gauntlet Heat (up to 100), boosting heavy-move damage by up to +25%, empowering Kinetic Blast at 50+ Heat, and igniting his gauntlets.
+
+MOVE LIST:
+- Quick Jab (Top): Fast 3-frame close-range straight with micro-step pressure.
+- Low Sweep (Bottom): Sweeping low kick that trips standing opponents.
+- Iron Parry (Left): Gauntlet guard stance that deflects incoming hits, heals 10 HP, and counters hard.
+- Kinetic Blast (Right): Fires a compressed mid-range gauntlet shock-orb (Overcharged at 50+ Heat).
+- Guard Crush Slam (Top+Bottom): Armored two-handed overhead smash that shatters blocks.
+- Rising Uppercut (Top+Right): Rising gauntlet uppercut launching both fighters skyward (cancellable into Meteor Dive on hit).
+- Meteor Dive (Top+Bottom+Right): Armored skyward leap and steep downward gauntlet meteor plunge.]]></CharacterIr.Description>
+  <CharacterIr.Constants>
+    <Constant x:Key="GUARD_CRUSH_BASE_DAMAGE" Value="24" />
+    <Constant x:Key="GUARD_CRUSH_BREAK_DAMAGE" Value="34" />
+    <Constant x:Key="GUARD_CRUSH_BREAK_STUN" Value="1.15" />
+    <Constant x:Key="GUARD_CRUSH_KNOCKBACK_PCT" Value="0.32" />
+    <Constant x:Key="GUARD_CRUSH_LUNGE_MULT" Value="1.4" />
+    <Constant x:Key="HEAT_DECAY_PER_SEC" Value="5.5" />
+    <Constant x:Key="JAB_KNOCKBACK_PCT" Value="0.11" />
+    <Constant x:Key="JAB_LUNGE_SPEED_MULT" Value="0.9" />
+    <Constant x:Key="MAX_GAUNTLET_HEAT" Value="100" />
+    <Constant x:Key="METEOR_BREAK_DAMAGE" Value="44" />
+    <Constant x:Key="METEOR_BREAK_KNOCKBACK_PCT" Value="0.36" />
+    <Constant x:Key="METEOR_BREAK_STUN" Value="1.25" />
+    <Constant x:Key="METEOR_DIVE_VEL_X_PCT" Value="0.74" />
+    <Constant x:Key="METEOR_DIVE_VEL_Y_PCT" Value="1.28" />
+    <Constant x:Key="METEOR_IMPACT_DAMAGE" Value="34" />
+    <Constant x:Key="METEOR_LEAP_VEL_Y_PCT" Value="-0.68" />
+    <Constant x:Key="OVERDRIVE_THRESHOLD" Value="50" />
+    <Constant x:Key="PARRY_COUNTER_DAMAGE" Value="26" />
+    <Constant x:Key="PARRY_COUNTER_STUN" Value="0.95" />
+    <Constant x:Key="PARRY_HEAL_AMOUNT" Value="10" />
+    <Constant x:Key="PARRY_KNOCKBACK_PCT" Value="0.3" />
+    <Constant x:Key="SWEEP_KNOCKBACK_PCT" Value="0.22" />
+    <Constant x:Key="UPPERCUT_LAUNCH_FRAME" Value="4" />
+    <Constant x:Key="UPPERCUT_SELF_JUMP_Y_MULT" Value="1.05" />
+    <Constant x:Key="UPPERCUT_SELF_SPEED_X_MULT" Value="0.65" />
+    <Constant x:Key="UPPERCUT_TARGET_LAUNCH_X" Value="0.08" />
+    <Constant x:Key="UPPERCUT_TARGET_LAUNCH_Y" Value="-0.78" />
+  </CharacterIr.Constants>
+  <CharacterIr.SfxBank>
+    <SfxDef x:Key="blast_fire" Sound="brawler_kinetic_blast" Pitch="1" Volume="0.84" PitchJitter="0.05" VolumeJitter="0.05" />
+    <SfxDef x:Key="blast_hit" Sound="brawler_thermal_burst" Pitch="0.98" Volume="0.82" PitchJitter="0.06" VolumeJitter="0.06" />
+    <SfxDef x:Key="blast_overdrive" Sound="brawler_overdrive_blast" Pitch="0.95" Volume="0.92" PitchJitter="0.06" VolumeJitter="0.06" />
+    <SfxDef x:Key="crush_charge" Sound="brawler_gauntlet_charge" Pitch="0.94" Volume="0.82" PitchJitter="0.03" VolumeJitter="0.05" />
+    <SfxDef x:Key="crush_hit" Sound="brawler_heavy_hit" Pitch="0.93" Volume="0.94" PitchJitter="0.03" VolumeJitter="0.04" />
+    <SfxDef x:Key="crush_impact" Sound="heavy_slam" Pitch="0.92" Volume="0.96" PitchJitter="0.06" VolumeJitter="0.06" />
+    <SfxDef x:Key="jab_hit" Sound="brawler_jab_hit" Pitch="1.02" Volume="0.82" PitchJitter="0.06" VolumeJitter="0.05" />
+    <SfxDef x:Key="jab_swing" Sound="brawler_jab_whoosh" Pitch="1.03" Volume="0.72" PitchJitter="0.06" VolumeJitter="0.05" />
+    <SfxDef x:Key="meteor_hit" Sound="brawler_heavy_hit" Pitch="0.88" Volume="0.96" PitchJitter="0.03" VolumeJitter="0.04" />
+    <SfxDef x:Key="meteor_leap" Sound="brawler_meteor_leap" Pitch="0.98" Volume="0.85" PitchJitter="0.04" VolumeJitter="0.05" />
+    <SfxDef x:Key="meteor_slam" Sound="brawler_meteor_impact" Pitch="0.9" Volume="0.98" PitchJitter="0.06" VolumeJitter="0.06" />
+    <SfxDef x:Key="parry_counter" Sound="combat_counter" Pitch="0.92" Volume="0.94" PitchJitter="0.03" VolumeJitter="0.04" />
+    <SfxDef x:Key="parry_heal" Sound="combat_heal" Pitch="1.02" Volume="0.72" PitchJitter="0.02" VolumeJitter="0.04" />
+    <SfxDef x:Key="parry_stance" Sound="parry_stance" Pitch="0.94" Volume="0.75" PitchJitter="0.03" VolumeJitter="0.05" />
+    <SfxDef x:Key="sweep_hit" Sound="brawler_medium_hit" Pitch="0.95" Volume="0.88" PitchJitter="0.04" VolumeJitter="0.05" />
+    <SfxDef x:Key="sweep_swing" Sound="brawler_sweep_whoosh" Pitch="0.96" Volume="0.78" PitchJitter="0.05" VolumeJitter="0.05" />
+    <SfxDef x:Key="uppercut_hit" Sound="brawler_heavy_hit" Pitch="0.96" Volume="0.92" PitchJitter="0.04" VolumeJitter="0.05" />
+    <SfxDef x:Key="uppercut_launch" Sound="brawler_uppercut_whoosh" Pitch="1" Volume="0.88" PitchJitter="0.04" VolumeJitter="0.05" />
+  </CharacterIr.SfxBank>
+  <CharacterIr.Prelude>
+    <!-- START ID:prelude_0 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="prelude_0" BlockType="RawLuaBlock" StartLine="69" EndLine="73"><![CDATA[local function AddGauntletHeat(character, amount)
+    local heat = Clamp((character.CustomData["heat"] or 0.0) + amount, 0.0, MAX_GAUNTLET_HEAT)
+    character.CustomData["heat"] = heat
+    return heat
+end]]></RawLuaBlock>
+    <!-- END ID:prelude_0 VisualBlock:RawLuaBlock -->
+    <!-- START ID:prelude_1 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="prelude_1" BlockType="RawLuaBlock" StartLine="75" EndLine="79"><![CDATA[local function GetHeatBonusDamage(character, baseDamage)
+    local heat = character.CustomData["heat"] or 0.0
+    local bonusMult = 1.0 + (heat / MAX_GAUNTLET_HEAT) * 0.25
+    return math.floor(baseDamage * bonusMult), heat
+end]]></RawLuaBlock>
+    <!-- END ID:prelude_1 VisualBlock:RawLuaBlock -->
+    <!-- START ID:prelude_2 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="prelude_2" BlockType="RawLuaBlock" StartLine="81" EndLine="89"><![CDATA[local function ComputeTargetLiquidColor(t)
+    if t < 0.5 then
+        local u = t / 0.5
+        return 255.0, 185.0 - (75.0 * u), 65.0 - (40.0 * u)
+    else
+        local u = (t - 0.5) / 0.5
+        return 255.0, 110.0 - (84.0 * u), 25.0 - (9.0 * u)
+    end
+end]]></RawLuaBlock>
+    <!-- END ID:prelude_2 VisualBlock:RawLuaBlock -->
+    <!-- START ID:prelude_3 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="prelude_3" BlockType="RawLuaBlock" StartLine="91" EndLine="122"><![CDATA[local function UpdateGauntletVisuals(character, dt)
+    local heat = character.CustomData["heat"] or 0.0
+    local targetRatio = Clamp(heat / MAX_GAUNTLET_HEAT, 0.0, 1.0)
+
+    local lerpT = math.min(1.0, (dt or 0.016) * 6.5)
+    local curRatio = character.CustomData["vis_heat"] or 0.0
+    curRatio = curRatio + (targetRatio - curRatio) * lerpT
+    character.CustomData["vis_heat"] = curRatio
+
+    local tr, tg, tb = ComputeTargetLiquidColor(curRatio)
+    local lr = character.CustomData["liq_r"] or 255.0
+    local lg = character.CustomData["liq_g"] or 185.0
+    local lb = character.CustomData["liq_b"] or 65.0
+
+    lr = lr + (tr - lr) * lerpT
+    lg = lg + (tg - lg) * lerpT
+    lb = lb + (tb - lb) * lerpT
+
+    character.CustomData["liq_r"] = lr
+    character.CustomData["liq_g"] = lg
+    character.CustomData["liq_b"] = lb
+
+    local gr = math.floor(lr)
+    local gg = math.floor(lg)
+    local gb = math.floor(lb)
+
+    character:SetShaderFloat("u_HeatRatio", curRatio)
+    character:SetPartShaderColor("head",           "u_GlowColor", gr, gg, gb)
+    character:SetPartShaderColor("body",           "u_GlowColor", gr, gg, gb)
+    character:SetPartShaderColor("left_gauntlet",  "u_GlowColor", gr, gg, gb)
+    character:SetPartShaderColor("right_gauntlet", "u_GlowColor", gr, gg, gb)
+end]]></RawLuaBlock>
+    <!-- END ID:prelude_3 VisualBlock:RawLuaBlock -->
+  </CharacterIr.Prelude>
+  <CharacterIr.Physics WidthPct="0.052" HeightPct="0.2" WalkSpeedPct="0.27" JumpForcePct="-0.68" GravityPct="1.45" Friction="0.85" />
+  <CharacterIr.Rendering FrameWidth="256" FrameHeight="256" DrawOffsetXPct="0" DrawOffsetYPct="0" Shader="brawler_overdrive" BodyColor="185,52,48">
+    <CharacterIr.Rendering.Parts>
+      <Part x:Key="body" SpriteSheet="Assets/Characters/brawler/Body.png" Shader="brawler_overdrive" ZOrder="4" Visible="true" OffsetXPct="0" OffsetYPct="0.02" WidthPct="0.82" HeightPct="0.44" RotationDeg="6" Color="185,52,48" SecondaryColor="75,22,26" GlowColor="255,185,70" />
+      <Part x:Key="head" SpriteSheet="Assets/Characters/brawler/Head.png" Shader="brawler_overdrive" ZOrder="5" Visible="true" OffsetXPct="0.04" OffsetYPct="-0.27" WidthPct="0.56" HeightPct="0.21" RotationDeg="0" Color="228,174,134" SecondaryColor="168,114,82" GlowColor="220,48,48" />
+      <Part x:Key="left_gauntlet" SpriteSheet="Assets/Characters/brawler/Left_gauntlet.png" Shader="brawler_overdrive" ZOrder="1" Visible="true" OffsetXPct="-0.34" OffsetYPct="0.02" WidthPct="0.6" HeightPct="0.28" RotationDeg="-52" Color="150,158,172" SecondaryColor="54,58,68" GlowColor="255,165,45" />
+      <Part x:Key="left_leg" SpriteSheet="Assets/Characters/brawler/Left_leg.png" Shader="brawler_overdrive" ZOrder="2" Visible="true" OffsetXPct="-0.22" OffsetYPct="0.34" WidthPct="0.34" HeightPct="0.32" RotationDeg="12" Color="48,52,66" SecondaryColor="22,24,32" GlowColor="210,65,55" />
+      <Part x:Key="right_gauntlet" SpriteSheet="Assets/Characters/brawler/Right_gauntlet.png" Shader="brawler_overdrive" ZOrder="6" Visible="true" OffsetXPct="0.34" OffsetYPct="0.06" WidthPct="0.64" HeightPct="0.3" RotationDeg="-45" IsSocket="true" Color="165,174,188" SecondaryColor="58,62,74" GlowColor="255,165,45" />
+      <Part x:Key="right_leg" SpriteSheet="Assets/Characters/brawler/Right_leg.png" Shader="brawler_overdrive" ZOrder="3" Visible="true" OffsetXPct="0.22" OffsetYPct="0.34" WidthPct="0.34" HeightPct="0.32" RotationDeg="-12" Color="48,52,66" SecondaryColor="22,24,32" GlowColor="210,65,55" />
+    </CharacterIr.Rendering.Parts>
+  </CharacterIr.Rendering>
+  <CharacterIr.Animations>
+    <AnimationClip x:Key="Brawler_Blast">
+      <Keyframe AtlasFrame="0" HoldTicks="7" SpawnAfterimage="false" WeaponOffsetX="-0.28" WeaponOffsetY="0.02" WeaponAngleDeg="-22" />
+      <Keyframe AtlasFrame="0" HoldTicks="4" SpawnAfterimage="true" WeaponOffsetX="0.54" WeaponOffsetY="-0.02" WeaponAngleDeg="0" />
+      <Keyframe AtlasFrame="0" HoldTicks="11" SpawnAfterimage="false" WeaponOffsetX="0.16" WeaponOffsetY="0.02" WeaponAngleDeg="-12" />
+    </AnimationClip>
+    <AnimationClip x:Key="Brawler_Crush">
+      <Keyframe AtlasFrame="0" HoldTicks="11" SpawnAfterimage="false" WeaponOffsetX="-0.22" WeaponOffsetY="-0.36" WeaponAngleDeg="-68" />
+      <Keyframe AtlasFrame="0" HoldTicks="5" SpawnAfterimage="true" WeaponOffsetX="0.54" WeaponOffsetY="0.16" WeaponAngleDeg="58" />
+      <Keyframe AtlasFrame="0" HoldTicks="14" SpawnAfterimage="false" WeaponOffsetX="0.22" WeaponOffsetY="0.12" WeaponAngleDeg="28" />
+    </AnimationClip>
+    <AnimationClip x:Key="Brawler_Jab">
+      <Keyframe AtlasFrame="0" HoldTicks="3" SpawnAfterimage="false" WeaponOffsetX="-0.2" WeaponOffsetY="0.03" WeaponAngleDeg="-14" />
+      <Keyframe AtlasFrame="0" HoldTicks="3" SpawnAfterimage="true" WeaponOffsetX="0.66" WeaponOffsetY="-0.02" WeaponAngleDeg="2" />
+      <Keyframe AtlasFrame="0" HoldTicks="6" SpawnAfterimage="false" WeaponOffsetX="0.14" WeaponOffsetY="0.02" WeaponAngleDeg="-10" />
+    </AnimationClip>
+    <AnimationClip x:Key="Brawler_Meteor">
+      <Keyframe AtlasFrame="0" HoldTicks="8" SpawnAfterimage="false" WeaponOffsetX="-0.04" WeaponOffsetY="-0.34" WeaponAngleDeg="-72" />
+      <Keyframe AtlasFrame="0" HoldTicks="10" SpawnAfterimage="true" WeaponOffsetX="0.44" WeaponOffsetY="0.28" WeaponAngleDeg="62" />
+      <Keyframe AtlasFrame="0" HoldTicks="18" SpawnAfterimage="false" WeaponOffsetX="0.18" WeaponOffsetY="0.1" WeaponAngleDeg="18" />
+    </AnimationClip>
+    <AnimationClip x:Key="Brawler_Parry">
+      <Keyframe AtlasFrame="0" HoldTicks="2" SpawnAfterimage="false" WeaponOffsetX="-0.12" WeaponOffsetY="-0.08" WeaponAngleDeg="-42" />
+      <Keyframe AtlasFrame="0" HoldTicks="12" SpawnAfterimage="false" WeaponOffsetX="-0.04" WeaponOffsetY="-0.12" WeaponAngleDeg="-54" />
+      <Keyframe AtlasFrame="0" HoldTicks="12" SpawnAfterimage="false" WeaponOffsetX="0.02" WeaponOffsetY="-0.02" WeaponAngleDeg="-22" />
+    </AnimationClip>
+    <AnimationClip x:Key="Brawler_Sweep">
+      <Keyframe AtlasFrame="0" HoldTicks="7" SpawnAfterimage="false" WeaponOffsetX="-0.14" WeaponOffsetY="0.12" WeaponAngleDeg="-18" />
+      <Keyframe AtlasFrame="0" HoldTicks="4" SpawnAfterimage="true" WeaponOffsetX="-0.24" WeaponOffsetY="0.16" WeaponAngleDeg="-28" />
+      <Keyframe AtlasFrame="0" HoldTicks="12" SpawnAfterimage="false" WeaponOffsetX="0.06" WeaponOffsetY="0.1" WeaponAngleDeg="-14" />
+    </AnimationClip>
+    <AnimationClip x:Key="Brawler_Uppercut">
+      <Keyframe AtlasFrame="0" HoldTicks="5" SpawnAfterimage="false" WeaponOffsetX="-0.04" WeaponOffsetY="0.2" WeaponAngleDeg="26" />
+      <Keyframe AtlasFrame="0" HoldTicks="8" SpawnAfterimage="true" WeaponOffsetX="0.28" WeaponOffsetY="-0.38" WeaponAngleDeg="-88" />
+      <Keyframe AtlasFrame="0" HoldTicks="14" SpawnAfterimage="false" WeaponOffsetX="0.14" WeaponOffsetY="-0.14" WeaponAngleDeg="-42" />
+    </AnimationClip>
+    <AnimationClip x:Key="idle" StartFrame="0" FrameCount="1" Speed="8" />
+    <AnimationClip x:Key="walk" StartFrame="0" FrameCount="1" Speed="12" />
+  </CharacterIr.Animations>
+  <CharacterIr.OnPassive>
+    <!-- START ID:passive_0 VisualBlock:IfCondition -->
+    <IfCondition Id="passive_0" BlockType="IfCondition" Condition="character.CustomData[&quot;shader_init&quot;] == nil">
+      <IfCondition.Then>
+        <!-- START ID:passive_0_then_0 VisualBlock:SetCustomData -->
+        <SetCustomData Id="passive_0_then_0" BlockType="SetCustomData" Target="character" Key="shader_init" ValueExpr="1.0" />
+        <!-- END ID:passive_0_then_0 VisualBlock:SetCustomData -->
+        <!-- START ID:passive_0_then_1 VisualBlock:SetShaderUniform -->
+        <SetShaderUniform Id="passive_0_then_1" BlockType="SetShaderUniform" Target="character" Method="SetPartShaderFloat" PartName="left_gauntlet" UniformName="u_PartMode">
+          <Arg Value="2.0" />
+        </SetShaderUniform>
+        <!-- END ID:passive_0_then_1 VisualBlock:SetShaderUniform -->
+        <!-- START ID:passive_0_then_2 VisualBlock:SetShaderUniform -->
+        <SetShaderUniform Id="passive_0_then_2" BlockType="SetShaderUniform" Target="character" Method="SetPartShaderFloat" PartName="right_gauntlet" UniformName="u_PartMode">
+          <Arg Value="2.0" />
+        </SetShaderUniform>
+        <!-- END ID:passive_0_then_2 VisualBlock:SetShaderUniform -->
+        <!-- START ID:passive_0_then_3 VisualBlock:SetShaderUniform -->
+        <SetShaderUniform Id="passive_0_then_3" BlockType="SetShaderUniform" Target="character" Method="SetPartShaderFloat" PartName="left_leg" UniformName="u_PartMode">
+          <Arg Value="3.0" />
+        </SetShaderUniform>
+        <!-- END ID:passive_0_then_3 VisualBlock:SetShaderUniform -->
+        <!-- START ID:passive_0_then_4 VisualBlock:SetShaderUniform -->
+        <SetShaderUniform Id="passive_0_then_4" BlockType="SetShaderUniform" Target="character" Method="SetPartShaderFloat" PartName="right_leg" UniformName="u_PartMode">
+          <Arg Value="3.0" />
+        </SetShaderUniform>
+        <!-- END ID:passive_0_then_4 VisualBlock:SetShaderUniform -->
+        <!-- START ID:passive_0_then_5 VisualBlock:SetShaderUniform -->
+        <SetShaderUniform Id="passive_0_then_5" BlockType="SetShaderUniform" Target="character" Method="SetPartShaderFloat" PartName="body" UniformName="u_PartMode">
+          <Arg Value="0.0" />
+        </SetShaderUniform>
+        <!-- END ID:passive_0_then_5 VisualBlock:SetShaderUniform -->
+        <!-- START ID:passive_0_then_6 VisualBlock:SetShaderUniform -->
+        <SetShaderUniform Id="passive_0_then_6" BlockType="SetShaderUniform" Target="character" Method="SetPartShaderFloat" PartName="head" UniformName="u_PartMode">
+          <Arg Value="1.0" />
+        </SetShaderUniform>
+        <!-- END ID:passive_0_then_6 VisualBlock:SetShaderUniform -->
+      </IfCondition.Then>
+    </IfCondition>
+    <!-- END ID:passive_0 VisualBlock:IfCondition -->
+    <!-- START ID:passive_1 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_1" BlockType="RawLuaBlock" StartLine="322" EndLine="322"><![CDATA[local targetArmor = character.IsHyperArmorActive and 1.0 or 0.0]]></RawLuaBlock>
+    <!-- END ID:passive_1 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_2 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_2" BlockType="RawLuaBlock" StartLine="323" EndLine="323"><![CDATA[local curArmor = character.CustomData["armor_flash"] or 0.0]]></RawLuaBlock>
+    <!-- END ID:passive_2 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_3 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_3" BlockType="RawLuaBlock" StartLine="324" EndLine="324"><![CDATA[curArmor = curArmor + (targetArmor - curArmor) * math.min(1.0, dt * 24.0)]]></RawLuaBlock>
+    <!-- END ID:passive_3 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_4 VisualBlock:SetCustomData -->
+    <SetCustomData Id="passive_4" BlockType="SetCustomData" Target="character" Key="armor_flash" ValueExpr="curArmor" />
+    <!-- END ID:passive_4 VisualBlock:SetCustomData -->
+    <!-- START ID:passive_5 VisualBlock:SetShaderUniform -->
+    <SetShaderUniform Id="passive_5" BlockType="SetShaderUniform" Target="character" Method="SetShaderFloat" UniformName="u_ArmorFlash">
+      <Arg Value="curArmor" />
+    </SetShaderUniform>
+    <!-- END ID:passive_5 VisualBlock:SetShaderUniform -->
+    <!-- START ID:passive_6 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_6" BlockType="RawLuaBlock" StartLine="329" EndLine="329"><![CDATA[local targetFlare = (character.ActiveSkill ~= nil) and 1.45 or 0.0]]></RawLuaBlock>
+    <!-- END ID:passive_6 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_7 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_7" BlockType="RawLuaBlock" StartLine="330" EndLine="330"><![CDATA[local curFlare = character.CustomData["flare"] or 0.0]]></RawLuaBlock>
+    <!-- END ID:passive_7 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_8 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_8" BlockType="RawLuaBlock" StartLine="331" EndLine="331"><![CDATA[curFlare = curFlare + (targetFlare - curFlare) * math.min(1.0, dt * 14.0)]]></RawLuaBlock>
+    <!-- END ID:passive_8 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_9 VisualBlock:SetCustomData -->
+    <SetCustomData Id="passive_9" BlockType="SetCustomData" Target="character" Key="flare" ValueExpr="curFlare" />
+    <!-- END ID:passive_9 VisualBlock:SetCustomData -->
+    <!-- START ID:passive_10 VisualBlock:SetShaderUniform -->
+    <SetShaderUniform Id="passive_10" BlockType="SetShaderUniform" Target="character" Method="SetShaderFloat" UniformName="u_AttackIntensity">
+      <Arg Value="curFlare" />
+    </SetShaderUniform>
+    <!-- END ID:passive_10 VisualBlock:SetShaderUniform -->
+    <!-- START ID:passive_11 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_11" BlockType="RawLuaBlock" StartLine="336" EndLine="336"><![CDATA[local heat = character.CustomData["heat"] or 0.0]]></RawLuaBlock>
+    <!-- END ID:passive_11 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_12 VisualBlock:IfCondition -->
+    <IfCondition Id="passive_12" BlockType="IfCondition" Condition="heat &gt; 0.0">
+      <IfCondition.Then>
+        <!-- START ID:passive_12_then_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="passive_12_then_0" BlockType="RawLuaBlock" StartLine="338" EndLine="338"><![CDATA[heat = math.max(0.0, heat - HEAT_DECAY_PER_SEC * dt)]]></RawLuaBlock>
+        <!-- END ID:passive_12_then_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:passive_12_then_1 VisualBlock:SetCustomData -->
+        <SetCustomData Id="passive_12_then_1" BlockType="SetCustomData" Target="character" Key="heat" ValueExpr="heat" />
+        <!-- END ID:passive_12_then_1 VisualBlock:SetCustomData -->
+      </IfCondition.Then>
+    </IfCondition>
+    <!-- END ID:passive_12 VisualBlock:IfCondition -->
+    <!-- START ID:passive_13 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_13" BlockType="RawLuaBlock" StartLine="341" EndLine="341"><![CDATA[UpdateGauntletVisuals(character, dt)]]></RawLuaBlock>
+    <!-- END ID:passive_13 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_14 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_14" BlockType="RawLuaBlock" StartLine="344" EndLine="344"><![CDATA[local animT = (character.CustomData["anim_t"] or 0.0) + dt]]></RawLuaBlock>
+    <!-- END ID:passive_14 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_15 VisualBlock:SetCustomData -->
+    <SetCustomData Id="passive_15" BlockType="SetCustomData" Target="character" Key="anim_t" ValueExpr="animT" />
+    <!-- END ID:passive_15 VisualBlock:SetCustomData -->
+    <!-- START ID:passive_16 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_16" BlockType="RawLuaBlock" StartLine="347" EndLine="347"><![CDATA[local bob = math.sin(animT * 5.6)]]></RawLuaBlock>
+    <!-- END ID:passive_16 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_17 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_17" BlockType="RawLuaBlock" StartLine="348" EndLine="348"><![CDATA[local bounce = math.abs(bob) * 0.016]]></RawLuaBlock>
+    <!-- END ID:passive_17 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_18 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_18" BlockType="RawLuaBlock" StartLine="349" EndLine="349"><![CDATA[local swayX = math.cos(animT * 2.8) * 0.012]]></RawLuaBlock>
+    <!-- END ID:passive_18 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_19 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_19" BlockType="RawLuaBlock" StartLine="350" EndLine="350"><![CDATA[local speedX = math.abs(player.Velocity.X)]]></RawLuaBlock>
+    <!-- END ID:passive_19 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_20 VisualBlock:RawLuaBlock -->
+    <RawLuaBlock Id="passive_20" BlockType="RawLuaBlock" StartLine="351" EndLine="351"><![CDATA[local isWalking = player.IsGrounded and speedX > 15.0]]></RawLuaBlock>
+    <!-- END ID:passive_20 VisualBlock:RawLuaBlock -->
+    <!-- START ID:passive_21 VisualBlock:IfCondition -->
+    <IfCondition Id="passive_21" BlockType="IfCondition" Condition="character.ActiveSkill == nil">
+      <IfCondition.Then>
+        <!-- START ID:passive_21_then_0 VisualBlock:IfCondition -->
+        <IfCondition Id="passive_21_then_0" BlockType="IfCondition" Condition="player.IsCrouching">
+          <IfCondition.Then>
+            <!-- START ID:passive_21_then_0_then_0 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_then_0" BlockType="SetPartOffset" Target="character" PartName="body" X="0.03" Y="0.07" Rotation="17.0" />
+            <!-- END ID:passive_21_then_0_then_0 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_then_1 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_then_1" BlockType="SetPartOffset" Target="character" PartName="head" X="0.07" Y="-0.22" Rotation="3.0" />
+            <!-- END ID:passive_21_then_0_then_1 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_then_2 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_then_2" BlockType="SetPartOffset" Target="character" PartName="left_leg" X="-0.27" Y="0.34" Rotation="24.0" />
+            <!-- END ID:passive_21_then_0_then_2 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_then_3 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_then_3" BlockType="SetPartOffset" Target="character" PartName="right_leg" X="0.27" Y="0.34" Rotation="-24.0" />
+            <!-- END ID:passive_21_then_0_then_3 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_then_4 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_then_4" BlockType="SetPartOffset" Target="character" PartName="left_gauntlet" X="-0.24" Y="0.07" Rotation="-46.0" />
+            <!-- END ID:passive_21_then_0_then_4 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_then_5 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_then_5" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.30" Y="0.09" Rotation="-62.0" />
+            <!-- END ID:passive_21_then_0_then_5 VisualBlock:SetPartOffset -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="not player.IsGrounded">
+            <!-- START ID:passive_21_then_0_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="passive_21_then_0_elif0_0" BlockType="RawLuaBlock" StartLine="362" EndLine="362"><![CDATA[local airU = SmoothStep((player.Velocity.Y + 420.0) / 840.0)]]></RawLuaBlock>
+            <!-- END ID:passive_21_then_0_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:passive_21_then_0_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="passive_21_then_0_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.02" Y0="0.00" R0="4.0" X1="0.03" Y1="0.03" R1="16.0" TExpr="airU" />
+            <!-- END ID:passive_21_then_0_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:passive_21_then_0_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="passive_21_then_0_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.28" R0="-4.0" X1="0.06" Y1="-0.25" R1="6.0" TExpr="airU" />
+            <!-- END ID:passive_21_then_0_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:passive_21_then_0_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="passive_21_then_0_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.29" R0="32.0" X1="-0.26" Y1="0.33" R1="18.0" TExpr="airU" />
+            <!-- END ID:passive_21_then_0_elif0_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:passive_21_then_0_elif0_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="passive_21_then_0_elif0_4" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.14" Y0="0.26" R0="-36.0" X1="0.22" Y1="0.32" R1="-16.0" TExpr="airU" />
+            <!-- END ID:passive_21_then_0_elif0_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:passive_21_then_0_elif0_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="passive_21_then_0_elif0_5" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.30" Y0="-0.02" R0="-58.0" X1="-0.34" Y1="0.02" R1="-40.0" TExpr="airU" />
+            <!-- END ID:passive_21_then_0_elif0_5 VisualBlock:LerpPartWindow -->
+            <!-- START ID:passive_21_then_0_elif0_6 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="passive_21_then_0_elif0_6" BlockType="LerpPartWindow" Target="character" PartName="right_gauntlet" X0="0.32" Y0="0.02" R0="-72.0" X1="0.34" Y1="0.07" R1="-52.0" TExpr="airU" />
+            <!-- END ID:passive_21_then_0_elif0_6 VisualBlock:LerpPartWindow -->
+          </IfCondition.ElseIf>
+          <IfCondition.ElseIf Condition="isWalking">
+            <!-- START ID:passive_21_then_0_elif1_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="passive_21_then_0_elif1_0" BlockType="RawLuaBlock" StartLine="370" EndLine="370"><![CDATA[local stride = math.sin(animT * 15.0)]]></RawLuaBlock>
+            <!-- END ID:passive_21_then_0_elif1_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:passive_21_then_0_elif1_1 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="passive_21_then_0_elif1_1" BlockType="RawLuaBlock" StartLine="371" EndLine="371"><![CDATA[local walkBob = math.abs(math.cos(animT * 15.0)) * 0.018]]></RawLuaBlock>
+            <!-- END ID:passive_21_then_0_elif1_1 VisualBlock:RawLuaBlock -->
+            <!-- START ID:passive_21_then_0_elif1_2 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_elif1_2" BlockType="SetPartOffset" Target="character" PartName="body" X="0.02" Y="0.02 - walkBob" Rotation="12.0 + stride * 3.0" />
+            <!-- END ID:passive_21_then_0_elif1_2 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_elif1_3 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_elif1_3" BlockType="SetPartOffset" Target="character" PartName="head" X="0.06" Y="-0.26 - walkBob" Rotation="2.0" />
+            <!-- END ID:passive_21_then_0_elif1_3 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_elif1_4 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_elif1_4" BlockType="SetPartOffset" Target="character" PartName="left_leg" X="-0.18 - stride * 0.20" Y="0.33 - math.max(0.0, -stride) * 0.04" Rotation="stride * 28.0" />
+            <!-- END ID:passive_21_then_0_elif1_4 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_elif1_5 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_elif1_5" BlockType="SetPartOffset" Target="character" PartName="right_leg" X="0.18 + stride * 0.20" Y="0.33 - math.max(0.0, stride) * 0.04" Rotation="-stride * 28.0" />
+            <!-- END ID:passive_21_then_0_elif1_5 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_elif1_6 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_elif1_6" BlockType="SetPartOffset" Target="character" PartName="left_gauntlet" X="-0.30 + stride * 0.14" Y="0.02 - walkBob" Rotation="-48.0 - stride * 20.0" />
+            <!-- END ID:passive_21_then_0_elif1_6 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_elif1_7 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_elif1_7" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34 - stride * 0.14" Y="0.05 - walkBob" Rotation="-62.0 + stride * 20.0" />
+            <!-- END ID:passive_21_then_0_elif1_7 VisualBlock:SetPartOffset -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:passive_21_then_0_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="passive_21_then_0_else_0" BlockType="RawLuaBlock" StartLine="379" EndLine="379"><![CDATA[local guardPump = math.sin(animT * 5.6) * 0.022]]></RawLuaBlock>
+            <!-- END ID:passive_21_then_0_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:passive_21_then_0_else_1 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_else_1" BlockType="SetPartOffset" Target="character" PartName="body" X="swayX" Y="0.02 - bounce" Rotation="6.0 + bob * 2.2" />
+            <!-- END ID:passive_21_then_0_else_1 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_else_2 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_else_2" BlockType="SetPartOffset" Target="character" PartName="head" X="0.04 + swayX" Y="-0.27 - bounce * 1.1" Rotation="-bob * 1.5" />
+            <!-- END ID:passive_21_then_0_else_2 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_else_3 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_else_3" BlockType="SetPartOffset" Target="character" PartName="left_leg" X="-0.22" Y="0.34" Rotation="12.0" />
+            <!-- END ID:passive_21_then_0_else_3 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_else_4 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_else_4" BlockType="SetPartOffset" Target="character" PartName="right_leg" X="0.22" Y="0.34" Rotation="-12.0" />
+            <!-- END ID:passive_21_then_0_else_4 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_else_5 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_else_5" BlockType="SetPartOffset" Target="character" PartName="left_gauntlet" X="-0.34 + swayX" Y="0.01 + guardPump" Rotation="-52.0 + bob * 6.0" />
+            <!-- END ID:passive_21_then_0_else_5 VisualBlock:SetPartOffset -->
+            <!-- START ID:passive_21_then_0_else_6 VisualBlock:SetPartOffset -->
+            <SetPartOffset Id="passive_21_then_0_else_6" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34 + swayX" Y="0.04 - guardPump" Rotation="-64.0 - bob * 6.0" />
+            <!-- END ID:passive_21_then_0_else_6 VisualBlock:SetPartOffset -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:passive_21_then_0 VisualBlock:IfCondition -->
+      </IfCondition.Then>
+    </IfCondition>
+    <!-- END ID:passive_21 VisualBlock:IfCondition -->
+  </CharacterIr.OnPassive>
+  <CharacterIr.Skills>
+    <Skill x:Key="guard_crush" InputTrigger="Keys.KeyTop + Keys.KeyBottom" Animation="Brawler_Crush" Damage="24" AttackHeight="overhead" StartupFrames="12" ActiveFrames="5" RecoveryFrames="15" IsHyperFrames="true" HyperStartFrame="3" HyperFrames="13" HitStun="0.7" CooldownTime="3.8" IsBlockBreak="true" IsCustomLogic="true">
+      <Skill.Hitbox XOffsetPct="0.65" YOffsetPct="0.16" WidthPct="1.45" HeightPct="0.78" />
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_guard_crush_custom_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_custom_0" BlockType="RawLuaBlock" StartLine="651" EndLine="651"><![CDATA[local f = character.CurrentActionFrame]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_custom_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_custom_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_custom_1" BlockType="RawLuaBlock" StartLine="652" EndLine="652"><![CDATA[local dir = player.FacingRight and 1 or -1]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_custom_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_custom_2 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_guard_crush_custom_2" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_guard_crush_custom_2 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_guard_crush_custom_3 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_guard_crush_custom_3" BlockType="IfCondition" Condition="f &lt;= 11">
+          <IfCondition.Then>
+            <!-- START ID:skill_guard_crush_custom_3_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_guard_crush_custom_3_then_0" BlockType="RawLuaBlock" StartLine="656" EndLine="656"><![CDATA[local t = f / 11.0]]></RawLuaBlock>
+            <!-- END ID:skill_guard_crush_custom_3_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_guard_crush_custom_3_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="-0.03" Y1="-0.02" R1="-14.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.00" Y1="-0.30" R1="-8.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.18" Y1="-0.36" R1="-112.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_then_3 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f &lt;= 16">
+            <!-- START ID:skill_guard_crush_custom_3_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_guard_crush_custom_3_elif0_0" BlockType="RawLuaBlock" StartLine="661" EndLine="661"><![CDATA[local t = (f - 11) / 5.0]]></RawLuaBlock>
+            <!-- END ID:skill_guard_crush_custom_3_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_guard_crush_custom_3_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.03" Y0="-0.02" R0="-14.0" X1="0.07" Y1="0.07" R1="24.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.00" Y0="-0.30" R0="-8.0" X1="0.10" Y1="-0.22" R1="10.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.18" Y0="-0.36" R0="-112.0" X1="0.48" Y1="0.16" R1="14.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_elif0_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_elif0_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_elif0_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.34" R0="12.0" X1="-0.28" Y1="0.34" R1="26.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_elif0_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_elif0_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_elif0_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.22" Y0="0.34" R0="-12.0" X1="0.28" Y1="0.34" R1="-22.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_elif0_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:skill_guard_crush_custom_3_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_guard_crush_custom_3_else_0" BlockType="RawLuaBlock" StartLine="668" EndLine="668"><![CDATA[local t = (f - 16) / 16.0]]></RawLuaBlock>
+            <!-- END ID:skill_guard_crush_custom_3_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_guard_crush_custom_3_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.07" Y0="0.07" R0="24.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.10" Y0="-0.22" R0="10.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="0.48" Y0="0.16" R0="14.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_else_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_else_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_else_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.28" Y0="0.34" R0="26.0" X1="-0.22" Y1="0.34" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_else_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_guard_crush_custom_3_else_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_guard_crush_custom_3_else_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.28" Y0="0.34" R0="-22.0" X1="0.22" Y1="0.34" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_guard_crush_custom_3_else_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_guard_crush_custom_3 VisualBlock:IfCondition -->
+        <!-- START ID:skill_guard_crush_custom_4 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_guard_crush_custom_4" BlockType="IfCondition" Condition="f == 1">
+          <IfCondition.Then>
+            <!-- START ID:skill_guard_crush_custom_4_then_0 VisualBlock:PlaySkillSfx -->
+            <PlaySkillSfx Id="skill_guard_crush_custom_4_then_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="crush_charge" />
+            <!-- END ID:skill_guard_crush_custom_4_then_0 VisualBlock:PlaySkillSfx -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f &gt;= 9 and f &lt;= 13 and player.IsGrounded">
+            <!-- START ID:skill_guard_crush_custom_4_elif0_0 VisualBlock:Translate -->
+            <Translate Id="skill_guard_crush_custom_4_elif0_0" BlockType="Translate" Target="player" Dx="dir * character.WalkSpeed * GUARD_CRUSH_LUNGE_MULT * dt" Dy="0" />
+            <!-- END ID:skill_guard_crush_custom_4_elif0_0 VisualBlock:Translate -->
+            <!-- START ID:skill_guard_crush_custom_4_elif0_1 VisualBlock:SpawnAfterimage -->
+            <SpawnAfterimage Id="skill_guard_crush_custom_4_elif0_1" BlockType="SpawnAfterimage" Target="character">
+              <Arg Value="255" />
+              <Arg Value="150" />
+              <Arg Value="45" />
+            </SpawnAfterimage>
+            <!-- END ID:skill_guard_crush_custom_4_elif0_1 VisualBlock:SpawnAfterimage -->
+          </IfCondition.ElseIf>
+          <IfCondition.ElseIf Condition="f == 12">
+            <!-- START ID:skill_guard_crush_custom_4_elif1_0 VisualBlock:PlaySkillSfx -->
+            <PlaySkillSfx Id="skill_guard_crush_custom_4_elif1_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="crush_impact" />
+            <!-- END ID:skill_guard_crush_custom_4_elif1_0 VisualBlock:PlaySkillSfx -->
+            <!-- START ID:skill_guard_crush_custom_4_elif1_1 VisualBlock:SpawnVFX -->
+            <SpawnVFX Id="skill_guard_crush_custom_4_elif1_1" BlockType="SpawnVFX" Owner="player">
+              <Field Key="color" Value="{255, 155, 45 }" />
+              <Field Key="lifetime" Value="0.28" />
+              <Field Key="preset" Value="&quot;Shockwave&quot;" />
+              <Field Key="scale" Value="1.05" />
+              <Field Key="shader" Value="&quot;brawler_ground_slam&quot;" />
+              <Field Key="x_offset_pct" Value="0.055" />
+              <Field Key="y_offset_pct" Value="0.045" />
+            </SpawnVFX>
+            <!-- END ID:skill_guard_crush_custom_4_elif1_1 VisualBlock:SpawnVFX -->
+          </IfCondition.ElseIf>
+        </IfCondition>
+        <!-- END ID:skill_guard_crush_custom_4 VisualBlock:IfCondition -->
+      </Skill.OnCustomLogic>
+      <Skill.OnHit>
+        <!-- START ID:skill_guard_crush_hit_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_hit_0" BlockType="RawLuaBlock" StartLine="687" EndLine="687"><![CDATA[local ch = player.CurrentCharacter]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_hit_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_hit_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_hit_1" BlockType="RawLuaBlock" StartLine="688" EndLine="688"><![CDATA[AddGauntletHeat(ch, 25.0)]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_hit_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_hit_2 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_hit_2" BlockType="RawLuaBlock" StartLine="689" EndLine="689"><![CDATA[local dmg, heat = GetHeatBonusDamage(ch, skill.Damage)]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_hit_2 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_hit_3 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_hit_3" BlockType="RawLuaBlock" StartLine="690" EndLine="690"><![CDATA[local hot = heat >= OVERDRIVE_THRESHOLD]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_hit_3 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_hit_4 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_guard_crush_hit_4" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="dmg" HitStun="skill.HitStun" KnockbackPct="GUARD_CRUSH_KNOCKBACK_PCT" />
+        <!-- END ID:skill_guard_crush_hit_4 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_guard_crush_hit_5 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_guard_crush_hit_5" BlockType="PlaySkillSfx" Owner="player" SfxKey="crush_hit">
+          <Override Key="pitch" Value="hot and 0.88 or 0.96" />
+          <Override Key="volume" Value="hot and 0.98 or 0.90" />
+        </PlaySkillSfx>
+        <!-- END ID:skill_guard_crush_hit_5 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_guard_crush_hit_6 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_guard_crush_hit_6" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 165, 45 }" />
+          <Field Key="preset" Value="&quot;HeavyHitSpark&quot;" />
+          <Field Key="scale" Value="hot and 1.30 or 1.15" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_guard_crush_hit_6 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_guard_crush_hit_7 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_guard_crush_hit_7" BlockType="SetHitstop" Frames="hot and 7 or 6" />
+        <!-- END ID:skill_guard_crush_hit_7 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_guard_crush_hit_8 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_guard_crush_hit_8" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="hot and 12 or 10" />
+          <Arg Value="8" />
+          <Arg Value="10" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_guard_crush_hit_8 VisualBlock:CameraOrPostFX -->
+      </Skill.OnHit>
+      <Skill.OnBlockBreak>
+        <!-- START ID:skill_guard_crush_blockbreak_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_guard_crush_blockbreak_0" BlockType="RawLuaBlock" StartLine="702" EndLine="702"><![CDATA[AddGauntletHeat(player.CurrentCharacter, 35.0)]]></RawLuaBlock>
+        <!-- END ID:skill_guard_crush_blockbreak_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_guard_crush_blockbreak_1 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_guard_crush_blockbreak_1" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="GUARD_CRUSH_BREAK_DAMAGE" HitStun="GUARD_CRUSH_BREAK_STUN" KnockbackPct="GUARD_CRUSH_KNOCKBACK_PCT" />
+        <!-- END ID:skill_guard_crush_blockbreak_1 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_guard_crush_blockbreak_2 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_guard_crush_blockbreak_2" BlockType="PlaySkillSfx" Owner="player" SfxKey="crush_impact">
+          <Override Key="pitch" Value="0.85" />
+        </PlaySkillSfx>
+        <!-- END ID:skill_guard_crush_blockbreak_2 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_guard_crush_blockbreak_3 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_guard_crush_blockbreak_3" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 120, 35 }" />
+          <Field Key="preset" Value="&quot;BlockBreak&quot;" />
+          <Field Key="scale" Value="1.25" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_guard_crush_blockbreak_3 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_guard_crush_blockbreak_4 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_guard_crush_blockbreak_4" BlockType="SetHitstop" Frames="8" />
+        <!-- END ID:skill_guard_crush_blockbreak_4 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_guard_crush_blockbreak_5 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_guard_crush_blockbreak_5" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="14" />
+          <Arg Value="10" />
+          <Arg Value="14" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_guard_crush_blockbreak_5 VisualBlock:CameraOrPostFX -->
+      </Skill.OnBlockBreak>
+    </Skill>
+    <Skill x:Key="iron_parry" InputTrigger="Keys.KeyLeft" Animation="Brawler_Parry" Damage="0" AttackHeight="mid" StartupFrames="2" ActiveFrames="12" RecoveryFrames="12" HitStun="0.75" CooldownTime="2.4" IsCounter="true" IsCustomLogic="true">
+      <Skill.Hitbox XOffsetPct="0" YOffsetPct="0" WidthPct="0" HeightPct="0" />
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_iron_parry_custom_0 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_iron_parry_custom_0" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_iron_parry_custom_0 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_iron_parry_custom_1 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_iron_parry_custom_1" BlockType="IfCondition" Condition="f &lt;= 13">
+          <IfCondition.Then>
+            <!-- START ID:skill_iron_parry_custom_1_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_iron_parry_custom_1_then_0" BlockType="RawLuaBlock" StartLine="521" EndLine="521"><![CDATA[local t = SmoothStep(f / 3.0)]]></RawLuaBlock>
+            <!-- END ID:skill_iron_parry_custom_1_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_iron_parry_custom_1_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="-0.02" Y1="0.04" R1="-6.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.01" Y1="-0.25" R1="-2.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.08" Y1="-0.08" R1="-82.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_then_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_then_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_then_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.34" R0="12.0" X1="-0.25" Y1="0.34" R1="16.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_then_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_then_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_then_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.22" Y0="0.34" R0="-12.0" X1="0.25" Y1="0.34" R1="-16.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_then_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.Else>
+            <!-- START ID:skill_iron_parry_custom_1_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_iron_parry_custom_1_else_0" BlockType="RawLuaBlock" StartLine="528" EndLine="528"><![CDATA[local t = (f - 13) / 13.0]]></RawLuaBlock>
+            <!-- END ID:skill_iron_parry_custom_1_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_iron_parry_custom_1_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.02" Y0="0.04" R0="-6.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.01" Y0="-0.25" R0="-2.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.08" Y0="-0.08" R0="-82.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_else_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_else_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_else_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.25" Y0="0.34" R0="16.0" X1="-0.22" Y1="0.34" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_else_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_iron_parry_custom_1_else_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_iron_parry_custom_1_else_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.25" Y0="0.34" R0="-16.0" X1="0.22" Y1="0.34" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_iron_parry_custom_1_else_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_iron_parry_custom_1 VisualBlock:IfCondition -->
+        <!-- START ID:skill_iron_parry_custom_2 VisualBlock:OnFrameEquals -->
+        <OnFrameEquals Id="skill_iron_parry_custom_2" BlockType="OnFrameEquals" Frame="2" FrameVar="f">
+          <!-- START ID:skill_iron_parry_custom_2_0 VisualBlock:PlaySkillSfx -->
+          <PlaySkillSfx Id="skill_iron_parry_custom_2_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="parry_stance" />
+          <!-- END ID:skill_iron_parry_custom_2_0 VisualBlock:PlaySkillSfx -->
+          <!-- START ID:skill_iron_parry_custom_2_1 VisualBlock:SpawnVFX -->
+          <SpawnVFX Id="skill_iron_parry_custom_2_1" BlockType="SpawnVFX" Owner="player">
+            <Field Key="color" Value="{255, 185, 65 }" />
+            <Field Key="lifetime" Value="0.26" />
+            <Field Key="preset" Value="&quot;BlockSpark&quot;" />
+            <Field Key="scale" Value="1.15" />
+            <Field Key="shader" Value="&quot;brawler_parry_shield&quot;" />
+            <Field Key="x_offset_pct" Value="0.03" />
+          </SpawnVFX>
+          <!-- END ID:skill_iron_parry_custom_2_1 VisualBlock:SpawnVFX -->
+        </OnFrameEquals>
+        <!-- END ID:skill_iron_parry_custom_2 VisualBlock:OnFrameEquals -->
+      </Skill.OnCustomLogic>
+      <Skill.OnCounter>
+        <!-- START ID:skill_iron_parry_counter_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_iron_parry_counter_0" BlockType="RawLuaBlock" StartLine="541" EndLine="541"><![CDATA[AddGauntletHeat(player.CurrentCharacter, 30.0)]]></RawLuaBlock>
+        <!-- END ID:skill_iron_parry_counter_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_iron_parry_counter_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_iron_parry_counter_1" BlockType="RawLuaBlock" StartLine="542" EndLine="542"><![CDATA[player.Health = math.min(player.MAX_HEALTH, player.Health + PARRY_HEAL_AMOUNT)]]></RawLuaBlock>
+        <!-- END ID:skill_iron_parry_counter_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_iron_parry_counter_2 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_iron_parry_counter_2" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="PARRY_COUNTER_DAMAGE" HitStun="PARRY_COUNTER_STUN" KnockbackPct="PARRY_KNOCKBACK_PCT" />
+        <!-- END ID:skill_iron_parry_counter_2 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_iron_parry_counter_3 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_iron_parry_counter_3" BlockType="PlaySkillSfx" Owner="player" SfxKey="parry_counter" />
+        <!-- END ID:skill_iron_parry_counter_3 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_iron_parry_counter_4 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_iron_parry_counter_4" BlockType="PlaySkillSfx" Owner="player" SfxKey="parry_heal" />
+        <!-- END ID:skill_iron_parry_counter_4 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_iron_parry_counter_5 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_iron_parry_counter_5" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 200, 75 }" />
+          <Field Key="lifetime" Value="0.24" />
+          <Field Key="preset" Value="&quot;Shockwave&quot;" />
+          <Field Key="scale" Value="1.25" />
+          <Field Key="shader" Value="&quot;brawler_punch_burst&quot;" />
+          <Field Key="x_offset_pct" Value="0.05" />
+        </SpawnVFX>
+        <!-- END ID:skill_iron_parry_counter_5 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_iron_parry_counter_6 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_iron_parry_counter_6" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 195, 70 }" />
+          <Field Key="preset" Value="&quot;CounterFlash&quot;" />
+          <Field Key="scale" Value="1.2" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_iron_parry_counter_6 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_iron_parry_counter_7 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_iron_parry_counter_7" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 210, 80 }" />
+          <Field Key="preset" Value="&quot;HealGlow&quot;" />
+          <Field Key="scale" Value="1.0" />
+        </SpawnVFX>
+        <!-- END ID:skill_iron_parry_counter_7 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_iron_parry_counter_8 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_iron_parry_counter_8" BlockType="SetHitstop" Frames="7" />
+        <!-- END ID:skill_iron_parry_counter_8 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_iron_parry_counter_9 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_iron_parry_counter_9" BlockType="CameraOrPostFX" FunctionName="TriggerImpactFrame">
+          <Arg Value="4" />
+          <Arg Value="1" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_iron_parry_counter_9 VisualBlock:CameraOrPostFX -->
+        <!-- START ID:skill_iron_parry_counter_10 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_iron_parry_counter_10" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="10" />
+          <Arg Value="8" />
+          <Arg Value="12" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_iron_parry_counter_10 VisualBlock:CameraOrPostFX -->
+      </Skill.OnCounter>
+    </Skill>
+    <Skill x:Key="low_sweep" InputTrigger="Keys.KeyBottom" Animation="Brawler_Sweep" Damage="18" AttackHeight="low" StartupFrames="7" ActiveFrames="4" RecoveryFrames="12" HitStun="0.45" CooldownTime="1.1" IsCustomLogic="true">
+      <Skill.Hitbox XOffsetPct="0.7" YOffsetPct="0.62" WidthPct="1.2" HeightPct="0.32" />
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_low_sweep_custom_0 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_low_sweep_custom_0" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_low_sweep_custom_0 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_low_sweep_custom_1 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_low_sweep_custom_1" BlockType="IfCondition" Condition="f &lt;= 6">
+          <IfCondition.Then>
+            <!-- START ID:skill_low_sweep_custom_1_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_low_sweep_custom_1_then_0" BlockType="RawLuaBlock" StartLine="467" EndLine="467"><![CDATA[local t = f / 6.0]]></RawLuaBlock>
+            <!-- END ID:skill_low_sweep_custom_1_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_low_sweep_custom_1_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="-0.03" Y1="0.08" R1="10.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.01" Y1="-0.21" R1="-2.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.34" R0="12.0" X1="-0.26" Y1="0.34" R1="22.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_then_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_then_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_then_4" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.22" Y0="0.34" R0="-12.0" X1="0.14" Y1="0.33" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_then_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_then_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_then_5" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.34" Y1="0.09" R1="-22.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_then_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f &lt;= 10">
+            <!-- START ID:skill_low_sweep_custom_1_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_low_sweep_custom_1_elif0_0" BlockType="RawLuaBlock" StartLine="474" EndLine="474"><![CDATA[local t = (f - 6) / 4.0]]></RawLuaBlock>
+            <!-- END ID:skill_low_sweep_custom_1_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_low_sweep_custom_1_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.03" Y0="0.08" R0="10.0" X1="-0.05" Y1="0.10" R1="-14.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.01" Y0="-0.21" R0="-2.0" X1="-0.03" Y1="-0.19" R1="-8.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.26" Y0="0.34" R0="22.0" X1="-0.30" Y1="0.34" R1="28.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_elif0_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_elif0_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_elif0_4" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.14" Y0="0.33" R0="12.0" X1="0.58" Y1="0.35" R1="-76.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_elif0_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_elif0_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_elif0_5" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.09" R0="-22.0" X1="-0.44" Y1="0.07" R1="-10.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_elif0_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:skill_low_sweep_custom_1_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_low_sweep_custom_1_else_0" BlockType="RawLuaBlock" StartLine="481" EndLine="481"><![CDATA[local t = (f - 10) / 13.0]]></RawLuaBlock>
+            <!-- END ID:skill_low_sweep_custom_1_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_low_sweep_custom_1_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.05" Y0="0.10" R0="-14.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="-0.03" Y0="-0.19" R0="-8.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.30" Y0="0.34" R0="28.0" X1="-0.22" Y1="0.34" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_else_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_else_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_else_4" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.58" Y0="0.35" R0="-76.0" X1="0.22" Y1="0.34" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_else_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_low_sweep_custom_1_else_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_low_sweep_custom_1_else_5" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.44" Y0="0.07" R0="-10.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_low_sweep_custom_1_else_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_low_sweep_custom_1 VisualBlock:IfCondition -->
+        <!-- START ID:skill_low_sweep_custom_2 VisualBlock:OnFrameEquals -->
+        <OnFrameEquals Id="skill_low_sweep_custom_2" BlockType="OnFrameEquals" Frame="7" FrameVar="f">
+          <!-- START ID:skill_low_sweep_custom_2_0 VisualBlock:PlaySkillSfx -->
+          <PlaySkillSfx Id="skill_low_sweep_custom_2_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="sweep_swing" />
+          <!-- END ID:skill_low_sweep_custom_2_0 VisualBlock:PlaySkillSfx -->
+          <!-- START ID:skill_low_sweep_custom_2_1 VisualBlock:SpawnVFX -->
+          <SpawnVFX Id="skill_low_sweep_custom_2_1" BlockType="SpawnVFX" Owner="player">
+            <Field Key="preset" Value="&quot;Dust&quot;" />
+            <Field Key="scale" Value="0.90" />
+            <Field Key="x_offset_pct" Value="0.06" />
+          </SpawnVFX>
+          <!-- END ID:skill_low_sweep_custom_2_1 VisualBlock:SpawnVFX -->
+          <!-- START ID:skill_low_sweep_custom_2_2 VisualBlock:SpawnVFX -->
+          <SpawnVFX Id="skill_low_sweep_custom_2_2" BlockType="SpawnVFX" Owner="player">
+            <Field Key="color" Value="{255, 165, 50 }" />
+            <Field Key="lifetime" Value="0.22" />
+            <Field Key="preset" Value="&quot;Shockwave&quot;" />
+            <Field Key="scale" Value="0.88" />
+            <Field Key="shader" Value="&quot;brawler_sweep_arc&quot;" />
+            <Field Key="x_offset_pct" Value="0.045" />
+            <Field Key="y_offset_pct" Value="0.055" />
+          </SpawnVFX>
+          <!-- END ID:skill_low_sweep_custom_2_2 VisualBlock:SpawnVFX -->
+        </OnFrameEquals>
+        <!-- END ID:skill_low_sweep_custom_2 VisualBlock:OnFrameEquals -->
+      </Skill.OnCustomLogic>
+      <Skill.OnHit>
+        <!-- START ID:skill_low_sweep_hit_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_low_sweep_hit_0" BlockType="RawLuaBlock" StartLine="496" EndLine="496"><![CDATA[AddGauntletHeat(player.CurrentCharacter, 16.0)]]></RawLuaBlock>
+        <!-- END ID:skill_low_sweep_hit_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_low_sweep_hit_1 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_low_sweep_hit_1" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="skill.Damage" HitStun="skill.HitStun" KnockbackPct="SWEEP_KNOCKBACK_PCT" />
+        <!-- END ID:skill_low_sweep_hit_1 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_low_sweep_hit_2 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_low_sweep_hit_2" BlockType="PlaySkillSfx" Owner="player" SfxKey="sweep_hit" />
+        <!-- END ID:skill_low_sweep_hit_2 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_low_sweep_hit_3 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_low_sweep_hit_3" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 165, 50 }" />
+          <Field Key="preset" Value="&quot;HitSpark&quot;" />
+          <Field Key="scale" Value="0.95" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_low_sweep_hit_3 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_low_sweep_hit_4 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_low_sweep_hit_4" BlockType="SetHitstop" Frames="3" />
+        <!-- END ID:skill_low_sweep_hit_4 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_low_sweep_hit_5 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_low_sweep_hit_5" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="5" />
+          <Arg Value="3" />
+          <Arg Value="6" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_low_sweep_hit_5 VisualBlock:CameraOrPostFX -->
+      </Skill.OnHit>
+    </Skill>
+    <Skill x:Key="meteor_dive" InputTrigger="Keys.KeyTop + Keys.KeyBottom + Keys.KeyRight" Animation="Brawler_Meteor" Damage="34" AttackHeight="overhead" StartupFrames="8" ActiveFrames="10" RecoveryFrames="18" IsHyperFrames="true" HyperStartFrame="2" HyperFrames="16" HitStun="0.9" CooldownTime="7.5" IsBlockBreak="true" IsCustomLogic="true">
+      <Skill.Hitbox XOffsetPct="0.55" YOffsetPct="0.12" WidthPct="1.45" HeightPct="0.85" />
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_meteor_dive_custom_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_custom_0" BlockType="RawLuaBlock" StartLine="802" EndLine="802"><![CDATA[local dir = player.FacingRight and 1 or -1]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_custom_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_custom_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_custom_1" BlockType="RawLuaBlock" StartLine="803" EndLine="803"><![CDATA[local f = character.CurrentActionFrame]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_custom_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_custom_2 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_meteor_dive_custom_2" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_meteor_dive_custom_2 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_meteor_dive_custom_3 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_meteor_dive_custom_3" BlockType="IfCondition" Condition="f &lt;= 7">
+          <IfCondition.Then>
+            <!-- START ID:skill_meteor_dive_custom_3_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_meteor_dive_custom_3_then_0" BlockType="RawLuaBlock" StartLine="807" EndLine="807"><![CDATA[local t = f / 7.0]]></RawLuaBlock>
+            <!-- END ID:skill_meteor_dive_custom_3_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_meteor_dive_custom_3_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="-0.03" Y1="-0.02" R1="-14.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.00" Y1="-0.30" R1="-8.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.14" Y1="-0.34" R1="-116.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_then_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_then_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_then_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.34" R0="12.0" X1="-0.22" Y1="0.29" R1="28.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_then_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_then_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_then_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.22" Y0="0.34" R0="-12.0" X1="0.18" Y1="0.25" R1="-36.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_then_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f &lt;= 17">
+            <!-- START ID:skill_meteor_dive_custom_3_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_meteor_dive_custom_3_elif0_0" BlockType="RawLuaBlock" StartLine="814" EndLine="814"><![CDATA[local t = (f - 7) / 10.0]]></RawLuaBlock>
+            <!-- END ID:skill_meteor_dive_custom_3_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_meteor_dive_custom_3_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.03" Y0="-0.02" R0="-14.0" X1="0.07" Y1="0.07" R1="28.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.00" Y0="-0.30" R0="-8.0" X1="0.10" Y1="-0.22" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.14" Y0="-0.34" R0="-116.0" X1="0.44" Y1="0.26" R1="16.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_elif0_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_elif0_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_elif0_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.29" R0="28.0" X1="-0.30" Y1="0.32" R1="34.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_elif0_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_elif0_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_elif0_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.18" Y0="0.25" R0="-36.0" X1="0.24" Y1="0.32" R1="-26.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_elif0_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:skill_meteor_dive_custom_3_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_meteor_dive_custom_3_else_0" BlockType="RawLuaBlock" StartLine="821" EndLine="821"><![CDATA[local t = (f - 17) / 19.0]]></RawLuaBlock>
+            <!-- END ID:skill_meteor_dive_custom_3_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_meteor_dive_custom_3_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.07" Y0="0.07" R0="28.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.10" Y0="-0.22" R0="12.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="0.44" Y0="0.26" R0="16.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_else_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_else_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_else_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.30" Y0="0.32" R0="34.0" X1="-0.22" Y1="0.34" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_else_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_meteor_dive_custom_3_else_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_meteor_dive_custom_3_else_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.24" Y0="0.32" R0="-26.0" X1="0.22" Y1="0.34" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_meteor_dive_custom_3_else_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_meteor_dive_custom_3 VisualBlock:IfCondition -->
+        <!-- START ID:skill_meteor_dive_custom_4 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_meteor_dive_custom_4" BlockType="IfCondition" Condition="f == 1">
+          <IfCondition.Then>
+            <!-- START ID:skill_meteor_dive_custom_4_then_0 VisualBlock:SetCustomData -->
+            <SetCustomData Id="skill_meteor_dive_custom_4_then_0" BlockType="SetCustomData" Target="character" Key="meteor_landed" ValueExpr="0" />
+            <!-- END ID:skill_meteor_dive_custom_4_then_0 VisualBlock:SetCustomData -->
+            <!-- START ID:skill_meteor_dive_custom_4_then_1 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_meteor_dive_custom_4_then_1" BlockType="RawLuaBlock" StartLine="831" EndLine="831"><![CDATA[player.IsGrounded = false]]></RawLuaBlock>
+            <!-- END ID:skill_meteor_dive_custom_4_then_1 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_meteor_dive_custom_4_then_2 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_meteor_dive_custom_4_then_2" BlockType="RawLuaBlock" StartLine="832" EndLine="832"><![CDATA[player:SetVelocityPct(dir * 0.28, METEOR_LEAP_VEL_Y_PCT)]]></RawLuaBlock>
+            <!-- END ID:skill_meteor_dive_custom_4_then_2 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_meteor_dive_custom_4_then_3 VisualBlock:PlaySkillSfx -->
+            <PlaySkillSfx Id="skill_meteor_dive_custom_4_then_3" BlockType="PlaySkillSfx" Owner="player" SfxKey="meteor_leap" />
+            <!-- END ID:skill_meteor_dive_custom_4_then_3 VisualBlock:PlaySkillSfx -->
+            <!-- START ID:skill_meteor_dive_custom_4_then_4 VisualBlock:SpawnVFX -->
+            <SpawnVFX Id="skill_meteor_dive_custom_4_then_4" BlockType="SpawnVFX" Owner="player">
+              <Field Key="preset" Value="&quot;Dust&quot;" />
+              <Field Key="scale" Value="1.1" />
+            </SpawnVFX>
+            <!-- END ID:skill_meteor_dive_custom_4_then_4 VisualBlock:SpawnVFX -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f == 8">
+            <!-- START ID:skill_meteor_dive_custom_4_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_meteor_dive_custom_4_elif0_0" BlockType="RawLuaBlock" StartLine="836" EndLine="836"><![CDATA[player:SetVelocityPct(dir * METEOR_DIVE_VEL_X_PCT, METEOR_DIVE_VEL_Y_PCT)]]></RawLuaBlock>
+            <!-- END ID:skill_meteor_dive_custom_4_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_meteor_dive_custom_4_elif0_1 VisualBlock:SpawnAfterimage -->
+            <SpawnAfterimage Id="skill_meteor_dive_custom_4_elif0_1" BlockType="SpawnAfterimage" Target="character">
+              <Arg Value="255" />
+              <Arg Value="110" />
+              <Arg Value="35" />
+            </SpawnAfterimage>
+            <!-- END ID:skill_meteor_dive_custom_4_elif0_1 VisualBlock:SpawnAfterimage -->
+            <!-- START ID:skill_meteor_dive_custom_4_elif0_2 VisualBlock:SpawnVFX -->
+            <SpawnVFX Id="skill_meteor_dive_custom_4_elif0_2" BlockType="SpawnVFX" Owner="player">
+              <Field Key="color" Value="{255, 145, 40 }" />
+              <Field Key="lifetime" Value="0.20" />
+              <Field Key="preset" Value="&quot;Shockwave&quot;" />
+              <Field Key="rotation" Value="55" />
+              <Field Key="scale" Value="1.15" />
+              <Field Key="shader" Value="&quot;brawler_punch_burst&quot;" />
+              <Field Key="x_offset_pct" Value="0.04" />
+              <Field Key="y_offset_pct" Value="0.02" />
+            </SpawnVFX>
+            <!-- END ID:skill_meteor_dive_custom_4_elif0_2 VisualBlock:SpawnVFX -->
+          </IfCondition.ElseIf>
+          <IfCondition.ElseIf Condition="f &gt;= 9 and f &lt;= 18 and(character.CustomData[&quot;meteor_landed&quot;] or 0) == 0">
+            <!-- START ID:skill_meteor_dive_custom_4_elif1_0 VisualBlock:SpawnAfterimage -->
+            <SpawnAfterimage Id="skill_meteor_dive_custom_4_elif1_0" BlockType="SpawnAfterimage" Target="character">
+              <Arg Value="255" />
+              <Arg Value="130" />
+              <Arg Value="40" />
+            </SpawnAfterimage>
+            <!-- END ID:skill_meteor_dive_custom_4_elif1_0 VisualBlock:SpawnAfterimage -->
+            <!-- START ID:skill_meteor_dive_custom_4_elif1_1 VisualBlock:IfCondition -->
+            <IfCondition Id="skill_meteor_dive_custom_4_elif1_1" BlockType="IfCondition" Condition="player.IsGrounded or f == 17">
+              <IfCondition.Then>
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_0 VisualBlock:SetCustomData -->
+                <SetCustomData Id="skill_meteor_dive_custom_4_elif1_1_then_0" BlockType="SetCustomData" Target="character" Key="meteor_landed" ValueExpr="1" />
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_0 VisualBlock:SetCustomData -->
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_1 VisualBlock:RawLuaBlock -->
+                <RawLuaBlock Id="skill_meteor_dive_custom_4_elif1_1_then_1" BlockType="RawLuaBlock" StartLine="843" EndLine="843"><![CDATA[player:SetVelocityPct(0, 0)]]></RawLuaBlock>
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_1 VisualBlock:RawLuaBlock -->
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_2 VisualBlock:PlaySkillSfx -->
+                <PlaySkillSfx Id="skill_meteor_dive_custom_4_elif1_1_then_2" BlockType="PlaySkillSfx" Owner="player" SfxKey="meteor_slam">
+                  <Override Key="duck_frames" Value="14" />
+                  <Override Key="duck_recovery" Value="0.60" />
+                  <Override Key="duck_world" Value="0.05" />
+                </PlaySkillSfx>
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_2 VisualBlock:PlaySkillSfx -->
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_3 VisualBlock:CameraOrPostFX -->
+                <CameraOrPostFX Id="skill_meteor_dive_custom_4_elif1_1_then_3" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+                  <Arg Value="14" />
+                  <Arg Value="18" />
+                  <Arg Value="16" />
+                </CameraOrPostFX>
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_3 VisualBlock:CameraOrPostFX -->
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_4 VisualBlock:SpawnVFX -->
+                <SpawnVFX Id="skill_meteor_dive_custom_4_elif1_1_then_4" BlockType="SpawnVFX" Owner="player">
+                  <Field Key="color" Value="{255, 135, 35 }" />
+                  <Field Key="preset" Value="&quot;Explosion&quot;" />
+                  <Field Key="scale" Value="1.35" />
+                  <Field Key="x_offset_pct" Value="0.04" />
+                  <Field Key="y_offset_pct" Value="0.06" />
+                </SpawnVFX>
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_4 VisualBlock:SpawnVFX -->
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_5 VisualBlock:SpawnVFX -->
+                <SpawnVFX Id="skill_meteor_dive_custom_4_elif1_1_then_5" BlockType="SpawnVFX" Owner="player">
+                  <Field Key="color" Value="{255, 160, 45 }" />
+                  <Field Key="lifetime" Value="0.34" />
+                  <Field Key="preset" Value="&quot;Shockwave&quot;" />
+                  <Field Key="scale" Value="1.25" />
+                  <Field Key="shader" Value="&quot;brawler_meteor_impact&quot;" />
+                  <Field Key="x_offset_pct" Value="0.045" />
+                  <Field Key="y_offset_pct" Value="0.05" />
+                </SpawnVFX>
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_5 VisualBlock:SpawnVFX -->
+                <!-- START ID:skill_meteor_dive_custom_4_elif1_1_then_6 VisualBlock:SpawnVFX -->
+                <SpawnVFX Id="skill_meteor_dive_custom_4_elif1_1_then_6" BlockType="SpawnVFX" Owner="player">
+                  <Field Key="preset" Value="&quot;Dust&quot;" />
+                  <Field Key="scale" Value="1.4" />
+                </SpawnVFX>
+                <!-- END ID:skill_meteor_dive_custom_4_elif1_1_then_6 VisualBlock:SpawnVFX -->
+              </IfCondition.Then>
+            </IfCondition>
+            <!-- END ID:skill_meteor_dive_custom_4_elif1_1 VisualBlock:IfCondition -->
+          </IfCondition.ElseIf>
+        </IfCondition>
+        <!-- END ID:skill_meteor_dive_custom_4 VisualBlock:IfCondition -->
+      </Skill.OnCustomLogic>
+      <Skill.OnHit>
+        <!-- START ID:skill_meteor_dive_hit_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_hit_0" BlockType="RawLuaBlock" StartLine="858" EndLine="858"><![CDATA[local ch = player.CurrentCharacter]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_hit_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_hit_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_hit_1" BlockType="RawLuaBlock" StartLine="859" EndLine="859"><![CDATA[AddGauntletHeat(ch, 30.0)]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_hit_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_hit_2 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_hit_2" BlockType="RawLuaBlock" StartLine="860" EndLine="860"><![CDATA[local dmg, heat = GetHeatBonusDamage(ch, skill.Damage)]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_hit_2 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_hit_3 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_hit_3" BlockType="RawLuaBlock" StartLine="861" EndLine="861"><![CDATA[local hot = heat >= OVERDRIVE_THRESHOLD]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_hit_3 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_hit_4 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_meteor_dive_hit_4" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="dmg" HitStun="skill.HitStun" KnockbackPct="METEOR_BREAK_KNOCKBACK_PCT" />
+        <!-- END ID:skill_meteor_dive_hit_4 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_meteor_dive_hit_5 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_meteor_dive_hit_5" BlockType="PlaySkillSfx" Owner="player" SfxKey="meteor_hit">
+          <Override Key="pitch" Value="hot and 0.80 or 0.86" />
+          <Override Key="volume" Value="hot and 1.00 or 0.94" />
+        </PlaySkillSfx>
+        <!-- END ID:skill_meteor_dive_hit_5 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_meteor_dive_hit_6 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_meteor_dive_hit_6" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 145, 35 }" />
+          <Field Key="preset" Value="&quot;HeavyHitSpark&quot;" />
+          <Field Key="scale" Value="hot and 1.45 or 1.35" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_meteor_dive_hit_6 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_meteor_dive_hit_7 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_meteor_dive_hit_7" BlockType="SetHitstop" Frames="hot and 9 or 8" />
+        <!-- END ID:skill_meteor_dive_hit_7 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_meteor_dive_hit_8 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_meteor_dive_hit_8" BlockType="CameraOrPostFX" FunctionName="TriggerImpactFrame">
+          <Arg Value="5" />
+          <Arg Value="1" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_meteor_dive_hit_8 VisualBlock:CameraOrPostFX -->
+        <!-- START ID:skill_meteor_dive_hit_9 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_meteor_dive_hit_9" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="14" />
+          <Arg Value="18" />
+          <Arg Value="16" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_meteor_dive_hit_9 VisualBlock:CameraOrPostFX -->
+      </Skill.OnHit>
+      <Skill.OnBlockBreak>
+        <!-- START ID:skill_meteor_dive_blockbreak_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_meteor_dive_blockbreak_0" BlockType="RawLuaBlock" StartLine="874" EndLine="874"><![CDATA[AddGauntletHeat(player.CurrentCharacter, 40.0)]]></RawLuaBlock>
+        <!-- END ID:skill_meteor_dive_blockbreak_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_meteor_dive_blockbreak_1 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_meteor_dive_blockbreak_1" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="METEOR_BREAK_DAMAGE" HitStun="METEOR_BREAK_STUN" KnockbackPct="METEOR_BREAK_KNOCKBACK_PCT" />
+        <!-- END ID:skill_meteor_dive_blockbreak_1 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_meteor_dive_blockbreak_2 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_meteor_dive_blockbreak_2" BlockType="PlaySkillSfx" Owner="player" SfxKey="meteor_slam">
+          <Override Key="pitch" Value="0.82" />
+        </PlaySkillSfx>
+        <!-- END ID:skill_meteor_dive_blockbreak_2 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_meteor_dive_blockbreak_3 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_meteor_dive_blockbreak_3" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 110, 30 }" />
+          <Field Key="preset" Value="&quot;BlockBreak&quot;" />
+          <Field Key="scale" Value="1.40" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_meteor_dive_blockbreak_3 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_meteor_dive_blockbreak_4 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_meteor_dive_blockbreak_4" BlockType="SetHitstop" Frames="10" />
+        <!-- END ID:skill_meteor_dive_blockbreak_4 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_meteor_dive_blockbreak_5 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_meteor_dive_blockbreak_5" BlockType="CameraOrPostFX" FunctionName="TriggerImpactFrame">
+          <Arg Value="6" />
+          <Arg Value="2" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_meteor_dive_blockbreak_5 VisualBlock:CameraOrPostFX -->
+        <!-- START ID:skill_meteor_dive_blockbreak_6 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_meteor_dive_blockbreak_6" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="16" />
+          <Arg Value="20" />
+          <Arg Value="18" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_meteor_dive_blockbreak_6 VisualBlock:CameraOrPostFX -->
+      </Skill.OnBlockBreak>
+    </Skill>
+    <Skill x:Key="plasma_shot" InputTrigger="Keys.KeyRight" Animation="Brawler_Blast" Damage="0" AttackHeight="mid" StartupFrames="7" ActiveFrames="4" RecoveryFrames="11" HitStun="0.35" CooldownTime="1.4" IsCustomLogic="true">
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_plasma_shot_custom_0 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_plasma_shot_custom_0" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_plasma_shot_custom_0 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_plasma_shot_custom_1 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_plasma_shot_custom_1" BlockType="IfCondition" Condition="f &lt;= 6">
+          <IfCondition.Then>
+            <!-- START ID:skill_plasma_shot_custom_1_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_plasma_shot_custom_1_then_0" BlockType="RawLuaBlock" StartLine="572" EndLine="572"><![CDATA[local t = f / 6.0]]></RawLuaBlock>
+            <!-- END ID:skill_plasma_shot_custom_1_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_plasma_shot_custom_1_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="-0.04" Y1="0.03" R1="-8.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_plasma_shot_custom_1_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.02" Y1="-0.27" R1="-4.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_plasma_shot_custom_1_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.26" Y1="-0.02" R1="-62.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_then_3 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f &lt;= 10">
+            <!-- START ID:skill_plasma_shot_custom_1_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_plasma_shot_custom_1_elif0_0" BlockType="RawLuaBlock" StartLine="577" EndLine="577"><![CDATA[local t = (f - 6) / 4.0]]></RawLuaBlock>
+            <!-- END ID:skill_plasma_shot_custom_1_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_plasma_shot_custom_1_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.04" Y0="0.03" R0="-8.0" X1="0.06" Y1="0.03" R1="18.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_plasma_shot_custom_1_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.02" Y0="-0.27" R0="-4.0" X1="0.09" Y1="-0.26" R1="4.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_plasma_shot_custom_1_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.26" Y0="-0.02" R0="-62.0" X1="0.26" Y1="0.02" R1="-45.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_elif0_3 VisualBlock:LerpPartWindow -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:skill_plasma_shot_custom_1_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_plasma_shot_custom_1_else_0" BlockType="RawLuaBlock" StartLine="582" EndLine="582"><![CDATA[local t = (f - 10) / 12.0]]></RawLuaBlock>
+            <!-- END ID:skill_plasma_shot_custom_1_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_plasma_shot_custom_1_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.06" Y0="0.03" R0="18.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_plasma_shot_custom_1_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.09" Y0="-0.26" R0="4.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_plasma_shot_custom_1_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_plasma_shot_custom_1_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="0.26" Y0="0.02" R0="-45.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_plasma_shot_custom_1_else_3 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_plasma_shot_custom_1 VisualBlock:IfCondition -->
+        <!-- START ID:skill_plasma_shot_custom_2 VisualBlock:OnFrameEquals -->
+        <OnFrameEquals Id="skill_plasma_shot_custom_2" BlockType="OnFrameEquals" Frame="7" FrameVar="f">
+          <!-- START ID:skill_plasma_shot_custom_2_0 VisualBlock:RawLuaBlock -->
+          <RawLuaBlock Id="skill_plasma_shot_custom_2_0" BlockType="RawLuaBlock" StartLine="589" EndLine="589"><![CDATA[local heat = character.CustomData["heat"] or 0.0]]></RawLuaBlock>
+          <!-- END ID:skill_plasma_shot_custom_2_0 VisualBlock:RawLuaBlock -->
+          <!-- START ID:skill_plasma_shot_custom_2_1 VisualBlock:RawLuaBlock -->
+          <RawLuaBlock Id="skill_plasma_shot_custom_2_1" BlockType="RawLuaBlock" StartLine="590" EndLine="590"><![CDATA[local isOverdrive = heat >= OVERDRIVE_THRESHOLD]]></RawLuaBlock>
+          <!-- END ID:skill_plasma_shot_custom_2_1 VisualBlock:RawLuaBlock -->
+          <!-- START ID:skill_plasma_shot_custom_2_2 VisualBlock:IfCondition -->
+          <IfCondition Id="skill_plasma_shot_custom_2_2" BlockType="IfCondition" Condition="isOverdrive">
+            <IfCondition.Then>
+              <!-- START ID:skill_plasma_shot_custom_2_2_then_0 VisualBlock:PlaySkillSfx -->
+              <PlaySkillSfx Id="skill_plasma_shot_custom_2_2_then_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="blast_overdrive" />
+              <!-- END ID:skill_plasma_shot_custom_2_2_then_0 VisualBlock:PlaySkillSfx -->
+              <!-- START ID:skill_plasma_shot_custom_2_2_then_1 VisualBlock:SpawnVFX -->
+              <SpawnVFX Id="skill_plasma_shot_custom_2_2_then_1" BlockType="SpawnVFX" Owner="player">
+                <Field Key="color" Value="{255, 130, 35 }" />
+                <Field Key="lifetime" Value="0.22" />
+                <Field Key="preset" Value="&quot;Shockwave&quot;" />
+                <Field Key="scale" Value="1.05" />
+                <Field Key="shader" Value="&quot;brawler_punch_burst&quot;" />
+                <Field Key="x_offset_pct" Value="0.06" />
+              </SpawnVFX>
+              <!-- END ID:skill_plasma_shot_custom_2_2_then_1 VisualBlock:SpawnVFX -->
+              <!-- START ID:skill_plasma_shot_custom_2_2_then_2 VisualBlock:CameraOrPostFX -->
+              <CameraOrPostFX Id="skill_plasma_shot_custom_2_2_then_2" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+                <Arg Value="5" />
+                <Arg Value="3" />
+                <Arg Value="6" />
+              </CameraOrPostFX>
+              <!-- END ID:skill_plasma_shot_custom_2_2_then_2 VisualBlock:CameraOrPostFX -->
+            </IfCondition.Then>
+            <IfCondition.Else>
+              <!-- START ID:skill_plasma_shot_custom_2_2_else_0 VisualBlock:PlaySkillSfx -->
+              <PlaySkillSfx Id="skill_plasma_shot_custom_2_2_else_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="blast_fire" />
+              <!-- END ID:skill_plasma_shot_custom_2_2_else_0 VisualBlock:PlaySkillSfx -->
+              <!-- START ID:skill_plasma_shot_custom_2_2_else_1 VisualBlock:SpawnVFX -->
+              <SpawnVFX Id="skill_plasma_shot_custom_2_2_else_1" BlockType="SpawnVFX" Owner="player">
+                <Field Key="color" Value="{255, 155, 45 }" />
+                <Field Key="lifetime" Value="0.18" />
+                <Field Key="preset" Value="&quot;HitSpark&quot;" />
+                <Field Key="scale" Value="0.90" />
+                <Field Key="shader" Value="&quot;brawler_punch_burst&quot;" />
+                <Field Key="x_offset_pct" Value="0.06" />
+              </SpawnVFX>
+              <!-- END ID:skill_plasma_shot_custom_2_2_else_1 VisualBlock:SpawnVFX -->
+            </IfCondition.Else>
+          </IfCondition>
+          <!-- END ID:skill_plasma_shot_custom_2_2 VisualBlock:IfCondition -->
+          <!-- START ID:skill_plasma_shot_custom_2_3 VisualBlock:RawLuaBlock -->
+          <RawLuaBlock Id="skill_plasma_shot_custom_2_3" BlockType="RawLuaBlock" StartLine="601" EndLine="601"><![CDATA[local projDmg = isOverdrive and 18 or 14]]></RawLuaBlock>
+          <!-- END ID:skill_plasma_shot_custom_2_3 VisualBlock:RawLuaBlock -->
+          <!-- START ID:skill_plasma_shot_custom_2_4 VisualBlock:RawLuaBlock -->
+          <RawLuaBlock Id="skill_plasma_shot_custom_2_4" BlockType="RawLuaBlock" StartLine="602" EndLine="602"><![CDATA[local projKb  = isOverdrive and 0.22 or 0.16]]></RawLuaBlock>
+          <!-- END ID:skill_plasma_shot_custom_2_4 VisualBlock:RawLuaBlock -->
+          <!-- START ID:skill_plasma_shot_custom_2_5 VisualBlock:SpawnProjectile -->
+          <SpawnProjectile Id="skill_plasma_shot_custom_2_5" BlockType="SpawnProjectile" Owner="player" OnHitProjParam="proj">
+            <SpawnProjectile.Config>
+              <Field Key="color" Value="isOverdrive and {255, 105, 30 }or {255, 140, 40 }" />
+              <Field Key="damage" Value="projDmg" />
+              <Field Key="height_pct" Value="isOverdrive and 0.078 or 0.062" />
+              <Field Key="hitStun" Value="isOverdrive and 0.40 or 0.34" />
+              <Field Key="knockback_pct" Value="projKb" />
+              <Field Key="lifetime" Value="2.0" />
+              <Field Key="scroll_speed" Value="isOverdrive and 2.2 or 1.4" />
+              <Field Key="shader" Value="&quot;brawler_kinetic_orb&quot;" />
+              <Field Key="speed_x_pct" Value="isOverdrive and 0.62 or 0.52" />
+              <Field Key="width_pct" Value="isOverdrive and 0.062 or 0.048" />
+              <Field Key="x_offset_pct" Value="0.06" />
+              <Field Key="y_offset_pct" Value="-0.01" />
+            </SpawnProjectile.Config>
+            <SpawnProjectile.OnHit>
+              <!-- START ID:skill_plasma_shot_custom_2_5_onhit_0 VisualBlock:RawLuaBlock -->
+              <RawLuaBlock Id="skill_plasma_shot_custom_2_5_onhit_0" BlockType="RawLuaBlock" StartLine="618" EndLine="618"><![CDATA[AddGauntletHeat(player.CurrentCharacter, 15.0)]]></RawLuaBlock>
+              <!-- END ID:skill_plasma_shot_custom_2_5_onhit_0 VisualBlock:RawLuaBlock -->
+              <!-- START ID:skill_plasma_shot_custom_2_5_onhit_1 VisualBlock:ApplyHitForce -->
+              <ApplyHitForce Id="skill_plasma_shot_custom_2_5_onhit_1" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="projDmg" HitStun="isOverdrive and 0.40 or 0.34" KnockbackPct="projKb" />
+              <!-- END ID:skill_plasma_shot_custom_2_5_onhit_1 VisualBlock:ApplyHitForce -->
+              <!-- START ID:skill_plasma_shot_custom_2_5_onhit_2 VisualBlock:PlaySkillSfx -->
+              <PlaySkillSfx Id="skill_plasma_shot_custom_2_5_onhit_2" BlockType="PlaySkillSfx" Owner="player" SfxKey="blast_hit">
+                <Override Key="pitch" Value="isOverdrive and 0.92 or 1.00" />
+              </PlaySkillSfx>
+              <!-- END ID:skill_plasma_shot_custom_2_5_onhit_2 VisualBlock:PlaySkillSfx -->
+              <!-- START ID:skill_plasma_shot_custom_2_5_onhit_3 VisualBlock:SpawnVFX -->
+              <SpawnVFX Id="skill_plasma_shot_custom_2_5_onhit_3" BlockType="SpawnVFX" Owner="player">
+                <Field Key="color" Value="isOverdrive and {255, 110, 30 }or {255, 145, 40 }" />
+                <Field Key="preset" Value="&quot;Explosion&quot;" />
+                <Field Key="scale" Value="isOverdrive and 1.05 or 0.85" />
+                <Field Key="spawn_at_target" Value="true" />
+              </SpawnVFX>
+              <!-- END ID:skill_plasma_shot_custom_2_5_onhit_3 VisualBlock:SpawnVFX -->
+              <!-- START ID:skill_plasma_shot_custom_2_5_onhit_4 VisualBlock:SetHitstop -->
+              <SetHitstop Id="skill_plasma_shot_custom_2_5_onhit_4" BlockType="SetHitstop" Frames="isOverdrive and 4 or 3" />
+              <!-- END ID:skill_plasma_shot_custom_2_5_onhit_4 VisualBlock:SetHitstop -->
+            </SpawnProjectile.OnHit>
+          </SpawnProjectile>
+          <!-- END ID:skill_plasma_shot_custom_2_5 VisualBlock:SpawnProjectile -->
+        </OnFrameEquals>
+        <!-- END ID:skill_plasma_shot_custom_2 VisualBlock:OnFrameEquals -->
+      </Skill.OnCustomLogic>
+    </Skill>
+    <Skill x:Key="quick_jab" InputTrigger="Keys.KeyTop" Animation="Brawler_Jab" Damage="10" AttackHeight="mid" StartupFrames="3" ActiveFrames="3" RecoveryFrames="6" HitStun="0.24" CooldownTime="0.34" IsCustomLogic="true">
+      <Skill.Hitbox XOffsetPct="0.65" YOffsetPct="0.34" WidthPct="1.05" HeightPct="0.34" />
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_quick_jab_custom_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_quick_jab_custom_0" BlockType="RawLuaBlock" StartLine="405" EndLine="405"><![CDATA[local dir = player.FacingRight and 1 or -1]]></RawLuaBlock>
+        <!-- END ID:skill_quick_jab_custom_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_quick_jab_custom_1 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_quick_jab_custom_1" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_quick_jab_custom_1 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_quick_jab_custom_2 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_quick_jab_custom_2" BlockType="IfCondition" Condition="f &lt;= 2">
+          <IfCondition.Then>
+            <!-- START ID:skill_quick_jab_custom_2_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_quick_jab_custom_2_then_0" BlockType="RawLuaBlock" StartLine="410" EndLine="410"><![CDATA[local t = f / 2.0]]></RawLuaBlock>
+            <!-- END ID:skill_quick_jab_custom_2_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_quick_jab_custom_2_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="-0.03" Y1="0.02" R1="-4.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.02" Y1="-0.27" R1="-4.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.28" Y1="0.00" R1="-36.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_then_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_then_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_then_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.34" R0="12.0" X1="-0.25" Y1="0.34" R1="18.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_then_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_then_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_then_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.22" Y0="0.34" R0="-12.0" X1="0.24" Y1="0.34" R1="-14.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_then_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="f &lt;= 5">
+            <!-- START ID:skill_quick_jab_custom_2_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_quick_jab_custom_2_elif0_0" BlockType="RawLuaBlock" StartLine="417" EndLine="417"><![CDATA[local t = (f - 2) / 3.0]]></RawLuaBlock>
+            <!-- END ID:skill_quick_jab_custom_2_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_quick_jab_custom_2_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="-0.03" Y0="0.02" R0="-4.0" X1="0.06" Y1="0.02" R1="16.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.02" Y0="-0.27" R0="-4.0" X1="0.09" Y1="-0.26" R1="4.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.28" Y0="0.00" R0="-36.0" X1="-0.46" Y1="0.06" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_elif0_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_elif0_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_elif0_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.25" Y0="0.34" R0="18.0" X1="-0.30" Y1="0.34" R1="24.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_elif0_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_elif0_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_elif0_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.24" Y0="0.34" R0="-14.0" X1="0.28" Y1="0.34" R1="-20.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_elif0_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:skill_quick_jab_custom_2_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_quick_jab_custom_2_else_0" BlockType="RawLuaBlock" StartLine="424" EndLine="424"><![CDATA[local t = (f - 5) / 7.0]]></RawLuaBlock>
+            <!-- END ID:skill_quick_jab_custom_2_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_quick_jab_custom_2_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.06" Y0="0.02" R0="16.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.09" Y0="-0.26" R0="4.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.46" Y0="0.06" R0="-12.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_else_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_else_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_else_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.30" Y0="0.34" R0="24.0" X1="-0.22" Y1="0.34" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_else_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_quick_jab_custom_2_else_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_quick_jab_custom_2_else_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.28" Y0="0.34" R0="-20.0" X1="0.22" Y1="0.34" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_quick_jab_custom_2_else_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_quick_jab_custom_2 VisualBlock:IfCondition -->
+        <!-- START ID:skill_quick_jab_custom_3 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_quick_jab_custom_3" BlockType="IfCondition" Condition="f &gt;= 2 and f &lt;= 4 and player.IsGrounded">
+          <IfCondition.Then>
+            <!-- START ID:skill_quick_jab_custom_3_then_0 VisualBlock:Translate -->
+            <Translate Id="skill_quick_jab_custom_3_then_0" BlockType="Translate" Target="player" Dx="dir * character.WalkSpeed * JAB_LUNGE_SPEED_MULT * dt" Dy="0" />
+            <!-- END ID:skill_quick_jab_custom_3_then_0 VisualBlock:Translate -->
+          </IfCondition.Then>
+        </IfCondition>
+        <!-- END ID:skill_quick_jab_custom_3 VisualBlock:IfCondition -->
+        <!-- START ID:skill_quick_jab_custom_4 VisualBlock:OnFrameEquals -->
+        <OnFrameEquals Id="skill_quick_jab_custom_4" BlockType="OnFrameEquals" Frame="3" FrameVar="f">
+          <!-- START ID:skill_quick_jab_custom_4_0 VisualBlock:PlaySkillSfx -->
+          <PlaySkillSfx Id="skill_quick_jab_custom_4_0" BlockType="PlaySkillSfx" Owner="player" SfxKey="jab_swing" />
+          <!-- END ID:skill_quick_jab_custom_4_0 VisualBlock:PlaySkillSfx -->
+          <!-- START ID:skill_quick_jab_custom_4_1 VisualBlock:SpawnVFX -->
+          <SpawnVFX Id="skill_quick_jab_custom_4_1" BlockType="SpawnVFX" Owner="player">
+            <Field Key="color" Value="{255, 175, 55 }" />
+            <Field Key="lifetime" Value="0.16" />
+            <Field Key="preset" Value="&quot;HitSpark&quot;" />
+            <Field Key="scale" Value="0.78" />
+            <Field Key="shader" Value="&quot;brawler_punch_burst&quot;" />
+            <Field Key="x_offset_pct" Value="0.055" />
+            <Field Key="y_offset_pct" Value="0.0" />
+          </SpawnVFX>
+          <!-- END ID:skill_quick_jab_custom_4_1 VisualBlock:SpawnVFX -->
+        </OnFrameEquals>
+        <!-- END ID:skill_quick_jab_custom_4 VisualBlock:OnFrameEquals -->
+      </Skill.OnCustomLogic>
+      <Skill.OnHit>
+        <!-- START ID:skill_quick_jab_hit_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_quick_jab_hit_0" BlockType="RawLuaBlock" StartLine="441" EndLine="441"><![CDATA[AddGauntletHeat(player.CurrentCharacter, 12.0)]]></RawLuaBlock>
+        <!-- END ID:skill_quick_jab_hit_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_quick_jab_hit_1 VisualBlock:ApplyHitForce -->
+        <ApplyHitForce Id="skill_quick_jab_hit_1" BlockType="ApplyHitForce" Attacker="player" Defender="target" Damage="skill.Damage" HitStun="skill.HitStun" KnockbackPct="JAB_KNOCKBACK_PCT" />
+        <!-- END ID:skill_quick_jab_hit_1 VisualBlock:ApplyHitForce -->
+        <!-- START ID:skill_quick_jab_hit_2 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_quick_jab_hit_2" BlockType="PlaySkillSfx" Owner="player" SfxKey="jab_hit" />
+        <!-- END ID:skill_quick_jab_hit_2 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_quick_jab_hit_3 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_quick_jab_hit_3" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 175, 55 }" />
+          <Field Key="preset" Value="&quot;HitSpark&quot;" />
+          <Field Key="scale" Value="0.80" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_quick_jab_hit_3 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_quick_jab_hit_4 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_quick_jab_hit_4" BlockType="SetHitstop" Frames="2" />
+        <!-- END ID:skill_quick_jab_hit_4 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_quick_jab_hit_5 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_quick_jab_hit_5" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="3" />
+          <Arg Value="2" />
+          <Arg Value="4" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_quick_jab_hit_5 VisualBlock:CameraOrPostFX -->
+      </Skill.OnHit>
+    </Skill>
+    <Skill x:Key="rising_uppercut" InputTrigger="Keys.KeyTop + Keys.KeyRight" Animation="Brawler_Uppercut" Damage="21" AttackHeight="overhead" StartupFrames="5" ActiveFrames="8" RecoveryFrames="14" HitStun="0.85" CooldownTime="2.8" IsCustomLogic="true">
+      <Skill.Hitbox XOffsetPct="0.6" YOffsetPct="-0.35" WidthPct="1" HeightPct="1.05" />
+      <Skill.OnCustomLogic>
+        <!-- START ID:skill_rising_uppercut_custom_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_rising_uppercut_custom_0" BlockType="RawLuaBlock" StartLine="724" EndLine="724"><![CDATA[local dir = player.FacingRight and 1 or -1]]></RawLuaBlock>
+        <!-- END ID:skill_rising_uppercut_custom_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_rising_uppercut_custom_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_rising_uppercut_custom_1" BlockType="RawLuaBlock" StartLine="725" EndLine="725"><![CDATA[local frame = character.CurrentActionFrame]]></RawLuaBlock>
+        <!-- END ID:skill_rising_uppercut_custom_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_rising_uppercut_custom_2 VisualBlock:SetPartOffset -->
+        <SetPartOffset Id="skill_rising_uppercut_custom_2" BlockType="SetPartOffset" Target="character" PartName="right_gauntlet" X="0.34" Y="0.06" Rotation="-45.0" />
+        <!-- END ID:skill_rising_uppercut_custom_2 VisualBlock:SetPartOffset -->
+        <!-- START ID:skill_rising_uppercut_custom_3 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_rising_uppercut_custom_3" BlockType="IfCondition" Condition="frame &lt;= 4">
+          <IfCondition.Then>
+            <!-- START ID:skill_rising_uppercut_custom_3_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_rising_uppercut_custom_3_then_0" BlockType="RawLuaBlock" StartLine="729" EndLine="729"><![CDATA[local t = frame / 4.0]]></RawLuaBlock>
+            <!-- END ID:skill_rising_uppercut_custom_3_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_rising_uppercut_custom_3_then_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_then_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.00" Y0="0.02" R0="6.0" X1="0.02" Y1="0.07" R1="16.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_then_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_then_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_then_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.04" Y0="-0.27" R0="0.0" X1="0.05" Y1="-0.22" R1="2.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_then_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_then_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_then_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.34" Y0="0.02" R0="-52.0" X1="-0.24" Y1="0.12" R1="-26.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_then_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_then_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_then_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.22" Y0="0.34" R0="12.0" X1="-0.26" Y1="0.34" R1="22.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_then_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_then_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_then_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.22" Y0="0.34" R0="-12.0" X1="0.26" Y1="0.34" R1="-22.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_then_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Then>
+          <IfCondition.ElseIf Condition="frame &lt;= 13">
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_rising_uppercut_custom_3_elif0_0" BlockType="RawLuaBlock" StartLine="736" EndLine="736"><![CDATA[local t = (frame - 4) / 9.0]]></RawLuaBlock>
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_elif0_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.02" Y0="0.07" R0="16.0" X1="0.03" Y1="-0.04" R1="-10.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_elif0_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.05" Y0="-0.22" R0="2.0" X1="0.05" Y1="-0.32" R1="-8.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_elif0_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.24" Y0="0.12" R0="-26.0" X1="-0.36" Y1="0.14" R1="10.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_elif0_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.26" Y0="0.34" R0="22.0" X1="-0.20" Y1="0.31" R1="26.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_elif0_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.26" Y0="0.34" R0="-22.0" X1="0.16" Y1="0.22" R1="-48.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_5 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_elif0_6 VisualBlock:IfCondition -->
+            <IfCondition Id="skill_rising_uppercut_custom_3_elif0_6" BlockType="IfCondition" Condition="frame % 2 == 0">
+              <IfCondition.Then>
+                <!-- START ID:skill_rising_uppercut_custom_3_elif0_6_then_0 VisualBlock:SpawnAfterimage -->
+                <SpawnAfterimage Id="skill_rising_uppercut_custom_3_elif0_6_then_0" BlockType="SpawnAfterimage" Target="character">
+                  <Arg Value="255" />
+                  <Arg Value="145" />
+                  <Arg Value="42" />
+                </SpawnAfterimage>
+                <!-- END ID:skill_rising_uppercut_custom_3_elif0_6_then_0 VisualBlock:SpawnAfterimage -->
+              </IfCondition.Then>
+            </IfCondition>
+            <!-- END ID:skill_rising_uppercut_custom_3_elif0_6 VisualBlock:IfCondition -->
+          </IfCondition.ElseIf>
+          <IfCondition.Else>
+            <!-- START ID:skill_rising_uppercut_custom_3_else_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_rising_uppercut_custom_3_else_0" BlockType="RawLuaBlock" StartLine="746" EndLine="746"><![CDATA[local t = (frame - 13) / 14.0]]></RawLuaBlock>
+            <!-- END ID:skill_rising_uppercut_custom_3_else_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_rising_uppercut_custom_3_else_1 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_else_1" BlockType="LerpPartWindow" Target="character" PartName="body" X0="0.03" Y0="-0.04" R0="-10.0" X1="0.00" Y1="0.02" R1="6.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_else_1 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_else_2 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_else_2" BlockType="LerpPartWindow" Target="character" PartName="head" X0="0.05" Y0="-0.32" R0="-8.0" X1="0.04" Y1="-0.27" R1="0.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_else_2 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_else_3 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_else_3" BlockType="LerpPartWindow" Target="character" PartName="left_gauntlet" X0="-0.36" Y0="0.14" R0="10.0" X1="-0.34" Y1="0.02" R1="-52.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_else_3 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_else_4 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_else_4" BlockType="LerpPartWindow" Target="character" PartName="left_leg" X0="-0.20" Y0="0.31" R0="26.0" X1="-0.22" Y1="0.34" R1="12.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_else_4 VisualBlock:LerpPartWindow -->
+            <!-- START ID:skill_rising_uppercut_custom_3_else_5 VisualBlock:LerpPartWindow -->
+            <LerpPartWindow Id="skill_rising_uppercut_custom_3_else_5" BlockType="LerpPartWindow" Target="character" PartName="right_leg" X0="0.16" Y0="0.22" R0="-48.0" X1="0.22" Y1="0.34" R1="-12.0" TExpr="t" />
+            <!-- END ID:skill_rising_uppercut_custom_3_else_5 VisualBlock:LerpPartWindow -->
+          </IfCondition.Else>
+        </IfCondition>
+        <!-- END ID:skill_rising_uppercut_custom_3 VisualBlock:IfCondition -->
+        <!-- START ID:skill_rising_uppercut_custom_4 VisualBlock:IfCondition -->
+        <IfCondition Id="skill_rising_uppercut_custom_4" BlockType="IfCondition" Condition="frame == UPPERCUT_LAUNCH_FRAME">
+          <IfCondition.Then>
+            <!-- START ID:skill_rising_uppercut_custom_4_then_0 VisualBlock:RawLuaBlock -->
+            <RawLuaBlock Id="skill_rising_uppercut_custom_4_then_0" BlockType="RawLuaBlock" StartLine="755" EndLine="755"><![CDATA[player.IsGrounded = false]]></RawLuaBlock>
+            <!-- END ID:skill_rising_uppercut_custom_4_then_0 VisualBlock:RawLuaBlock -->
+            <!-- START ID:skill_rising_uppercut_custom_4_then_1 VisualBlock:SetVelocity -->
+            <SetVelocity Id="skill_rising_uppercut_custom_4_then_1" BlockType="SetVelocity" Target="player" Vx="dir * character.WalkSpeed * UPPERCUT_SELF_SPEED_X_MULT" Vy="character.JumpForce * UPPERCUT_SELF_JUMP_Y_MULT" />
+            <!-- END ID:skill_rising_uppercut_custom_4_then_1 VisualBlock:SetVelocity -->
+            <!-- START ID:skill_rising_uppercut_custom_4_then_2 VisualBlock:SpawnAfterimage -->
+            <SpawnAfterimage Id="skill_rising_uppercut_custom_4_then_2" BlockType="SpawnAfterimage" Target="character">
+              <Arg Value="255" />
+              <Arg Value="140" />
+              <Arg Value="40" />
+            </SpawnAfterimage>
+            <!-- END ID:skill_rising_uppercut_custom_4_then_2 VisualBlock:SpawnAfterimage -->
+            <!-- START ID:skill_rising_uppercut_custom_4_then_3 VisualBlock:PlaySkillSfx -->
+            <PlaySkillSfx Id="skill_rising_uppercut_custom_4_then_3" BlockType="PlaySkillSfx" Owner="player" SfxKey="uppercut_launch" />
+            <!-- END ID:skill_rising_uppercut_custom_4_then_3 VisualBlock:PlaySkillSfx -->
+            <!-- START ID:skill_rising_uppercut_custom_4_then_4 VisualBlock:SpawnVFX -->
+            <SpawnVFX Id="skill_rising_uppercut_custom_4_then_4" BlockType="SpawnVFX" Owner="player">
+              <Field Key="color" Value="{255, 165, 45 }" />
+              <Field Key="lifetime" Value="0.26" />
+              <Field Key="preset" Value="&quot;SlashArc&quot;" />
+              <Field Key="scale" Value="0.95" />
+              <Field Key="shader" Value="&quot;brawler_uppercut_arc&quot;" />
+              <Field Key="x_offset_pct" Value="0.04" />
+              <Field Key="y_offset_pct" Value="-0.06" />
+            </SpawnVFX>
+            <!-- END ID:skill_rising_uppercut_custom_4_then_4 VisualBlock:SpawnVFX -->
+          </IfCondition.Then>
+        </IfCondition>
+        <!-- END ID:skill_rising_uppercut_custom_4 VisualBlock:IfCondition -->
+      </Skill.OnCustomLogic>
+      <Skill.OnHit>
+        <!-- START ID:skill_rising_uppercut_hit_0 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_rising_uppercut_hit_0" BlockType="RawLuaBlock" StartLine="771" EndLine="771"><![CDATA[local ch = player.CurrentCharacter]]></RawLuaBlock>
+        <!-- END ID:skill_rising_uppercut_hit_0 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_rising_uppercut_hit_1 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_rising_uppercut_hit_1" BlockType="RawLuaBlock" StartLine="772" EndLine="772"><![CDATA[AddGauntletHeat(ch, 20.0)]]></RawLuaBlock>
+        <!-- END ID:skill_rising_uppercut_hit_1 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_rising_uppercut_hit_2 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_rising_uppercut_hit_2" BlockType="RawLuaBlock" StartLine="773" EndLine="773"><![CDATA[local dmg, heat = GetHeatBonusDamage(ch, skill.Damage)]]></RawLuaBlock>
+        <!-- END ID:skill_rising_uppercut_hit_2 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_rising_uppercut_hit_3 VisualBlock:RawLuaBlock -->
+        <RawLuaBlock Id="skill_rising_uppercut_hit_3" BlockType="RawLuaBlock" StartLine="774" EndLine="774"><![CDATA[local hot = heat >= OVERDRIVE_THRESHOLD]]></RawLuaBlock>
+        <!-- END ID:skill_rising_uppercut_hit_3 VisualBlock:RawLuaBlock -->
+        <!-- START ID:skill_rising_uppercut_hit_4 VisualBlock:ApplyLaunchForce -->
+        <ApplyLaunchForce Id="skill_rising_uppercut_hit_4" BlockType="ApplyLaunchForce" Attacker="player" Defender="target" Damage="dmg" HitStun="skill.HitStun" HorizontalPct="UPPERCUT_TARGET_LAUNCH_X" VerticalPct="UPPERCUT_TARGET_LAUNCH_Y" />
+        <!-- END ID:skill_rising_uppercut_hit_4 VisualBlock:ApplyLaunchForce -->
+        <!-- START ID:skill_rising_uppercut_hit_5 VisualBlock:PlaySkillSfx -->
+        <PlaySkillSfx Id="skill_rising_uppercut_hit_5" BlockType="PlaySkillSfx" Owner="player" SfxKey="uppercut_hit">
+          <Override Key="pitch" Value="hot and 0.92 or 1.02" />
+        </PlaySkillSfx>
+        <!-- END ID:skill_rising_uppercut_hit_5 VisualBlock:PlaySkillSfx -->
+        <!-- START ID:skill_rising_uppercut_hit_6 VisualBlock:SpawnVFX -->
+        <SpawnVFX Id="skill_rising_uppercut_hit_6" BlockType="SpawnVFX" Owner="player">
+          <Field Key="color" Value="{255, 175, 50 }" />
+          <Field Key="preset" Value="&quot;HeavyHitSpark&quot;" />
+          <Field Key="scale" Value="hot and 1.30 or 1.15" />
+          <Field Key="spawn_at_target" Value="true" />
+        </SpawnVFX>
+        <!-- END ID:skill_rising_uppercut_hit_6 VisualBlock:SpawnVFX -->
+        <!-- START ID:skill_rising_uppercut_hit_7 VisualBlock:SetHitstop -->
+        <SetHitstop Id="skill_rising_uppercut_hit_7" BlockType="SetHitstop" Frames="hot and 7 or 6" />
+        <!-- END ID:skill_rising_uppercut_hit_7 VisualBlock:SetHitstop -->
+        <!-- START ID:skill_rising_uppercut_hit_8 VisualBlock:CameraOrPostFX -->
+        <CameraOrPostFX Id="skill_rising_uppercut_hit_8" BlockType="CameraOrPostFX" FunctionName="TriggerScreenShake">
+          <Arg Value="8" />
+          <Arg Value="12" />
+          <Arg Value="10" />
+        </CameraOrPostFX>
+        <!-- END ID:skill_rising_uppercut_hit_8 VisualBlock:CameraOrPostFX -->
+      </Skill.OnHit>
+    </Skill>
+  </CharacterIr.Skills>
+</CharacterIr>

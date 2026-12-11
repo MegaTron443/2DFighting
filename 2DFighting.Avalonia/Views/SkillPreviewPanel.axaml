@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:TwoDFighting.Avalonia.Controls"
+             x:Class="TwoDFighting.Avalonia.Views.SkillPreviewPanel">
+  <Border Classes="StudioCard">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- Top Gizmo Controls -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <TextBlock Text="Gizmo:" Classes="FieldLabel" Margin="0,0,4,0" />
+          <RadioButton Classes="Segment" GroupName="GizmoSegment" Content="Hitbox" IsChecked="{Binding Preview.IsHitboxMode}" />
+          <RadioButton Classes="Segment" GroupName="GizmoSegment" Content="Part" IsChecked="{Binding Preview.IsPartMode}" />
+          <RadioButton Classes="Segment" GroupName="GizmoSegment" Content="Hurtbox" IsChecked="{Binding Preview.IsHurtboxMode}" />
+        </StackPanel>
+
+        <Button Grid.Column="1" Content="{Binding Preview.FacingLabel}" Classes="ToolbarBtn" HorizontalAlignment="Left" Margin="10,0,0,0" Command="{Binding FlipFacingCommand}" />
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="Phase:" Classes="FieldLabel" />
+          <TextBlock Text="{Binding PreviewState.Phase}" FontSize="12" FontWeight="Bold" Foreground="#FBBF24" VerticalAlignment="Center" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Live Interactive Scene & Gizmos -->
+      <Border Grid.Row="1" CornerRadius="6" ClipToBounds="True" BorderBrush="#2D3546" BorderThickness="1">
+        <controls:SkillPreviewCanvas x:Name="PreviewCanvas" ViewModel="{Binding}" />
+      </Border>
+
+      <!-- Timeline Transport Bar -->
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,6,0,0">
+        <Button Grid.Column="0" Content="{Binding Preview.PlayPauseLabel}" Classes="ToolbarBtn" MinWidth="58" Command="{Binding TogglePlayCommand}" Margin="0,0,4,0" />
+        <Button Grid.Column="1" Content="-1f" Classes="ToolbarBtn" Command="{Binding StepBackCommand}" Margin="0,0,4,0" />
+        <Button Grid.Column="2" Content="+1f" Classes="ToolbarBtn" Command="{Binding StepForwardCommand}" Margin="0,0,8,0" />
+        <Slider Grid.Column="3" Minimum="0" Maximum="{Binding TotalFrames}" Value="{Binding CurrentFrame}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="4" Text="{Binding Preview.FrameDisplay}" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" Margin="8,0,0,0" />
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

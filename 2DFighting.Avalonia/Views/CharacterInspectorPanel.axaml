@@ -1,0 +1,227 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TwoDFighting.Avalonia.Views.CharacterInspectorPanel">
+  <Border Classes="StudioCard">
+    <TabControl Padding="0,6,0,0">
+      <!-- Tab 1: Profile & Physics -->
+      <TabItem Header="Profile">
+        <ScrollViewer>
+          <StackPanel Spacing="6" Margin="2">
+            <TextBlock Text="Character Metadata" Classes="SectionTitle" />
+            <TextBlock Text="Display Name" Classes="FieldLabel" />
+            <TextBox Text="{Binding CharacterName}" />
+            <TextBlock Text="Description" Classes="FieldLabel" />
+            <TextBox Text="{Binding CharacterDescription}" AcceptsReturn="True" Height="56" TextWrapping="Wrap" />
+
+            <TextBlock Text="Physics &amp; Hurtbox" Classes="SectionTitle" Margin="0,6,0,0" />
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+              <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                <TextBlock Text="Hurt Width" Classes="FieldLabel" />
+                <TextBox Text="{Binding PhysicsWidthText}" />
+              </StackPanel>
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                <TextBlock Text="Hurt Height" Classes="FieldLabel" />
+                <TextBox Text="{Binding PhysicsHeightText}" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                <TextBlock Text="Walk Speed" Classes="FieldLabel" />
+                <TextBox Text="{Binding WalkSpeedText}" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                <TextBlock Text="Jump Force" Classes="FieldLabel" />
+                <TextBox Text="{Binding JumpForceText}" />
+              </StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="0" Spacing="2" Margin="0,0,4,0">
+                <TextBlock Text="Gravity" Classes="FieldLabel" />
+                <TextBox Text="{Binding GravityText}" />
+              </StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2" Margin="4,0,0,0">
+                <TextBlock Text="Friction" Classes="FieldLabel" />
+                <TextBox Text="{Binding FrictionText}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Tab 2: Skills -->
+      <TabItem Header="Skills">
+        <ScrollViewer>
+          <StackPanel Spacing="6" Margin="2">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="+ Skill" Classes="ToolbarBtn" Command="{Binding AddSkillCommand}" />
+              <Button Content="Delete" Classes="ToolbarBtn" Command="{Binding DeleteSkillCommand}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Skills}" SelectedItem="{Binding SelectedSkill}" MaxHeight="135">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding FrameSummary}" FontSize="12" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel DataContext="{Binding SelectedSkill}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" Spacing="5">
+              <TextBlock Text="Skill Properties" Classes="SectionTitle" Margin="0,4,0,0" />
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="Input Trigger" Classes="FieldLabel" />
+                  <TextBox Text="{Binding InputTrigger}" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                  <TextBlock Text="Animation" Classes="FieldLabel" />
+                  <TextBox Text="{Binding Animation}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="Damage" Classes="FieldLabel" />
+                  <TextBox Text="{Binding Damage}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                  <TextBlock Text="Attack Height" Classes="FieldLabel" />
+                  <ComboBox SelectedItem="{Binding AttackHeight}" ItemsSource="{Binding $parent[UserControl].DataContext.AttackHeights}" HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </Grid>
+
+              <TextBlock Text="Frame Data &amp; Timing" Classes="SectionTitle" Margin="0,2,0,0" />
+              <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="Startup" Classes="FieldLabel" />
+                  <TextBox Text="{Binding StartupFrames}" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" Margin="2,0,2,4">
+                  <TextBlock Text="Active" Classes="FieldLabel" />
+                  <TextBox Text="{Binding ActiveFrames}" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="2" Spacing="2" Margin="4,0,0,4">
+                  <TextBlock Text="Recovery" Classes="FieldLabel" />
+                  <TextBox Text="{Binding RecoveryFrames}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" Margin="0,0,4,0">
+                  <TextBlock Text="HitStun (s)" Classes="FieldLabel" />
+                  <TextBox Text="{Binding HitStunText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="2,0,2,0">
+                  <TextBlock Text="Cooldown (s)" Classes="FieldLabel" />
+                  <TextBox Text="{Binding CooldownText}" />
+                </StackPanel>
+              </Grid>
+
+              <TextBlock Text="Hitbox Bounds" Classes="SectionTitle" Margin="0,2,0,0" />
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="Hitbox X" Classes="FieldLabel" />
+                  <TextBox Text="{Binding HitboxXText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                  <TextBlock Text="Hitbox Y" Classes="FieldLabel" />
+                  <TextBox Text="{Binding HitboxYText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" Margin="0,0,4,0">
+                  <TextBlock Text="Hitbox W" Classes="FieldLabel" />
+                  <TextBox Text="{Binding HitboxWText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="4,0,0,0">
+                  <TextBlock Text="Hitbox H" Classes="FieldLabel" />
+                  <TextBox Text="{Binding HitboxHText}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Tab 3: Body Parts -->
+      <TabItem Header="Parts">
+        <ScrollViewer>
+          <StackPanel Spacing="6" Margin="2">
+            <Button Content="+ Add Part" Classes="ToolbarBtn" Command="{Binding AddPartCommand}" HorizontalAlignment="Left" />
+            <ListBox ItemsSource="{Binding Parts}" SelectedItem="{Binding SelectedPart}" MaxHeight="145">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding OffsetSummary}" FontSize="12" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel DataContext="{Binding SelectedPart}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" Spacing="5">
+              <TextBlock Text="Transform &amp; Visuals" Classes="SectionTitle" Margin="0,4,0,0" />
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="ZOrder" Classes="FieldLabel" />
+                  <TextBox Text="{Binding ZOrder}" />
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Bottom" Margin="4,0,0,4">
+                  <CheckBox Content="Visible" IsChecked="{Binding Visible}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="Offset X" Classes="FieldLabel" />
+                  <TextBox Text="{Binding OffsetXText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                  <TextBlock Text="Offset Y" Classes="FieldLabel" />
+                  <TextBox Text="{Binding OffsetYText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="0" Spacing="2" Margin="0,0,4,4">
+                  <TextBlock Text="Width Pct" Classes="FieldLabel" />
+                  <TextBox Text="{Binding WidthPctText}" />
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2" Margin="4,0,0,4">
+                  <TextBlock Text="Height Pct" Classes="FieldLabel" />
+                  <TextBox Text="{Binding HeightPctText}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="Rotation (deg)" Classes="FieldLabel" />
+              <TextBox Text="{Binding RotationText}" />
+              <TextBlock Text="Sprite Path" Classes="FieldLabel" />
+              <TextBox Text="{Binding SpriteSheet}" />
+              <TextBlock Text="Shader" Classes="FieldLabel" />
+              <TextBox Text="{Binding Shader}" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Tab 4: Constants & SFX -->
+      <TabItem Header="Vars">
+        <ScrollViewer>
+          <StackPanel Spacing="6" Margin="2">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Constants" Classes="SectionTitle" VerticalAlignment="Center" />
+              <Button Content="+ Add" Classes="ToolbarBtn" Padding="6,2" Command="{Binding AddConstantCommand}" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Constants}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="*,85" Margin="0,2">
+                    <TextBox Grid.Column="0" Text="{Binding Key}" Margin="0,0,4,0" />
+                    <TextBox Grid.Column="1" Text="{Binding ValueText}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+              <TextBlock Text="SFX Bank" Classes="SectionTitle" VerticalAlignment="Center" />
+              <Button Content="+ Add" Classes="ToolbarBtn" Padding="6,2" Command="{Binding AddSfxCommand}" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding SfxEntries}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="#232A38" CornerRadius="4" Padding="6" Margin="0,2">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="11" Foreground="#FBBF24" />
+                      <Grid ColumnDefinitions="*,52,52">
+                        <TextBox Grid.Column="0" Text="{Binding Sound}" Watermark="sound" Margin="0,0,4,0" />
+                        <TextBox Grid.Column="1" Text="{Binding PitchText}" ToolTip.Tip="Pitch" Margin="0,0,4,0" />
+                        <TextBox Grid.Column="2" Text="{Binding VolumeText}" ToolTip.Tip="Volume" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </Border>
+</UserControl>
