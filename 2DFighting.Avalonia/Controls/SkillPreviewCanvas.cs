@@ -183,12 +183,19 @@ public sealed class SkillPreviewCanvas : Control
 
         foreach (PreviewProjectileState proj in state.Projectiles)
         {
-            double pw = Math.Max(14, proj.WidthPct * logicalW);
-            double ph = Math.Max(14, proj.HeightPct * logicalH);
-            double px = origin.X + proj.XOffsetPct * dir * logicalW - pw * 0.5;
-            double py = origin.Y + proj.YOffsetPct * logicalH - ph * 0.5;
+            double pw = Math.Max(14, proj.WidthPct * logicalW), ph = Math.Max(14, proj.HeightPct * logicalH);
+            double px = origin.X + proj.XOffsetPct * dir * logicalW - pw * 0.5, py = origin.Y + proj.YOffsetPct * logicalH - ph * 0.5;
             Rect pRect = new(px, py, pw, ph);
-            context.FillRectangle(new SolidColorBrush(Color.FromArgb(65, 56, 189, 248)), pRect);
+            Bitmap? pBmp = TryLoadBitmap(ViewModel.Workspace.ResolveAssetPath(proj.SpriteSheet, ViewModel.ModName));
+            if (pBmp != null)
+            {
+                Matrix pMat = Matrix.CreateTranslation(-pw * 0.5, -ph * 0.5) * Matrix.CreateScale(dir, 1.0) * Matrix.CreateTranslation(px + pw * 0.5, py + ph * 0.5);
+                using (context.PushTransform(pMat)) context.DrawImage(pBmp, new Rect(0, 0, pw, ph));
+            }
+            else
+            {
+                context.FillRectangle(new SolidColorBrush(Color.FromArgb(65, 56, 189, 248)), pRect);
+            }
             context.DrawRectangle(new Pen(new SolidColorBrush(Color.FromRgb(56, 189, 248)), 1.8), pRect);
         }
 
@@ -240,16 +247,7 @@ public sealed class SkillPreviewCanvas : Control
         context.DrawEllipse(Brushes.White, null, origin, 3.5, 3.5);
     }
 
-    private void DrawPreviewPart(
-        DrawingContext context,
-        PreviewFrameState state,
-        PreviewPartState part,
-        Point origin,
-        double charW,
-        double charH,
-        double drawOffX,
-        double drawOffY,
-        double dir)
+    private void DrawPreviewPart(DrawingContext context, PreviewFrameState state, PreviewPartState part, Point origin, double charW, double charH, double drawOffX, double drawOffY, double dir)
     {
         double partW = charW * part.WidthPct;
         double partH = charH * part.HeightPct;

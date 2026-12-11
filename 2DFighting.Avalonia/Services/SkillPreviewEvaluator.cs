@@ -34,7 +34,8 @@ public sealed record PreviewProjectileState(
     double XOffsetPct,
     double YOffsetPct,
     double WidthPct,
-    double HeightPct);
+    double HeightPct,
+    string? SpriteSheet = null);
 
 public sealed record PreviewVfxState(
     string Preset,
@@ -348,11 +349,15 @@ public static class SkillPreviewEvaluator
                     break;
 
                 case SpawnProjectileBlock sp:
+                    string? pSprite = null;
+                    if (sp.ConfigFields.TryGetValue("sprite_sheet", out string? sRaw) || sp.ConfigFields.TryGetValue("sprite", out sRaw))
+                        pSprite = sRaw.Trim('"', '\'', ' ');
                     state.Projectiles.Add(new PreviewProjectileState(
                         sp.ConfigFields.TryGetValue("x_offset_pct", out string? xRaw) ? PreviewExpressionEvaluator.TryEvalNumber(xRaw, env, 0.06, facingRight) : 0.06,
                         sp.ConfigFields.TryGetValue("y_offset_pct", out string? yRaw) ? PreviewExpressionEvaluator.TryEvalNumber(yRaw, env, 0.0, facingRight) : 0.0,
                         sp.ConfigFields.TryGetValue("width_pct", out string? wRaw) ? PreviewExpressionEvaluator.TryEvalNumber(wRaw, env, 0.035, facingRight) : 0.035,
-                        sp.ConfigFields.TryGetValue("height_pct", out string? hRaw) ? PreviewExpressionEvaluator.TryEvalNumber(hRaw, env, 0.055, facingRight) : 0.055));
+                        sp.ConfigFields.TryGetValue("height_pct", out string? hRaw) ? PreviewExpressionEvaluator.TryEvalNumber(hRaw, env, 0.055, facingRight) : 0.055,
+                        pSprite));
                     break;
 
                 case SpawnVFXBlock vfx:

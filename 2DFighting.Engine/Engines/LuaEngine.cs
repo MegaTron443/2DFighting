@@ -92,7 +92,7 @@ public class LuaEngine
         ScriptRuntime.Globals["ApplyHitForce"] = (Action<Player, Player, int, float, float>)PhysicsEngine.ApplyHitForce;
         ScriptRuntime.Globals["ApplyLaunchForce"] = (Action<Player, Player, int, float, float, float>)PhysicsEngine.ApplyLaunchForce;
         ScriptRuntime.Globals["create_projectile"] = (Func<Player, Vector2, Vector2, DynValue?, DynValue?, Projectile>)ProjectileFactory.CreateShorthand;
-        ScriptRuntime.Globals["CreateProjectile"] = (Func<Player, Table, Projectile>)ProjectileFactory.CreateFromTable;
+        ScriptRuntime.Globals["CreateProjectile"] = (Func<Player, Table, Projectile>)((owner, cfg) => ProjectileFactory.CreateFromTable(owner, cfg, _modManager));
 
         if (isHeadless || _services == null)
         {
