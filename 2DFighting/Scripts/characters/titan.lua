@@ -31,23 +31,6 @@ local SFX = {
     cataclysm_hit      = { sound = "titan_heavy_hit",      pitch = 0.88, volume = 0.98, pitch_jitter = 0.02, volume_jitter = 0.04 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
 local REGEN_INTERVAL_SEC         = 1.5
 local CROUCH_REGEN_INTERVAL_SEC  = 0.75
 local REGEN_HP_AMOUNT            = 1
@@ -65,26 +48,6 @@ local SPINEBUSTER_LAUNCH_X_PCT   = 0.04
 local SPINEBUSTER_LAUNCH_Y_PCT   = -0.88
 local SKY_SNATCH_LAUNCH_X_PCT    = 0.05
 local SKY_SNATCH_LAUNCH_Y_PCT    = -0.80
-
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    t = Clamp(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-end
-
-local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
-    local s = SmoothStep(t)
-    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
-end
 
 local function AnchorHammer(character)
     character:SetPartOffset("hammer", 0.58, 0.22, -22.0)
@@ -418,10 +381,10 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, VACUUM_PULL_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.clap_hit)
-                SpawnVFX(attacker, { preset = "HitSpark", spawn_at_target = true, scale = 1.0, color = { 56, 224, 255 } })
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, VACUUM_PULL_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.clap_hit)
+                SpawnVFX(player, { preset = "HitSpark", spawn_at_target = true, scale = 1.0, color = { 56, 224, 255 } })
                 SetHitstop(4)
                 TriggerScreenShake(6, 4, 6)
             end
@@ -542,14 +505,14 @@ MOVE LIST:
                     })
                 end
             end,
-            on_counter = function(defender, attacker)
-                defender.Health = math.min(defender.MAX_HEALTH, defender.Health + AEGIS_HEAL_AMOUNT)
-                ApplyHitForce(defender, attacker, AEGIS_COUNTER_DAMAGE, AEGIS_COUNTER_STUN, AEGIS_KNOCKBACK_PCT)
-                PlaySkillSfx(defender, SFX.aegis_counter)
-                PlaySkillSfx(defender, SFX.aegis_heal)
+            on_counter = function(player, target)
+                player.Health = math.min(player.MAX_HEALTH, player.Health + AEGIS_HEAL_AMOUNT)
+                ApplyHitForce(player, target, AEGIS_COUNTER_DAMAGE, AEGIS_COUNTER_STUN, AEGIS_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.aegis_counter)
+                PlaySkillSfx(player, SFX.aegis_heal)
 
-                SpawnVFX(defender, { preset = "CounterFlash", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
-                SpawnVFX(defender, {
+                SpawnVFX(player, { preset = "CounterFlash", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
+                SpawnVFX(player, {
                     preset       = "Shockwave",
                     shader       = "titan_aegis_barrier",
                     x_offset_pct = 0.06,
@@ -557,7 +520,7 @@ MOVE LIST:
                     lifetime     = 0.32,
                     color        = { 40, 165, 255 }
                 })
-                SpawnVFX(defender, { preset = "HealGlow", scale = 1.15, color = { 56, 224, 255 } })
+                SpawnVFX(player, { preset = "HealGlow", scale = 1.15, color = { 56, 224, 255 } })
                 SetHitstop(8)
                 TriggerImpactFrame(5, 1)
                 TriggerScreenShake(12, 10, 14)
@@ -628,10 +591,10 @@ MOVE LIST:
                     end
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, TACKLE_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.tackle_hit)
-                SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.25, color = { 56, 224, 255 } })
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, TACKLE_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.tackle_hit)
+                SpawnVFX(player, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.25, color = { 56, 224, 255 } })
                 SetHitstop(6)
                 TriggerScreenShake(10, 6, 10)
             end
@@ -684,10 +647,10 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.grab_lunge)
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
-                PlaySkillSfx(attacker, SFX.grab_slam)
-                SpawnVFX(attacker, {
+            on_hit = function(player, target, skill)
+                ApplyLaunchForce(player, target, skill.Damage, skill.HitStun, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
+                PlaySkillSfx(player, SFX.grab_slam)
+                SpawnVFX(player, {
                     preset          = "Explosion",
                     shader          = "titan_cataclysm_crater",
                     spawn_at_target = true,
@@ -699,10 +662,10 @@ MOVE LIST:
                 TriggerImpactFrame(5, 1)
                 TriggerScreenShake(14, 16, 14)
             end,
-            on_blockbreak = function(attacker, defender)
-                ApplyLaunchForce(attacker, defender, 36, 1.15, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
-                PlaySkillSfx(attacker, SFX.grab_slam, { pitch = 0.84 })
-                SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
+            on_blockbreak = function(player, target)
+                ApplyLaunchForce(player, target, 36, 1.15, SPINEBUSTER_LAUNCH_X_PCT, SPINEBUSTER_LAUNCH_Y_PCT)
+                PlaySkillSfx(player, SFX.grab_slam, { pitch = 0.84 })
+                SpawnVFX(player, { preset = "BlockBreak", spawn_at_target = true, scale = 1.35, color = { 56, 224, 255 } })
                 SetHitstop(10)
                 TriggerImpactFrame(6, 2)
                 TriggerScreenShake(16, 18, 16)
@@ -766,10 +729,10 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, SKY_SNATCH_LAUNCH_X_PCT, SKY_SNATCH_LAUNCH_Y_PCT)
-                PlaySkillSfx(attacker, SFX.snatch_hit)
-                SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.30, color = { 56, 224, 255 } })
+            on_hit = function(player, target, skill)
+                ApplyLaunchForce(player, target, skill.Damage, skill.HitStun, SKY_SNATCH_LAUNCH_X_PCT, SKY_SNATCH_LAUNCH_Y_PCT)
+                PlaySkillSfx(player, SFX.snatch_hit)
+                SpawnVFX(player, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.30, color = { 56, 224, 255 } })
                 SetHitstop(8)
                 TriggerScreenShake(10, 14, 12)
             end
@@ -879,16 +842,16 @@ MOVE LIST:
                     LerpPart(character, "shield",    -0.42,  0.08,  -4.0, -0.44,  0.06,  -6.0, t)
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.34)
-                PlaySkillSfx(attacker, SFX.cataclysm_hit)
-                SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.34)
+                PlaySkillSfx(player, SFX.cataclysm_hit)
+                SpawnVFX(player, { preset = "HeavyHitSpark", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
                 SetHitstop(10)
             end,
-            on_blockbreak = function(attacker, defender)
-                ApplyHitForce(attacker, defender, 42, 1.20, 0.36)
-                PlaySkillSfx(attacker, SFX.cataclysm_hit, { pitch = 0.84 })
-                SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
+            on_blockbreak = function(player, target)
+                ApplyHitForce(player, target, 42, 1.20, 0.36)
+                PlaySkillSfx(player, SFX.cataclysm_hit, { pitch = 0.84 })
+                SpawnVFX(player, { preset = "BlockBreak", spawn_at_target = true, scale = 1.45, color = { 56, 224, 255 } })
                 SetHitstop(11)
             end
         }

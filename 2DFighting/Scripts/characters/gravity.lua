@@ -33,43 +33,6 @@ local SFX = {
     light_ult_pulse   = { sound = "cosmic_sub_drop",          pitch = 0.94, volume = 0.92, pitch_jitter = 0.06, volume_jitter = 0.06 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    t = Clamp(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-end
-
-local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
-    local s = SmoothStep(t)
-    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
-end
-
 local function AnchorSwords(character)
     character:SetPartOffset("sword",   0.62, 0.16, -62.0)
     character:SetPartOffset("sword_2", 0.62, 0.16, -62.0)
@@ -644,16 +607,16 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     end
                 end
             end,
-            on_hit = function(owner, hit_player, skill)
-                local stance = owner.CurrentCharacter.CustomData["stance"] or 0
+            on_hit = function(player, target, skill)
+                local stance = player.CurrentCharacter.CustomData["stance"] or 0
                 if stance == 0 then
-                    ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.22)
-                    PlaySkillSfx(owner, SFX.heavy_hit)
+                    ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.22)
+                    PlaySkillSfx(player, SFX.heavy_hit)
                     SetHitstop(5)
                     TriggerScreenShake(10, 5, 10)
                 else
-                    ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.11)
-                    PlaySkillSfx(owner, SFX.light_hit)
+                    ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.11)
+                    PlaySkillSfx(player, SFX.light_hit)
                     SetHitstop(2)
                     TriggerScreenShake(3, 1, 4)
                 end
@@ -754,23 +717,23 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                                     PlaySkillSfx(player, SFX.light_upper_drop)
                                 end
                             end,
-                            on_hit        = function(owner, target, p)
+                            on_hit        = function(player, target, proj)
                                 target.IsCrouching = true
                                 if not target.IsGrounded then
                                     target.IsAirStalled = false
                                     target:SetVelocityPct(0, AIR_PULL_SLAM_VEL_Y_PCT)
                                 end
-                                ApplyHitForce(owner, target, 14, 0.85, 0.04)
-                                PlaySkillSfx(owner, SFX.light_upper_hit)
+                                ApplyHitForce(player, target, 14, 0.85, 0.04)
+                                PlaySkillSfx(player, SFX.light_upper_hit)
                                 SetHitstop(5)
                                 TriggerScreenShake(0, 14, 10)
-                                SpawnVFX(owner, {
+                                SpawnVFX(player, {
                                     preset          = "BlockBreak",
                                     spawn_at_target = true,
                                     scale           = 1.1,
                                     color           = { 130, 215, 255 }
                                 })
-                                SpawnVFX(owner, {
+                                SpawnVFX(player, {
                                     preset          = "Explosion",
                                     shader          = "gravity_collapse_burst",
                                     spawn_at_target = true,
@@ -798,31 +761,31 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     end
                 end
             end,
-            on_hit = function(owner, hit_player, skill)
-                local ch = owner.CurrentCharacter
+            on_hit = function(player, target, skill)
+                local ch = player.CurrentCharacter
                 local stance = ch.CustomData["stance"] or 0
                 if stance == 0 then
-                    if hit_player.CurrentCharacter ~= nil then
+                    if target.CurrentCharacter ~= nil then
                         if ch.CustomData["low_grav_orig"] == nil then
-                            ch.CustomData["low_grav_orig"] = hit_player.CurrentCharacter.GravityPct
+                            ch.CustomData["low_grav_orig"] = target.CurrentCharacter.GravityPct
                         end
-                        hit_player.CurrentCharacter.GravityPct = ch.CustomData["low_grav_orig"] * 0.35
+                        target.CurrentCharacter.GravityPct = ch.CustomData["low_grav_orig"] * 0.35
                         ch.CustomData["low_grav_timer"] = 3.5
                     end
 
-                    ApplyLaunchForce(owner, hit_player, skill.Damage, 0.60, 0.08, -0.78)
-                    PlaySkillSfx(owner, SFX.heavy_upper_hit)
+                    ApplyLaunchForce(player, target, skill.Damage, 0.60, 0.08, -0.78)
+                    PlaySkillSfx(player, SFX.heavy_upper_hit)
                     SetHitstop(5)
                     TriggerScreenShake(0, 12, 10)
                     TriggerPaletteShift(140, 40, 255, 0.45, 6, 0.35)
                 else
-                    hit_player.IsCrouching = true
-                    if not hit_player.IsGrounded then
-                        hit_player.IsAirStalled = false
-                        hit_player:SetVelocityPct(0, AIR_PULL_SLAM_VEL_Y_PCT)
+                    target.IsCrouching = true
+                    if not target.IsGrounded then
+                        target.IsAirStalled = false
+                        target:SetVelocityPct(0, AIR_PULL_SLAM_VEL_Y_PCT)
                     end
-                    ApplyHitForce(owner, hit_player, 10, 0.85, 0.04)
-                    PlaySkillSfx(owner, SFX.light_hit)
+                    ApplyHitForce(player, target, 10, 0.85, 0.04)
+                    PlaySkillSfx(player, SFX.light_hit)
                 end
             end
         },
@@ -1044,12 +1007,12 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                             is_blockbreak = false,
                             lifetime      = 1.4,
                             color         = { 150, 225, 255 },
-                            on_hit        = function(owner, target, p)
-                                local pullDir = owner.FacingRight and -1 or 1
-                                ApplyHitForce(owner, target, 12, 0.85, 0.0)
+                            on_hit        = function(player, target, proj)
+                                local pullDir = player.FacingRight and -1 or 1
+                                ApplyHitForce(player, target, 12, 0.85, 0.0)
                                 target:SetVelocityPct(pullDir * LIGHT_PULL_VEL_X_PCT, -0.14)
                                 TriggerGravityPinch(0.30, 6, 0.25, 0.5, 0.5)
-                                PlaySkillSfx(owner, SFX.light_pull_hit)
+                                PlaySkillSfx(player, SFX.light_pull_hit)
                             end
                         })
 
@@ -1071,18 +1034,18 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     end
                 end
             end,
-            on_counter = function(owner, attacker)
-                local stance = owner.CurrentCharacter.CustomData["stance"] or 0
+            on_counter = function(player, target)
+                local stance = player.CurrentCharacter.CustomData["stance"] or 0
                 if stance == 1 then return end
 
                 SetHitstop(7)
                 TriggerImpactFrame(4, 1)
                 TriggerScreenShake(0, 14, 10)
                 TriggerPaletteShift(135, 25, 255, 0.70, 8, 0.40)
-                PlaySkillSfx(owner, SFX.counter_parry)
+                PlaySkillSfx(player, SFX.counter_parry)
 
-                ApplyLaunchForce(owner, attacker, 10, 0.95, 0.06, COUNTER_UPFLING_Y_PCT)
-                owner.CurrentCharacter.CustomData["counter_slam_timer"] = 0.28
+                ApplyLaunchForce(player, target, 10, 0.95, 0.06, COUNTER_UPFLING_Y_PCT)
+                player.CurrentCharacter.CustomData["counter_slam_timer"] = 0.28
             end
         },
 
@@ -1257,21 +1220,21 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                     end
                 end
             end,
-            on_hit = function(owner, hit_player, skill)
-                local stance = owner.CurrentCharacter.CustomData["stance"] or 0
+            on_hit = function(player, target, skill)
+                local stance = player.CurrentCharacter.CustomData["stance"] or 0
                 if stance == 1 then
                     return
                 end
 
-                local isExecute = (hit_player.Health <= 20)
+                local isExecute = (target.Health <= 20)
                 if isExecute then
-                    ApplyHitForce(owner, hit_player, 999, 1.0, 0.0)
+                    ApplyHitForce(player, target, 999, 1.0, 0.0)
                     SetHitstop(14)
                     TriggerImpactFrame(8, 2)
                     TriggerScreenShake(18, 26, 22)
                     TriggerGravityPinch(0.75, 14, 0.55, 0.5, 0.5)
                     TriggerPaletteShift(145, 25, 255, 0.95, 16, 0.75)
-                    SpawnVFX(owner, {
+                    SpawnVFX(player, {
                         preset          = "Explosion",
                         shader          = "gravity_collapse_burst",
                         spawn_at_target = true,
@@ -1279,19 +1242,19 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         lifetime        = 0.45,
                         color           = { 195, 70, 255 }
                     })
-                    PlaySkillSfx(owner, SFX.heavy_ult_execute, {
+                    PlaySkillSfx(player, SFX.heavy_ult_execute, {
                         duck_world    = 0.0,
                         duck_frames   = 18,
                         duck_recovery = 0.85
                     })
                 else
-                    ApplyHitForce(owner, hit_player, skill.Damage, skill.HitStun, 0.26)
+                    ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.26)
                     SetHitstop(8)
                     TriggerImpactFrame(5, 1)
                     TriggerScreenShake(10, 20, 16)
                     TriggerGravityPinch(0.45, 10, 0.40, 0.5, 0.5)
                     TriggerPaletteShift(145, 35, 255, 0.75, 10, 0.45)
-                    SpawnVFX(owner, {
+                    SpawnVFX(player, {
                         preset          = "Explosion",
                         shader          = "gravity_collapse_burst",
                         spawn_at_target = true,
@@ -1299,7 +1262,7 @@ Stance Switch (Top+Right): Swaps between Heavy and Lightweight stances.
                         lifetime        = 0.34,
                         color           = { 175, 65, 255 }
                     })
-                    PlaySkillSfx(owner, SFX.heavy_ult_hit, {
+                    PlaySkillSfx(player, SFX.heavy_ult_hit, {
                         duck_world    = 0.04,
                         duck_frames   = 14,
                         duck_recovery = 0.65

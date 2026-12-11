@@ -123,6 +123,7 @@ public class PhysicsEngine
     public static uint NextRandomUInt() => ActiveInstance.Match.Rng.NextUInt();
     public static int NextRandomInt(int maxExclusive) => ActiveInstance.Match.Rng.NextInt(maxExclusive);
     public static int NextRandomRange(int minInclusive, int maxInclusive) => ActiveInstance.Match.Rng.NextRange(minInclusive, maxInclusive);
+    public static float NextRandomFloat() => ActiveInstance.Match.Rng.NextFloat();
     public static double NextRandomDouble() => ActiveInstance.Match.Rng.NextDouble();
     public static void SeedRng(uint seed) => ActiveInstance.Match.Rng.Seed(seed);
 

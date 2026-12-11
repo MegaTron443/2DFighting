@@ -27,38 +27,6 @@ local SFX = {
     orrery_hit_charged = { sound = "vesper_orrery_hit_charged", pitch = 0.92, volume = 1.00, pitch_jitter = 0.05, volume_jitter = 0.05, duck_world = 0.04, duck_frames = 26, duck_recovery = 0.85 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if entry.duck_world ~= nil then
-        payload.duck_world    = entry.duck_world
-        payload.duck_frames   = entry.duck_frames
-        payload.duck_recovery = entry.duck_recovery
-    end
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function FacingDir(player)
-    return player.FacingRight and 1 or -1
-end
-
 local function EquipWeapon(character, weaponName)
     local useShotgun = (weaponName == "shotgun")
     character:SetPartVisible("bow",     not useShotgun)
@@ -702,9 +670,9 @@ MOVE LIST:
                     character:SpawnAfterimage(55, 195, 255)
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.26)
-                PlaySkillSfx(attacker, SFX.shotgun_hit)
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.26)
+                PlaySkillSfx(player, SFX.shotgun_hit)
                 SetHitstop(3)
             end
         },
@@ -736,14 +704,14 @@ MOVE LIST:
                         lifetime      = 1.6,
                         shader        = "vesper_snare",
                         color         = CYBER_BLUE,
-                        on_hit        = function(owner, target, proj)
-                            local ch = owner.CurrentCharacter
+                        on_hit        = function(player, target, proj)
+                            local ch = player.CurrentCharacter
                             if ch ~= nil then
                                 ch.CustomData["snare_timer"] = 2.4
                             end
-                            ApplyHitForce(owner, target, 8, 0.34, 0.04)
-                            PlaySkillSfx(owner, SFX.snare_hit)
-                            SpawnVFX(owner, { preset = "Shockwave", shader = "vesper_ricochet", spawn_at_target = true, scale = 1.1, lifetime = 0.28, color = CYBER_BLUE })
+                            ApplyHitForce(player, target, 8, 0.34, 0.04)
+                            PlaySkillSfx(player, SFX.snare_hit)
+                            SpawnVFX(player, { preset = "Shockwave", shader = "vesper_ricochet", spawn_at_target = true, scale = 1.1, lifetime = 0.28, color = CYBER_BLUE })
                         end
                     })
                 end
@@ -868,11 +836,11 @@ MOVE LIST:
                         shader         = "vesper_orrery_beam",
                         scroll_speed   = hasPylon and 2.6 or 1.8,
                         color          = beamColor,
-                        on_hit         = function(owner, hit_player, proj)
-                            ApplyHitForce(owner, hit_player, beamDamage, beamHitStun, beamKnockback)
-                            PlaySkillSfx(owner, hasPylon and SFX.orrery_hit_charged or SFX.orrery_hit, { pitch = hasPylon and 0.92 or 1.00 })
+                        on_hit         = function(player, target, proj)
+                            ApplyHitForce(player, target, beamDamage, beamHitStun, beamKnockback)
+                            PlaySkillSfx(player, hasPylon and SFX.orrery_hit_charged or SFX.orrery_hit, { pitch = hasPylon and 0.92 or 1.00 })
                             SetHitstop(beamHitstop)
-                            SpawnVFX(owner, {
+                            SpawnVFX(player, {
                                 preset          = "Explosion",
                                 spawn_at_target = true,
                                 scale           = beamScale,

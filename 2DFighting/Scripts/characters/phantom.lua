@@ -39,56 +39,10 @@ local SFX = {
     orb_explode       = { sound = "phantom_eclipse_explode", pitch = 0.90, volume = 0.98, pitch_jitter = 0.06, volume_jitter = 0.06, duck_world = 0.06, duck_frames = 14, duck_recovery = 0.60 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if entry.duck_world ~= nil then
-        payload.duck_world    = entry.duck_world
-        payload.duck_frames   = entry.duck_frames
-        payload.duck_recovery = entry.duck_recovery
-    end
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
 -- Helpers
-local function Clamp(val, lo, hi)
-    if val < lo then return lo end
-    if val > hi then return hi end
-    return val
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    t = Clamp(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-end
-
-local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
-    local s = SmoothStep(t)
-    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
-end
-
 local function SetChakramPose(character, x, y, rot)
     character:SetPartOffset("chakram_back",  x, y, rot)
     character:SetPartOffset("chakram_front", x, y, rot)
-end
-
-local function FacingDir(player)
-    return player.FacingRight and 1 or -1
 end
 
 local function ApplyCleanTeleport(player, character, targetX, targetY)
@@ -403,13 +357,13 @@ MOVE LIST:
                         color          = BLOOD_PRIMARY,
                         shader         = "Chackram_Projectile",
                         trajectory     = Trajectories.Boomerang(CHAKRAM_TURN_TIME, CHAKRAM_RETURN_ACCEL),
-                        on_hit         = function(owner, hit_player, proj)
+                        on_hit         = function(player, target, proj)
                             local isReturning = (proj ~= nil and proj.ElapsedTime > CHAKRAM_TURN_TIME)
                             local pull = isReturning and -0.14 or 0.07
-                            ApplyHitForce(owner, hit_player, CHAKRAM_HIT_DAMAGE, CHAKRAM_HIT_STUN, pull)
-                            PlaySkillSfx(owner, SFX.chakram_hit, { pitch = isReturning and 1.04 or 0.98 })
+                            ApplyHitForce(player, target, CHAKRAM_HIT_DAMAGE, CHAKRAM_HIT_STUN, pull)
+                            PlaySkillSfx(player, SFX.chakram_hit, { pitch = isReturning and 1.04 or 0.98 })
                             SetHitstop(3)
-                            SpawnVFX(owner, {
+                            SpawnVFX(player, {
                                 preset          = "HeavyHitSpark",
                                 spawn_at_target = true,
                                 scale           = 0.95,
@@ -528,12 +482,12 @@ MOVE LIST:
                     end
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                local armed = HasChakram(attacker.CurrentCharacter)
+            on_hit = function(player, target, skill)
+                local armed = HasChakram(player.CurrentCharacter)
                 local dmg = armed and 12 or 11
                 local kb  = armed and 0.16 or 0.10
-                ApplyHitForce(attacker, defender, dmg, skill.HitStun, kb)
-                PlaySkillSfx(attacker, armed and SFX.rupture_hit or SFX.slide_hit)
+                ApplyHitForce(player, target, dmg, skill.HitStun, kb)
+                PlaySkillSfx(player, armed and SFX.rupture_hit or SFX.slide_hit)
                 SetHitstop(armed and 4 or 2)
             end
         },
@@ -626,12 +580,12 @@ MOVE LIST:
                     end
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                local armed = HasChakram(attacker.CurrentCharacter)
+            on_hit = function(player, target, skill)
+                local armed = HasChakram(player.CurrentCharacter)
                 local dmg = armed and 15 or 10
                 local kb  = armed and 0.15 or 0.06
-                ApplyHitForce(attacker, defender, dmg, skill.HitStun, kb)
-                PlaySkillSfx(attacker, armed and SFX.cleave_hit or SFX.jab_hit)
+                ApplyHitForce(player, target, dmg, skill.HitStun, kb)
+                PlaySkillSfx(player, armed and SFX.cleave_hit or SFX.jab_hit)
                 SetHitstop(armed and 4 or 2)
             end
         },
@@ -842,9 +796,9 @@ MOVE LIST:
                     SpawnBloodSlash(player, 0.045, -0.06, 1.05, -62, true)
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, 0.07, -0.74)
-                PlaySkillSfx(attacker, SFX.ascent_hit)
+            on_hit = function(player, target, skill)
+                ApplyLaunchForce(player, target, skill.Damage, skill.HitStun, 0.07, -0.74)
+                PlaySkillSfx(player, SFX.ascent_hit)
                 SetHitstop(5)
             end
         },
@@ -942,13 +896,13 @@ MOVE LIST:
                         destroy_on_hit = true,
                         color          = BLOOD_PRIMARY,
                         shader         = "blood_eclipse_orb",
-                        on_hit         = function(owner, hit_player, proj)
-                            ApplyLaunchForce(owner, hit_player, 34, 0.90, 0.18, -0.62)
-                            PlaySkillSfx(owner, SFX.orb_explode)
+                        on_hit         = function(player, target, proj)
+                            ApplyLaunchForce(player, target, 34, 0.90, 0.18, -0.62)
+                            PlaySkillSfx(player, SFX.orb_explode)
                             SetHitstop(8)
                             TriggerScreenShake(12, 12, 10)
                             TriggerImpactFrame(3, 2)
-                            SpawnVFX(owner, {
+                            SpawnVFX(player, {
                                 preset          = "Explosion",
                                 shader          = "phantom_eclipse_burst",
                                 spawn_at_target = true,

@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using MoonSharp.Interpreter;
 
 public static class OnlineMatchTests
 {
@@ -15,6 +18,7 @@ public static class OnlineMatchTests
             ("PeerLeavesLobbyDuringActiveMatch_HostDoesNotReopenQueuingLobbyOrHang", Test4_PeerLeavesLobbyDuringActiveMatch),
             ("HardDisconnectTimeout_StalledPeerRecoversCleanlyInsteadOfFreezingForever", Test5_HardDisconnectTimeout),
             ("PacketLossRecoveryViaAckTick_And_FullRealLuaMatchToGameOver", Test6_PacketLossRecoveryAndFullMatch),
+            ("LuaDeterminism_PreludeGlobals_And_PriestAbyssalHeresyRollback", Test7_LuaDeterminismPreludeAndAbyssalRollback),
         };
 
         int failed = 0;
@@ -402,6 +406,156 @@ public static class OnlineMatchTests
         return (errors.Count == 0,
             errors.Count == 0
                 ? $"Recovered from {droppedGuestBundles} dropped bundles and finished full match cleanly ('{harness.Host.Services.Match.MatchWinnerText}')."
+                : string.Join(" | ", errors));
+    }
+
+    private static (bool Passed, string Details) Test7_LuaDeterminismPreludeAndAbyssalRollback()
+    {
+        var errors = new List<string>();
+        bool prevHeadless = PhysicsEngine.IsHeadlessThread;
+        bool prevSuppress = PhysicsEngine.SuppressPresentation;
+
+        try
+        {
+            PhysicsEngine.IsHeadlessThread = true;
+            PhysicsEngine.SuppressPresentation = true;
+
+            // 1. Fresh headless LuaEngine WITHOUT Initialize() still installs deterministic math.random + shared prelude
+            var dummyModMgr = new ModManager(null!);
+            var rawLua = new LuaEngine(dummyModMgr, isHeadless: true);
+            PhysicsEngine.SeedRng(424242u);
+            double r1a = LuaEngine.DoStringSandboxed(rawLua.ScriptRuntime, "return math.random()", null, "det_test").Number;
+            double r2a = LuaEngine.DoStringSandboxed(rawLua.ScriptRuntime, "return Clamp(12, 0, 5) + Lerp(10, 20, 0.5) + SmoothStep(1)", null, "prelude_test").Number;
+
+            PhysicsEngine.SeedRng(424242u);
+            double r1b = LuaEngine.DoStringSandboxed(rawLua.ScriptRuntime, "return math.random()", null, "det_test_b").Number;
+            FailIf(errors, Math.Abs(r1a - r1b) > 1e-12, $"Headless math.random() not deterministic: {r1a} vs {r1b}");
+            FailIf(errors, Math.Abs(r2a - 21.0) > 1e-6, $"Shared prelude helpers check failed: got {r2a}, expected 21");
+
+            // 2. Audit all character Lua files: shared prelude usage, standardized callbacks, and headless load
+            string charDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Scripts", "characters");
+            string[] luaFiles = Directory.Exists(charDir) ? Directory.GetFiles(charDir, "*.lua") : Array.Empty<string>();
+            Array.Sort(luaFiles, StringComparer.OrdinalIgnoreCase);
+            FailIf(errors, luaFiles.Length < 8, $"Expected >= 8 character Lua scripts, found {luaFiles.Length}");
+
+            var dupHelperRegex = new Regex(@"function\s+(Clamp|Lerp|SmoothStep|LerpPart|FacingDir|PlaySkillSfx)\b", RegexOptions.Compiled);
+            var badHitSigRegex = new Regex(@"on_hit\s*=\s*function\s*\(\s*(?!player\s*,\s*target\b)", RegexOptions.Compiled);
+            var badCounterRegex = new Regex(@"on_(counter|blockbreak)\s*=\s*function\s*\(\s*(?!player\s*,\s*target\s*\))", RegexOptions.Compiled);
+
+            foreach (string file in luaFiles)
+            {
+                string fileName = Path.GetFileName(file);
+                string charId = Path.GetFileNameWithoutExtension(file);
+                string text = File.ReadAllText(file);
+
+                if (dupHelperRegex.IsMatch(text))
+                    errors.Add($"{fileName}: still defines duplicated local prelude helper.");
+                if (badHitSigRegex.IsMatch(text))
+                    errors.Add($"{fileName}: has non-standard on_hit signature (expected (player, target, ...)).");
+                if (badCounterRegex.IsMatch(text))
+                    errors.Add($"{fileName}: has non-standard on_counter/on_blockbreak signature (expected (player, target)).");
+
+                Character ch = rawLua.CreateHeadlessCharacter(charId);
+                if (ch == null || ch.Skills.Count == 0)
+                    errors.Add($"{fileName}: failed headless creation via shared prelude.");
+            }
+        }
+        finally
+        {
+            PhysicsEngine.IsHeadlessThread = prevHeadless;
+            PhysicsEngine.SuppressPresentation = prevSuppress;
+        }
+
+        // 3. Snapshot + rollback resimulation of Priest's Abyssal_Heresy (math.random + projectile trajectory)
+        using var harness = new OnlineMatchTestHarness();
+        harness.Network.HostToGuestDelayTicks = 4;
+        harness.Network.GuestToHostDelayTicks = 4;
+
+        harness.Host.InputGenerator = tick => (tick % 40) < 2 ? (ushort)NetInputBits.KeyLeft : (ushort)NetInputBits.Right;
+        harness.Guest.InputGenerator = tick => (tick % 25) < 4 ? (ushort)NetInputBits.Left : (ushort)0;
+
+        harness.StartBoth(
+            matchSeed: 771199u,
+            inputDelayFrames: 1,
+            rollbackEnabled: true,
+            p1CharId: "priest",
+            p2CharId: "brawler");
+
+        for (int step = 0; step < 24 && !harness.BothReachedGameOver; step++)
+        {
+            harness.StepBothOnce();
+        }
+
+        // Flush in-flight input packets so both peers confirm up to the same tick while tentacles are active.
+        harness.Network.HostToGuestDelayTicks = 0;
+        harness.Network.GuestToHostDelayTicks = 0;
+        harness.Host.InputGenerator = _ => 0;
+        harness.Guest.InputGenerator = _ => 0;
+        for (int i = 0; i < 10 && !harness.BothReachedGameOver; i++)
+        {
+            harness.StepBothOnce();
+        }
+
+        // Continue with latency & inputs to test mid-combat rollbacks across tentacle expiry and follow-up skills.
+        harness.Network.HostToGuestDelayTicks = 4;
+        harness.Network.GuestToHostDelayTicks = 4;
+        harness.Host.InputGenerator = tick => (tick % 40) < 2 ? (ushort)NetInputBits.KeyLeft : (ushort)NetInputBits.Right;
+        harness.Guest.InputGenerator = tick => (tick % 25) < 4 ? (ushort)NetInputBits.Left : (ushort)0;
+        for (int step = 0; step < 150 && !harness.BothReachedGameOver; step++)
+        {
+            harness.StepBothOnce();
+        }
+
+        harness.Network.HostToGuestDelayTicks = 0;
+        harness.Network.GuestToHostDelayTicks = 0;
+        harness.Host.InputGenerator = _ => 0;
+        harness.Guest.InputGenerator = _ => 0;
+        for (int i = 0; i < 15 && !harness.BothReachedGameOver; i++)
+        {
+            harness.StepBothOnce();
+        }
+
+        uint hostHash = 0;
+        uint guestHash = 0;
+        ulong hostRng = 0;
+        ulong guestRng = 0;
+        int hostHp1 = 0, guestHp1 = 0;
+        int hostProjCount = 0, guestProjCount = 0;
+        harness.Host.RunInPeerContext(() =>
+        {
+            hostHash = SimulationSnapshot.ComputeStateChecksum(
+                harness.Host.Services.Player1!,
+                harness.Host.Services.Player2!,
+                harness.Host.Services.Match,
+                harness.Host.Services.Projectiles);
+            hostRng = harness.Host.Services.Match.Rng.State;
+            hostHp1 = harness.Host.Services.Player1!.Health;
+            hostProjCount = harness.Host.Services.Projectiles.ActiveProjectiles.Count;
+        });
+        harness.Guest.RunInPeerContext(() =>
+        {
+            guestHash = SimulationSnapshot.ComputeStateChecksum(
+                harness.Guest.Services.Player1!,
+                harness.Guest.Services.Player2!,
+                harness.Guest.Services.Match,
+                harness.Guest.Services.Projectiles);
+            guestRng = harness.Guest.Services.Match.Rng.State;
+            guestHp1 = harness.Guest.Services.Player1!.Health;
+            guestProjCount = harness.Guest.Services.Projectiles.ActiveProjectiles.Count;
+        });
+
+        int totalRollbacks = harness.Host.Services.OnlineSession.RollbackCount + harness.Guest.Services.OnlineSession.RollbackCount;
+        FailIf(errors, totalRollbacks == 0, "Expected rollbacks during asymmetric/delayed Priest Abyssal_Heresy test.");
+        FailIf(errors, harness.Host.Services.OnlineSession.DesyncDetected || harness.Guest.Services.OnlineSession.DesyncDetected,
+            $"Desync detected during Priest Abyssal_Heresy rollback: Host={harness.Host.Services.OnlineSession.DesyncDetected}, Guest={harness.Guest.Services.OnlineSession.DesyncDetected}");
+        FailIf(errors, hostHash != guestHash, $"Checksum mismatch after rollback: Host=0x{hostHash:X8}, Guest=0x{guestHash:X8}");
+        FailIf(errors, hostRng != guestRng, $"Match RNG state diverged: Host=0x{hostRng:X16}, Guest=0x{guestRng:X16}");
+        FailIf(errors, hostHp1 != guestHp1, $"Priest HP diverged (Abyssal self-cost): Host={hostHp1}, Guest={guestHp1}");
+        FailIf(errors, hostProjCount != guestProjCount, $"Active projectile count diverged: Host={hostProjCount}, Guest={guestProjCount}");
+
+        return (errors.Count == 0,
+            errors.Count == 0
+                ? $"Prelude + 8 Lua fighters valid; Priest Abyssal_Heresy rolled back {totalRollbacks}x with 0 desyncs (checksum=0x{hostHash:X8}, rng=0x{hostRng:X16})."
                 : string.Join(" | ", errors));
     }
 }

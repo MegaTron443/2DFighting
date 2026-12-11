@@ -106,7 +106,8 @@ Scripts run inside a strict MoonSharp sandbox so custom characters and Workshop 
 - **Allowed modules:** `Basic`, `Table`, `TableIterators`, `String`, `Math`, `Bit32`, `Metatables`, `ErrorHandling`.
 - **Blocked:** `os`, `io`, `debug`, `require`, `dofile`, `loadfile`, `loadstring`, `coroutine`.
 - **Instruction limits:** `500,000` instructions max when loading a script; `50,000` instructions max per tick callback (`on_passive`, `on_customlogic`, `on_hit`, `on_counter`, `on_blockbreak`, projectile `trajectory` / `on_hit`). Exceeding the limit raises a runtime error instead of freezing the game.
-- **Deterministic RNG:** `math.random` and `math.randomseed` automatically route through the match's deterministic RNG so both clients roll identical numbers.
+- **Deterministic RNG:** `math.random` and `math.randomseed` automatically route through the match's snapshot-backed **PCG32** RNG (`PhysicsEngine.NextRandomFloat()` / `NextRandomRange()`) so both clients roll identical numbers and rollback restores exact sequences.
+- **No mutable closure upvalues in `trajectory`:** Compute evolving projectile positions from immutable spawn coordinates and `proj.ElapsedTime` (never mutating closed-over `baseY` variables tick-to-tick, which diverge on rollback).
 - **Safe asset paths:** Asset paths (sprites, sounds, shaders) are resolved relative to the game or mod folder and must not contain `..`, drive letters (`C:`), or leading slashes.
 
 ---
@@ -199,9 +200,9 @@ Each entry inside `animations.<clip_name>` accepts:
 | `hyper_start_frame` | `0` | Action frame when armor starts. |
 | `hyper_frames` | `0` | Duration of armor in ticks. |
 | `on_customlogic` | `nil` | `function(player, character, dt)` called **every tick** while skill is active (`is_customlogic = true` optional; callback also fires automatically when provided). Note: setting `is_customlogic = true` skips default auto-air-stall and signals custom movement/hitbox control. |
-| `on_hit` | `nil` | `function(attacker, defender, skill)` — **replaces** default damage/knockback/VFX on hit. |
-| `on_counter` | `nil` | `function(defender, attacker, incomingSkill)` — runs when a counter move absorbs a hit. |
-| `on_blockbreak` | `nil` | `function(attacker, defender, skill)` — runs when a block-breaking hit breaks guard. |
+| `on_hit` | `nil` | `function(player, target, skill)` — **replaces** default damage/knockback/VFX on hit. |
+| `on_counter` | `nil` | `function(player, target)` — runs when a counter move absorbs a hit (`player` = defending counter user, `target` = attacker). |
+| `on_blockbreak` | `nil` | `function(player, target)` — runs when a block-breaking hit breaks guard. |
 
 > **2v2 Assist Support:** Adding `skills.assist` with `input_trigger = 0` lets the engine pick that exact move whenever this fighter is called in as a 2v2 tag assist. Without `skills.assist`, the engine picks the simplest non-counter skill automatically.
 
@@ -245,11 +246,23 @@ Remember Lua's syntax rule: read or write **properties** with a dot (`.`), and c
 | Function | Description |
 | :--- | :--- |
 | `NewVec2(x, y)` | Creates a `Vector2` (use when assigning `player.Position = NewVec2(x, y)`). |
-| `ApplyHitForce(attacker, defender, dmg, hitStunSec, groundKnockbackPct)` | Deals damage, applies hitstun, pushes defender along the ground (`groundKnockbackPct` is screen-width %), respects block/counter/armor. |
-| `ApplyLaunchForce(attacker, defender, dmg, hitStunSec, launchXPct, launchYPct)` | Deals damage and launches defender into the air (`launchYPct` should be negative to launch up). |
+| `ApplyHitForce(player, target, dmg, hitStunSec, groundKnockbackPct)` | Deals damage, applies hitstun, pushes `target` along the ground (`groundKnockbackPct` is screen-width %), respects block/counter/armor. |
+| `ApplyLaunchForce(player, target, dmg, hitStunSec, launchXPct, launchYPct)` | Deals damage and launches `target` into the air (`launchYPct` should be negative to launch up). |
 | `SetHitbox(skill, xOffPct, yOffPct, wPct, hPct)` | Updates a `SkillData` hitbox dynamically (percentages of character `Width`/`Height`). |
 | `SetHitstop(frames)` | Pauses hitstop simulation for `frames` ticks (takes the max of current and requested hitstop). |
 | `Log(value)` | Logs a debug message to diagnostics. |
+
+### Shared Lua Prelude Helpers
+Loaded automatically into every character environment by `LuaEngine`—do **not** redefine these locally in character files:
+
+| Helper | Description |
+| :--- | :--- |
+| `Clamp(v, lo, hi)` | Clamps numeric value `v` into `[lo, hi]`. |
+| `Lerp(a, b, t)` | Clamped linear interpolation (`t` in `0..1`). |
+| `SmoothStep(t)` | Smooth Hermite interpolation (`t` clamped to `0..1`). |
+| `LerpPart(character, partName, x0, y0, r0, x1, y1, r1, t)` | Smoothly interpolates `character:SetPartOffset(partName, x, y, rot)` from pose 0 to pose 1. |
+| `FacingDir(player)` | Returns `1` when `player.FacingRight`, `-1` otherwise. |
+| `PlaySkillSfx(player, entry[, overrides])` | Copies `entry` (`sound`, `bus`, `pitch`, `volume`, `pitch_jitter`, `volume_jitter`, `duck_*`), applies optional `overrides`, and calls `PlaySound(player, payload)`. |
 
 ### `Keys` Constants
 
@@ -265,7 +278,7 @@ Combine buttons with `+` for `input_trigger`:
 ### `PhysicsEngine` Global
 
 - **Arena & Timing:** `PhysicsEngine.LogicalWidth` (`1920`), `PhysicsEngine.LogicalHeight` (`1080`), `PhysicsEngine.GroundY` (`918.0`), `PhysicsEngine.LeftBoundary`, `PhysicsEngine.RightBoundary`, `PhysicsEngine.GetEffectiveGroundY(posVec2)`, `PhysicsEngine.CurrentRound`, `PhysicsEngine.RoundTimer`, `PhysicsEngine.HitstopTimer`, `PhysicsEngine.IsTrainingMode`.
-- **Deterministic RNG:** `PhysicsEngine.NextRandomUInt()`, `PhysicsEngine.NextRandomInt(max)`, `PhysicsEngine.NextRandomRange(min, max)`, `PhysicsEngine.NextRandomDouble()`, `PhysicsEngine.SeedRng(seed)` (normally handled automatically by match seed; `math.random` calls into this).
+- **Deterministic RNG (PCG32):** `PhysicsEngine.NextRandomUInt()`, `PhysicsEngine.NextRandomInt(max)`, `PhysicsEngine.NextRandomRange(min, max)`, `PhysicsEngine.NextRandomFloat()`, `PhysicsEngine.NextRandomDouble()`, `PhysicsEngine.SeedRng(seed)` (automatically snapshotted & restored during rollback; `math.random()` calls `NextRandomFloat()` / `NextRandomRange()`).
 
 ---
 
@@ -287,12 +300,14 @@ Spawn a configurable projectile with `CreateProjectile(owner, configTable)` or q
 | `attack_height` | `"mid"` | `"mid"`, `"low"`, or `"overhead"`. |
 | `destroy_on_hit` | `true` | If `false`, projectile survives hitting (call `proj:ResetHit()` to re-arm it). |
 | `is_blockbreak` | `false` | Breaks guard on block. |
+| `sprite_sheet` (or `sprite`) | `nil` | Optional relative path to projectile sprite texture. |
+| `spin_speed` | `0.0` | Angular spin speed in degrees/sec for sprite/shader projectiles. |
 | `color` | `{255,140,0}` | `{ R, G, B }` (`0..255`) fallback color and `u_AccentColor`. |
 | `shader` | `nil` | Optional projectile shader ID (sets `u_AccentColor`, `u_FlipX`, `u_ScrollSpeed`). |
 | `scroll_speed` | `1.2` | Passed to `u_ScrollSpeed` when `shader` is set. |
 | `rotate_to_velocity` | `false` | Rotates projectile visual toward velocity vector. |
 | `trajectory` | `nil` | `function(proj, dt)` run every tick, or one of `Trajectories.*`. |
-| `on_hit` | `nil` | `function(proj, target, owner)` — replaces default hit handling when set. |
+| `on_hit` | `nil` | `function(player, target, proj)` — replaces default hit handling when set (`player` = owner, `target` = struck opponent). |
 
 ### Built-in `Trajectories` Presets
 
@@ -304,7 +319,7 @@ Spawn a configurable projectile with `CreateProjectile(owner, configTable)` or q
 
 ### `Projectile` Object
 
-- **Properties:** `PosX`, `PosY`, `VelX`, `VelY`, `Position`, `GroundY`, `Width`, `Height`, `Damage`, `HitStun`, `KnockbackPct`, `ElapsedTime`, `Lifetime`, `DestroyOnHit`, `IsActive`, `HasHit`, `FacingRight`, `IsBlockBreak`, `RotateToVelocity`, `Material` (`RenderMaterial`), `Owner`, `Target`.
+- **Properties:** `PosX`, `PosY`, `VelX`, `VelY`, `Position`, `GroundY`, `Width`, `Height`, `WidthPct`, `HeightPct`, `Damage`, `HitStun`, `KnockbackPct`, `ElapsedTime`, `Lifetime`, `DestroyOnHit`, `IsActive`, `HasHit`, `FacingRight`, `IsBlockBreak`, `RotateToVelocity`, `Material` (`RenderMaterial`), `Owner`, `Target`.
 - **Methods:** `proj:SetVelocity(vx, vy)`, `proj:Translate(dx, dy)`, `proj:ResetHit()`, `proj:Destroy()`, `proj:SavePreviousState()`.
 
 ---
@@ -352,12 +367,32 @@ Access `character.BaseMaterial` or `proj.Material` (both return `RenderMaterial`
 | Function | Description |
 | :--- | :--- |
 | `PlaySound(playerOrNil, soundNameOrTable)` | Plays a sound attached to `player` or globally (`nil`). |
-| `TriggerAudioDuck(targetGain, holdFrames, recoverySec)` | Ducks background music temporarily for dramatic impact. |
+| `PlaySkillSfx(player, entry[, overrides])` | Shared prelude wrapper merging an `SFX` entry table with optional overrides and calling `PlaySound`. |
+| `TriggerAudioDuck(targetGain, holdFrames, recoverySec)` | Ducks background music/world buses temporarily for dramatic impact. |
 | `SetAudioBusVolume(busName, vol)` | Sets mixer bus volume (`0.0` to `1.0`). |
-| `SetAudioBusLowPass(busName, cutoffHz)` | Applies low-pass filter to a bus. |
+| `SetAudioBusLowPass(busName, cutoffHz)` | Applies low-pass filter to a bus (`60` to `20000` Hz). |
 
-- **Procedural synth names** (work cleanly even without `.wav` files): `"default"`, `"cosmic_sub_drop"`, `"cosmic_heavy_slash"`, `"cosmic_light_slash"`, `"cosmic_recall"`, `"prism_chime"`.
-- **Sound table form:** `{ path = "sfx/slash.wav", synth = "cosmic_heavy_slash", type = "Skill", volume = 0.8, pitch = 1.0 }`. Valid `type` values: `"Hurt"`, `"Block"`, `"BlockBreak"`, `"Skill"`, `"OnCounter"`, `"Death"`, `"RoundStart"`, `"CustomOnHit"`.
+- **Sound table schema (`PlaySound(player, config)`):**
+  ```lua
+  {
+      sound         = "brawler_jab_whoosh", -- also accepts name / synth aliases or SoundType names
+      bus           = "sfx_character",      -- "bgm" | "sfx_world" | "sfx_character"
+      pitch         = 1.0,                  -- clamped 0.2..3.0
+      volume        = 0.85,                 -- multiplier clamped 0.0..1.0 after bus gain
+      pitch_jitter  = 0.04,                 -- clamped 0.0..0.15
+      volume_jitter = 0.05,                 -- clamped 0.0..0.20
+      duck_world    = 0.05,                 -- optional: ducks bgm & sfx_world
+      duck_frames   = 10,                   -- optional hold duration in ticks
+      duck_recovery = 0.60,                 -- optional recovery time in seconds
+  }
+  ```
+- **Built-in baked SFX groups (`Assets/Sounds/SFX/`, 119 keys x 3 random variants):**
+  - **Core / Cosmic:** `default`, `cosmic_sub_drop`, `cosmic_heavy_slash`, `cosmic_light_slash`, `cosmic_recall`, `prism_chime`.
+  - **Combat & Movement:** `combat_hurt_light`, `combat_hurt`, `combat_hurt_heavy`, `combat_block`, `combat_block_break`, `combat_counter`, `combat_ko`, `combat_tag_in`, `combat_heal`, `combat_tech`, `parry_stance`.
+  - **Archetypes:** `punch_whoosh`, `punch_impact`, `heavy_slam`, `blade_thrust`, `blade_cleave`, `wind_gale`, `cyber_bow_twang`, `cyber_shotgun`, `cyber_laser_charge`, `cyber_laser_fire`, `shadow_blink`, `chakram_spin`, `holy_bell`, `fire_whoosh`, `fire_explode`, `void_rumble`, `time_stop`, `time_tick`, `stone_heave`.
+  - **UI:** `ui_click`, `ui_hit`, `ui_locked`.
+  - **Fighter-specific:** `brawler_*`, `chronos_*`, `gravity_*`, `lancer_*`, `phantom_*`, `priest_*`, `titan_*`, `vesper_*`.
+- **SoundType enum names:** `"Hurt"`, `"Block"`, `"BlockBreak"`, `"Skill"`, `"OnCounter"`, `"Death"`, `"RoundStart"`, `"CustomOnHit"`.
 - **Audio buses:** `"bgm"`, `"sfx_world"`, `"sfx_character"`.
 
 ---

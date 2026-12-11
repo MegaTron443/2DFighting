@@ -14,7 +14,9 @@ public static class CharacterLoader
     {
         "Keys", "Trajectories", "ApplyHitForce", "ApplyLaunchForce",
         "create_projectile", "CreateProjectile", "PhysicsEngine", "NewVec2",
-        "math", "Log", "PlaySound", "SpawnVFX", "TriggerAudioDuck", "SetAudioBusVolume",
+        "SetHitbox", "Clamp", "Lerp", "SmoothStep", "LerpPart", "FacingDir", "PlaySkillSfx",
+        "math", "__det_random", "__det_randomseed",
+        "Log", "PlaySound", "SpawnVFX", "TriggerAudioDuck", "SetAudioBusVolume",
         "SetAudioBusLowPass", "EnablePostFX", "DisablePostFX", "SetPostFXFloat",
         "SetPostFXVec2", "SetPostFXColor", "TriggerScreenShake", "TriggerImpactFrame",
         "TriggerPaletteShift", "TriggerGravityPinch", "SetHitstop"

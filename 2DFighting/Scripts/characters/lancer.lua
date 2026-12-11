@@ -32,43 +32,6 @@ local SFX = {
     dragoon_vortex_dot = { sound = "lancer_vortex_tick",     pitch = 1.02, volume = 0.56, pitch_jitter = 0.07, volume_jitter = 0.05 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    t = Clamp(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-end
-
-local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
-    local s = SmoothStep(t)
-    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
-end
-
 local function AnchorLance(character)
     character:SetPartOffset("lance", 0.64, 0.46, -65.0)
 end
@@ -494,9 +457,9 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, POKE_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.poke_hit)
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, POKE_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.poke_hit)
                 SetHitstop(2)
             end
         },
@@ -569,9 +532,9 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, VORTEX_KNOCKBACK_X_PCT, VORTEX_KNOCKBACK_Y_PCT)
-                PlaySkillSfx(attacker, SFX.vortex_hit)
+            on_hit = function(player, target, skill)
+                ApplyLaunchForce(player, target, skill.Damage, skill.HitStun, VORTEX_KNOCKBACK_X_PCT, VORTEX_KNOCKBACK_Y_PCT)
+                PlaySkillSfx(player, SFX.vortex_hit)
                 SetHitstop(4)
             end
         },
@@ -683,13 +646,13 @@ MOVE LIST:
                     end
                 end
             end,
-            on_counter = function(defender, attacker)
-                local backDir = defender.FacingRight and -1 or 1
-                defender:SetVelocityPct(backDir * DEFLECT_BACKSTEP_VEL_X_PCT, 0)
-                ApplyHitForce(defender, attacker, DEFLECT_COUNTER_DAMAGE, DEFLECT_COUNTER_STUN, DEFLECT_KNOCKBACK_PCT)
-                PlaySkillSfx(defender, SFX.deflect_counter)
-                SpawnVFX(defender, { preset = "CounterFlash", spawn_at_target = true, scale = 1.1, color = { 120, 255, 185 } })
-                SpawnVFX(defender, {
+            on_counter = function(player, target)
+                local backDir = player.FacingRight and -1 or 1
+                player:SetVelocityPct(backDir * DEFLECT_BACKSTEP_VEL_X_PCT, 0)
+                ApplyHitForce(player, target, DEFLECT_COUNTER_DAMAGE, DEFLECT_COUNTER_STUN, DEFLECT_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.deflect_counter)
+                SpawnVFX(player, { preset = "CounterFlash", spawn_at_target = true, scale = 1.1, color = { 120, 255, 185 } })
+                SpawnVFX(player, {
                     preset          = "Shockwave",
                     shader          = "lancer_gale_burst",
                     spawn_at_target = true,
@@ -792,9 +755,9 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, GALE_LAUNCH_X_PCT, GALE_LAUNCH_Y_PCT)
-                PlaySkillSfx(attacker, SFX.gale_hit)
+            on_hit = function(player, target, skill)
+                ApplyLaunchForce(player, target, skill.Damage, skill.HitStun, GALE_LAUNCH_X_PCT, GALE_LAUNCH_Y_PCT)
+                PlaySkillSfx(player, SFX.gale_hit)
                 SetHitstop(5)
                 TriggerScreenShake(4, 10, 8)
             end
@@ -862,9 +825,9 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyLaunchForce(attacker, defender, skill.Damage, skill.HitStun, SKY_CRESCENT_LAUNCH_X_PCT, SKY_CRESCENT_LAUNCH_Y_PCT)
-                PlaySkillSfx(attacker, SFX.crescent_hit)
+            on_hit = function(player, target, skill)
+                ApplyLaunchForce(player, target, skill.Damage, skill.HitStun, SKY_CRESCENT_LAUNCH_X_PCT, SKY_CRESCENT_LAUNCH_Y_PCT)
+                PlaySkillSfx(player, SFX.crescent_hit)
                 SetHitstop(5)
                 TriggerScreenShake(6, 10, 10)
             end
@@ -941,8 +904,8 @@ MOVE LIST:
                         lifetime           = 2.4,
                         scroll_speed       = 12.0,
                         color              = { 85, 235, 155 },
-                        on_blockbreak      = function(owner, target)
-                            PlaySkillSfx(owner, SFX.tempest_break)
+                        on_blockbreak      = function(player, target)
+                            PlaySkillSfx(player, SFX.tempest_break)
                         end
                     })
                 end
@@ -1048,9 +1011,9 @@ MOVE LIST:
                                     proj:ResetHit()
                                 end
                             end,
-                            on_hit             = function(owner, hit_player, proj)
-                                ApplyHitForce(owner, hit_player, 4, 0.22, 0.0)
-                                PlaySkillSfx(owner, SFX.dragoon_vortex_dot)
+                            on_hit             = function(player, target, proj)
+                                ApplyHitForce(player, target, 4, 0.22, 0.0)
+                                PlaySkillSfx(player, SFX.dragoon_vortex_dot)
                             end
                         })
                     end
@@ -1093,9 +1056,9 @@ MOVE LIST:
                     LerpPart(character, "right_leg",  0.26,  0.35, -24.0,  0.18,  0.33,  -8.0, t)
                 end
             end,
-            on_blockbreak = function(attacker, defender)
-                ApplyHitForce(attacker, defender, 22, 0.85, 0.10)
-                PlaySkillSfx(attacker, SFX.dragoon_break)
+            on_blockbreak = function(player, target)
+                ApplyHitForce(player, target, 22, 0.85, 0.10)
+                PlaySkillSfx(player, SFX.dragoon_break)
             end
         }
     }

@@ -266,7 +266,7 @@ public class Character_Sounds : IDisposable
                         LogSeverity.Info
                     );
                 }
-                sound = defaultList.Count == 1 ? defaultList[0] : defaultList[PhysicsEngine.NextRandomInt(defaultList.Count)];
+                sound = defaultList.Count == 1 ? defaultList[0] : defaultList[_soundRng.NextInt(defaultList.Count)];
                 return true;
             }
 

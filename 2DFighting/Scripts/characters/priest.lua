@@ -31,53 +31,11 @@ local SFX = {
     ult_beam_tick      = { sound = "priest_lux_tick",       pitch = 1.00, volume = 0.60, pitch_jitter = 0.04, volume_jitter = 0.05 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if entry.duck_world ~= nil then
-        payload.duck_world    = entry.duck_world
-        payload.duck_frames   = entry.duck_frames
-        payload.duck_recovery = entry.duck_recovery
-    end
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
 local VIOLET_WARP_VEL_X_PCT = 2.85
 local ABYSSAL_SELF_COST_HP  = 6
 local BENEDICTION_DURATION  = 2.15
 local BENEDICTION_INTERVAL  = 0.35
 local BENEDICTION_HEAL_TICK = 3
-
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    t = Clamp(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-end
-
-local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
-    local s = SmoothStep(t)
-    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
-end
 
 local function AnchorStaff(character)
     character:SetPartOffset("staff", -0.68, 0.02, 6.0)
@@ -108,17 +66,17 @@ local function GetWaterState(character)
     return r, g, b, redDom, arcDom, pure, abyss
 end
 
-local function DealChromaticHit(owner, target, baseDmg, hitStun, knockbackPct, extraFlatHeal)
-    local ch   = owner.CurrentCharacter
+local function DealChromaticHit(player, target, baseDmg, hitStun, knockbackPct, extraFlatHeal)
+    local ch   = player.CurrentCharacter
     local mult = ch.CustomData["dmg_mult"] or 1.0
     local ls   = ch.CustomData["lifesteal"] or 0.0
     local dmg  = math.max(1, math.floor(baseDmg * mult))
 
-    ApplyHitForce(owner, target, dmg, hitStun, knockbackPct)
+    ApplyHitForce(player, target, dmg, hitStun, knockbackPct)
 
     local heal = (extraFlatHeal or 0) + ((ls > 0.05) and math.floor(dmg * ls) or 0)
-    if heal > 0 and owner.IsAlive then
-        owner.Health = math.min(owner.MAX_HEALTH, owner.Health + heal)
+    if heal > 0 and player.IsAlive then
+        player.Health = math.min(player.MAX_HEALTH, player.Health + heal)
     end
     return dmg
 end
@@ -493,9 +451,9 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(owner, hit_player, skill)
-                DealChromaticHit(owner, hit_player, skill.Damage, skill.HitStun, 0.16, 0)
-                PlaySkillSfx(owner, SFX.sanctified_hit)
+            on_hit = function(player, target, skill)
+                DealChromaticHit(player, target, skill.Damage, skill.HitStun, 0.16, 0)
+                PlaySkillSfx(player, SFX.sanctified_hit)
                 SetHitstop(3)
                 TriggerScreenShake(4, 2, 5)
             end
@@ -609,8 +567,8 @@ MOVE LIST:
                         hitStun      = 0.32,
                         lifetime     = 2.2,
                         color        = { 255, 70, 30 },
-                        on_hit       = function(owner, hit_player, proj)
-                            local ch   = owner.CurrentCharacter
+                        on_hit       = function(player, target, proj)
+                            local ch   = player.CurrentCharacter
                             local mult = ch.CustomData["dmg_mult"] or 1.0
                             local ls   = ch.CustomData["lifesteal"] or 0.0
                             local dmg  = math.max(1, math.floor(12 * mult))
@@ -619,12 +577,12 @@ MOVE LIST:
                             if stacks >= 3 then
                                 ch.CustomData["sunburn"] = 0
                                 local burstDmg = dmg + 12
-                                ApplyLaunchForce(owner, hit_player, burstDmg, 0.50, 0.10, -0.78)
-                                PlaySkillSfx(owner, SFX.sunburn_detonate)
+                                ApplyLaunchForce(player, target, burstDmg, 0.50, 0.10, -0.78)
+                                PlaySkillSfx(player, SFX.sunburn_detonate)
                                 SetHitstop(6)
                                 TriggerScreenShake(12, 12, 10)
                                 TriggerPaletteShift(255, 80, 30, 0.55, 8, 0.35)
-                                SpawnVFX(owner, {
+                                SpawnVFX(player, {
                                     preset          = "Explosion",
                                     shader          = "priest_sunburn_nova",
                                     spawn_at_target = true,
@@ -633,21 +591,21 @@ MOVE LIST:
                                     color           = { 255, 90, 25 }
                                 })
                                 if ls > 0.05 then
-                                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(burstDmg * ls))
+                                    player.Health = math.min(player.MAX_HEALTH, player.Health + math.floor(burstDmg * ls))
                                 end
                             else
                                 ch.CustomData["sunburn"] = stacks
-                                ApplyHitForce(owner, hit_player, dmg, 0.32, 0.14)
-                                PlaySkillSfx(owner, SFX.fireball_hit, { pitch = 0.96 + (stacks * 0.03) })
+                                ApplyHitForce(player, target, dmg, 0.32, 0.14)
+                                PlaySkillSfx(player, SFX.fireball_hit, { pitch = 0.96 + (stacks * 0.03) })
                                 SetHitstop(2)
-                                SpawnVFX(owner, {
+                                SpawnVFX(player, {
                                     preset          = "HitSpark",
                                     spawn_at_target = true,
                                     scale           = 0.70 + (stacks * 0.25),
                                     color           = { 255, 130, 35 }
                                 })
                                 if ls > 0.05 then
-                                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
+                                    player.Health = math.min(player.MAX_HEALTH, player.Health + math.floor(dmg * ls))
                                 end
                             end
                         end
@@ -713,17 +671,17 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.uppercut_slash)
                 end
             end,
-            on_hit = function(owner, hit_player, skill)
-                local ch   = owner.CurrentCharacter
+            on_hit = function(player, target, skill)
+                local ch   = player.CurrentCharacter
                 local mult = ch.CustomData["dmg_mult"] or 1.0
                 local ls   = ch.CustomData["lifesteal"] or 0.0
                 local dmg  = math.max(1, math.floor(skill.Damage * mult))
 
-                ApplyLaunchForce(owner, hit_player, dmg, skill.HitStun, 0.08, -0.70)
+                ApplyLaunchForce(player, target, dmg, skill.HitStun, 0.08, -0.70)
                 if ls > 0.05 then
-                    owner.Health = math.min(owner.MAX_HEALTH, owner.Health + math.floor(dmg * ls))
+                    player.Health = math.min(player.MAX_HEALTH, player.Health + math.floor(dmg * ls))
                 end
-                PlaySkillSfx(owner, SFX.uppercut_hit)
+                PlaySkillSfx(player, SFX.uppercut_hit)
                 SetHitstop(4)
                 TriggerScreenShake(6, 10, 8)
             end
@@ -775,17 +733,18 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.abyssal_cast)
                 elseif f == 9 then
                     local baseOffsetsY = { -0.09, 0.0, 0.09 }
-                    local dir = player.FacingRight and 1.0 or -1.0
+                    local dir = FacingDir(player)
+                    local sw = PhysicsEngine.LogicalWidth
+                    local sh = PhysicsEngine.LogicalHeight
 
                     for idx = 1, 3 do
-                        local randY  = baseOffsetsY[idx] + (math.random() - 0.5) * 0.05
-                        local maxLen = 0.32 + math.random() * 0.14
-                        local speed  = 6.5 + math.random() * 3.0
-                        local seed   = math.random() * 100.0
-                        local driftY = (math.random() - 0.5) * 24.0
-
-                        local baseX = nil
-                        local baseY = nil
+                        local randY   = baseOffsetsY[idx] + (math.random() - 0.5) * 0.05
+                        local maxLen  = 0.32 + math.random() * 0.14
+                        local speed   = 6.5 + math.random() * 3.0
+                        local seed    = math.random() * 100.0
+                        local driftY  = (math.random() - 0.5) * 24.0
+                        local anchorX = player.PosX + dir * (0.08 * sw)
+                        local anchorY = player.PosY + randY * sh
 
                         local proj = CreateProjectile(player, {
                             shader             = "abyss_tentacle",
@@ -805,13 +764,7 @@ MOVE LIST:
                             scroll_speed       = speed,
                             color              = { 215, 25, 85 },
                             trajectory         = function(p, pDt)
-                                if baseX == nil then
-                                    baseX = p.PosX
-                                    baseY = p.PosY
-                                end
-
-                                baseY = baseY + (driftY * pDt)
-
+                                local curY = anchorY + (driftY * p.ElapsedTime)
                                 local progress = p.ElapsedTime / p.Lifetime
                                 local growT
                                 if progress < 0.30 then
@@ -824,13 +777,13 @@ MOVE LIST:
                                 end
 
                                 p.WidthPct = math.max(0.02, maxLen * growT)
-                                p.Position = NewVec2(baseX + dir * (p.Width * 0.5), baseY)
+                                p.Position = NewVec2(anchorX + dir * (p.Width * 0.5), curY)
                                 p.Material:SetFloat("u_Progress", progress)
                             end,
-                            on_hit             = function(owner, hit_player, p)
-                                DealChromaticHit(owner, hit_player, 6, 0.40, 0.12, 2)
-                                PlaySkillSfx(owner, SFX.abyssal_hit, { pitch = 0.92 + idx * 0.03 })
-                                SpawnVFX(owner, {
+                            on_hit             = function(player, target, proj)
+                                DealChromaticHit(player, target, 6, 0.40, 0.12, 2)
+                                PlaySkillSfx(player, SFX.abyssal_hit, { pitch = 0.92 + idx * 0.03 })
+                                SpawnVFX(player, {
                                     preset          = "BlockBreak",
                                     spawn_at_target = true,
                                     scale           = 0.75,
@@ -915,9 +868,9 @@ MOVE LIST:
                     PlaySkillSfx(player, SFX.warp_arrive)
                 end
             end,
-            on_hit = function(owner, hit_player, skill)
-                DealChromaticHit(owner, hit_player, skill.Damage, skill.HitStun, 0.14, 0)
-                PlaySkillSfx(owner, SFX.warp_hit)
+            on_hit = function(player, target, skill)
+                DealChromaticHit(player, target, skill.Damage, skill.HitStun, 0.14, 0)
+                PlaySkillSfx(player, SFX.warp_hit)
             end
         },
 
@@ -1020,10 +973,10 @@ MOVE LIST:
                                 proj:ResetHit()
                             end
                         end,
-                        on_hit             = function(owner, hit_player, proj)
-                            DealChromaticHit(owner, hit_player, 8, 0.0, 0.0, 0)
-                            PlaySkillSfx(owner, SFX.ult_beam_tick)
-                            SpawnVFX(owner, {
+                        on_hit             = function(player, target, proj)
+                            DealChromaticHit(player, target, 8, 0.0, 0.0, 0)
+                            PlaySkillSfx(player, SFX.ult_beam_tick)
+                            SpawnVFX(player, {
                                 preset          = "BlockBreak",
                                 spawn_at_target = true,
                                 scale           = 0.85,

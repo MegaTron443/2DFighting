@@ -34,28 +34,6 @@ local SFX = {
     tired_recover      = { sound = "combat_heal",              pitch = 1.02, volume = 0.75, pitch_jitter = 0.02, volume_jitter = 0.04 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if entry.duck_world ~= nil then
-        payload.duck_world    = entry.duck_world
-        payload.duck_frames   = entry.duck_frames
-        payload.duck_recovery = entry.duck_recovery
-    end
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
 local ARMOR_WHITE = { 245, 247, 250 }
 local NEON_PINK   = { 255, 59, 154 }
 local HOT_PINK    = { 255, 102, 184 }
@@ -94,32 +72,8 @@ local FRACTURE_INTERVAL          = 0.24
 local FRACTURE_TICK_DMG          = 5
 local FRACTURE_TICK_STUN         = 0.22
 
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    t = Clamp(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-end
-
-local function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
-    local s = SmoothStep(t)
-    character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
-end
-
 local function AnchorRapier(character)
     character:SetPartOffset("rapier", 0.88, 0.28, -56.0)
-end
-
-local function FacingDir(player)
-    return player.FacingRight and 1 or -1
 end
 
 local function SyncStateStats(character, state)
@@ -277,10 +231,10 @@ local function TriggerEchoStrike(player, character, echoType, ex, ey, dir)
         stun = 0.24
         kb = 0.05
         vfxShader = "chronos_phase_dash"
-        customOnHit = function(owner, target, proj)
-            ApplyHitForce(owner, target, 4, 0.24, 0.05)
-            PlaySkillSfx(owner, SFX.echo_hit)
-            local ch = owner.CurrentCharacter
+        customOnHit = function(player, target, proj)
+            ApplyHitForce(player, target, 4, 0.24, 0.05)
+            PlaySkillSfx(player, SFX.echo_hit)
+            local ch = player.CurrentCharacter
             if ch ~= nil then
                 local existing = ch.CustomData["fracture_ticks"] or 0
                 if existing > 0 then
@@ -290,7 +244,7 @@ local function TriggerEchoStrike(player, character, echoType, ex, ey, dir)
                     ch.CustomData["fracture_timer"] = 0.28
                 end
             end
-            SpawnVFX(owner, {
+            SpawnVFX(player, {
                 preset          = "SlashArc",
                 spawn_at_target = true,
                 scale           = 0.72,
@@ -951,10 +905,10 @@ MOVE LIST:
                     QueueEchoes(player, character, 1)
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.13)
-                PlaySkillSfx(attacker, SFX.lunge_hit)
-                SpawnVFX(attacker, {
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.13)
+                PlaySkillSfx(player, SFX.lunge_hit)
+                SpawnVFX(player, {
                     preset          = "HitSpark",
                     spawn_at_target = true,
                     scale           = 0.85,
@@ -1079,25 +1033,25 @@ MOVE LIST:
                     })
                 end
             end,
-            on_counter = function(defender, attacker)
-                local cx = Clamp(defender.PosX / PhysicsEngine.LogicalWidth, 0.1, 0.9)
-                local cy = Clamp(defender.PosY / PhysicsEngine.LogicalHeight, 0.1, 0.9)
+            on_counter = function(player, target)
+                local cx = Clamp(player.PosX / PhysicsEngine.LogicalWidth, 0.1, 0.9)
+                local cy = Clamp(player.PosY / PhysicsEngine.LogicalHeight, 0.1, 0.9)
 
-                local ch = defender.CurrentCharacter
+                local ch = player.CurrentCharacter
                 if ch ~= nil then
                     ch.CustomData["timestop_timer"] = TIMESTOP_DURATION
-                    ch.CustomData["ts_lock_x"]      = attacker.PosX
-                    ch.CustomData["ts_lock_y"]      = attacker.PosY
+                    ch.CustomData["ts_lock_x"]      = target.PosX
+                    ch.CustomData["ts_lock_y"]      = target.PosY
                     ch.CustomData["ts_origin_x"]    = cx
                     ch.CustomData["ts_origin_y"]    = cy
                     ch.CustomData["ts_vfx_acc"]     = 0.0
                 end
 
-                attacker.HitstunTimer = TIMESTOP_DURATION
-                attacker:SetVelocity(0, 0)
-                attacker.IsAirStalled = true
-                if attacker.CurrentCharacter ~= nil then
-                    attacker.CurrentCharacter.ActiveSkill = nil
+                target.HitstunTimer = TIMESTOP_DURATION
+                target:SetVelocity(0, 0)
+                target.IsAirStalled = true
+                if target.CurrentCharacter ~= nil then
+                    target.CurrentCharacter.ActiveSkill = nil
                 end
 
                 EnablePostFX("postfx_chronos_timestop", 10)
@@ -1105,21 +1059,21 @@ MOVE LIST:
                 SetPostFXFloat("postfx_chronos_timestop", "u_WaveRadius", 0.05)
                 SetPostFXFloat("postfx_chronos_timestop", "u_Intensity", 1.0)
 
-                PlaySkillSfx(defender, SFX.timestop_trigger)
-                PlaySkillSfx(defender, SFX.timestop_chime)
+                PlaySkillSfx(player, SFX.timestop_trigger)
+                PlaySkillSfx(player, SFX.timestop_chime)
                 SetHitstop(8)
                 TriggerScreenShake(10, 10, 12)
                 TriggerImpactFrame(10, 2)
                 TriggerGravityPinch(-0.55, 10, 0.40, cx, cy)
                 TriggerPaletteShift(STASIS_TINT[1], STASIS_TINT[2], STASIS_TINT[3], 0.62, 170, 0.35)
 
-                SpawnVFX(defender, {
+                SpawnVFX(player, {
                     preset          = "CounterFlash",
                     spawn_at_target = true,
                     scale           = 1.35,
                     color           = NEON_PINK
                 })
-                SpawnVFX(defender, {
+                SpawnVFX(player, {
                     preset       = "Shockwave",
                     shader       = "chronos_stasis_wave",
                     x_offset_pct = 0.0,
@@ -1222,17 +1176,17 @@ MOVE LIST:
                     player:SetVelocity(0, 0)
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.05)
-                PlaySkillSfx(attacker, SFX.phase_hit)
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.05)
+                PlaySkillSfx(player, SFX.phase_hit)
 
-                local ch = attacker.CurrentCharacter
+                local ch = player.CurrentCharacter
                 if ch ~= nil then
                     ch.CustomData["fracture_ticks"] = FRACTURE_TICKS
                     ch.CustomData["fracture_timer"] = FRACTURE_FIRST_DELAY
                 end
 
-                SpawnVFX(attacker, {
+                SpawnVFX(player, {
                     preset          = "HitSpark",
                     spawn_at_target = true,
                     scale           = 0.95,
@@ -1381,33 +1335,33 @@ MOVE LIST:
                     end
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, 0.18)
+            on_hit = function(player, target, skill)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, 0.18)
                 SetHitstop(5)
                 TriggerScreenShake(7, 6, 8)
-                PlaySkillSfx(attacker, SFX.rift_tear)
-                SpawnVFX(attacker, {
+                PlaySkillSfx(player, SFX.rift_tear)
+                SpawnVFX(player, {
                     preset          = "HeavyHitSpark",
                     spawn_at_target = true,
                     scale           = 1.15,
                     color           = NEON_PINK
                 })
 
-                local ch = attacker.CurrentCharacter
+                local ch = player.CurrentCharacter
                 if ch == nil then return end
 
                 ch.CustomData["rift_active"]      = 1.0
                 ch.CustomData["rift_timer"]       = RIFT_DURATION
-                ch.CustomData["rift_x"]           = attacker.PosX
-                ch.CustomData["rift_y"]           = attacker.PosY
-                ch.CustomData["rift_hp"]          = attacker.Health
+                ch.CustomData["rift_x"]           = player.PosX
+                ch.CustomData["rift_y"]           = player.PosY
+                ch.CustomData["rift_hp"]          = player.Health
                 ch.CustomData["rift_state"]       = ch.CustomData["state"] or STATE_NORMAL
                 ch.CustomData["rift_max_timer"]   = ch.CustomData["max_overclock_timer"] or 0.0
                 ch.CustomData["rift_tired_timer"] = ch.CustomData["tired_timer"] or 0.0
 
                 skill.CurrentCooldown = RIFT_RECAST_READY_CD
 
-                local riftProj = CreateProjectile(attacker, {
+                local riftProj = CreateProjectile(player, {
                     sprite_sheet       = "Assets/Characters/chronos/Rift.png",
                     shader             = "chronos_rift",
                     x_offset_pct       = 0.0,
@@ -1423,7 +1377,7 @@ MOVE LIST:
                     rotate_to_velocity = false,
                     color              = NEON_PINK,
                     trajectory         = function(proj, pDt)
-                        local ownerCh = attacker.CurrentCharacter
+                        local ownerCh = player.CurrentCharacter
                         if ownerCh == nil or (ownerCh.CustomData["rift_active"] or 0.0) < 0.5 then
                             proj:Destroy()
                         end

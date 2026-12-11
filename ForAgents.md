@@ -19,6 +19,7 @@ This document is strictly for authoring playable character scripts in **2DFighti
    - Online rollback rewinds game state, **not** Lua module locals, and mirror matches share script environments.
    - **DO:** Store all mutable timers, stacks, stance flags, or phase counters as numbers in `character.CustomData["key"]` (automatically snapshotted, rolled back, and cleared each round).
    - Pure constants (`local DASH_SPEED = 0.65`) and pure helper functions are safe as locals.
+   - Never mutate closed-over Lua variables (`baseY = baseY + dy * dt`) inside projectile `trajectory` callbacks; compute positions from immutable spawn values and `proj.ElapsedTime` (`anchorY + driftY * proj.ElapsedTime`) so rollback stays bit-exact.
 
 4. **Properties use `.` — Methods use `:`**
    - Calling `player.SetVelocityPct(0.4, 0)` throws a MoonSharp error (`self` missing).
@@ -40,8 +41,13 @@ This document is strictly for authoring playable character scripts in **2DFighti
    - `character.CurrentActionFrame` starts at `0` on the skill's first update tick and increments once per 60 Hz frame.
    - Gate one-shot actions (teleports, projectile spawns, SFX, VFX) with `if character.CurrentActionFrame == 8 then ... end`—never spawn projectiles unconditionally every frame.
 
-9. **Providing `on_hit`, `on_counter`, or `on_blockbreak` replaces default damage handling**
-   - If you define `on_hit = function(attacker, defender, skill) ... end`, the engine skips its built-in damage and knockback. You **must** call `ApplyHitForce(...)` or `ApplyLaunchForce(...)` inside `on_hit` (and inside `projectile.on_hit`) or the attack deals 0 damage.
+9. **Standardized callback signatures `(player, target, ...)` — `on_hit` / `on_counter` / `on_blockbreak` replace default damage handling**
+   - Always name the acting fighter `player` and the opponent `target`:
+     - `on_hit = function(player, target, skill) ... end`
+     - `on_counter = function(player, target) ... end`
+     - `on_blockbreak = function(player, target) ... end`
+     - `CreateProjectile.on_hit = function(player, target, proj) ... end`
+   - Defining `on_hit` skips the engine's built-in damage and knockback. You **must** call `ApplyHitForce(...)` or `ApplyLaunchForce(...)` inside `on_hit` (and inside `projectile.on_hit`) or the attack deals 0 damage.
 
 10. **Piercing & returning projectiles need `proj:ResetHit()`**
     - Setting `destroy_on_hit = false` keeps the projectile alive, but `proj.HasHit` stays `true` so it won't hit again until you call `proj:ResetHit()` (e.g., on turnaround or every N frames). `Trajectories.Boomerang` calls `ResetHit()` once automatically at `turnAroundTime`.
@@ -54,7 +60,7 @@ This document is strictly for authoring playable character scripts in **2DFighti
     - Allowed MoonSharp modules only: `Basic`, `Table`, `TableIterators`, `String`, `Math`, `Bit32`, `Metatables`, `ErrorHandling`.
     - No `os`, `io`, `debug`, `require`, `dofile`, `loadfile`, `loadstring`, `coroutine`.
     - Instruction caps: `500,000` on load; `50,000` per tick callback (`on_passive`, `on_customlogic`, `on_hit`, etc.)—avoid heavy nested loops or dynamic allocations per frame.
-    - `math.random` / `math.randomseed` are deterministic (`Xorshift32`) and safe to use.
+    - `math.random` / `math.randomseed` route deterministically through **PCG32** (`PhysicsEngine.NextRandomFloat()` / `NextRandomRange()`) and are snapshotted & restored across rollback. Safe to use inside skills!
     - Asset paths cannot contain `..`, `:`, or leading `/` / `\`.
 
 13. **2v2 Tag-Team & Assist compatibility**
@@ -117,27 +123,34 @@ local Character = {
             is_hyperframes = false, hyper_start_frame = 0, hyper_frames = 0,
             is_customlogic = false,
             on_customlogic = function(player, character, dt) end,
-            on_hit         = function(attacker, defender, skill) end,
-            on_counter     = function(defender, attacker, incomingSkill) end,
-            on_blockbreak  = function(attacker, defender, skill) end,
+            on_hit         = function(player, target, skill) end,
+            on_counter     = function(player, target) end,
+            on_blockbreak  = function(player, target) end,
         },
     },
 }
 return Character
 ```
 
-### Globals & Constants
+### Globals & Shared Prelude Constants
 - **Combat & Math:**
   - `NewVec2(x, y)`
-  - `ApplyHitForce(attacker, defender, damage, hitStunSec, groundKnockbackPct)`
-  - `ApplyLaunchForce(attacker, defender, damage, hitStunSec, launchXPct, launchYPct)`
+  - `ApplyHitForce(player, target, damage, hitStunSec, groundKnockbackPct)`
+  - `ApplyLaunchForce(player, target, damage, hitStunSec, launchXPct, launchYPct)`
   - `SetHitbox(skill, xOffPct, yOffPct, widthPct, heightPct)`
   - `SetHitstop(frames)`
   - `Log(value)`
+- **Shared Prelude Helpers** *(provided globally by `LuaEngine`; do NOT redefine locally in character files)*:
+  - `Clamp(v, lo, hi)`
+  - `Lerp(a, b, t)`
+  - `SmoothStep(t)`
+  - `LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)`
+  - `FacingDir(player)`
+  - `PlaySkillSfx(player, entry[, overrides])`
 - **Keys:** `Keys.KeyTop` (1), `Keys.KeyBottom` (2), `Keys.KeyLeft` (4), `Keys.KeyRight` (8) — combine with `+`.
 - **`PhysicsEngine` (static):**
   - Properties: `LogicalWidth` (1920), `LogicalHeight` (1080), `ViewportWidth`, `ViewportHeight`, `GroundY` (918.0), `LeftBoundary`, `RightBoundary`, `CurrentRound`, `RoundTimer`, `HitstopTimer`, `IsTrainingMode`
-  - Methods: `GetEffectiveGroundY(posVec2)`, `NextRandomUInt()`, `NextRandomInt(max)`, `NextRandomRange(min, max)`, `NextRandomDouble()`, `SeedRng(seed)`
+  - Methods: `GetEffectiveGroundY(posVec2)`, `NextRandomUInt()`, `NextRandomInt(max)`, `NextRandomRange(min, max)`, `NextRandomFloat()`, `NextRandomDouble()`, `SeedRng(seed)`
 
 ### `Player`
 - **Properties:** `PlayerIndex`, `Name`, `IsAI`, `Health`, `MAX_HEALTH` (350), `IsAlive`, `IsTeamAlive`, `TotalTeamHealth`, `HitstunTimer`, `TimeSinceHitstun`, `InvulnerableTimer`, `TechPopupTimer`, `PlatformDropTimer`, `IsGrounded`, `IsOnPlatform`, `IsCrouching`, `IsAirStalled`, `HasUsedAirStall`, `IsHoldingBack`, `IsNeutralBlocking`, `IsInHitstun`, `IsInvulnerable`, `ComboCount`, `RoundsWon`, `LastExecutedSkillName`, `FacingRight`, `PosX`, `PosY`, `ScreenWidth`, `ScreenHeight`, `Position`, `Velocity`, `TargetOpponent`, `CurrentCharacter`, `PrimaryCharacter`, `PartnerCharacter`, `ActivePartnerCharacter`, `ActiveMemberIndex`, `HasPartner`, `IsTagTeam`, `TagCooldownTimer`, `AssistCooldownTimer`, `IsAssistActive`, `AssistFacingRight`, `AssistActionFrame`
@@ -149,9 +162,9 @@ return Character
 - **`SkillData`:** Properties `Name`, `AnimationClipName`, `ShortLabel`, `TriggerMask`, `Damage`, `Height`, `StartupFrames`, `ActiveFrames`, `RecoveryFrames`, `HitStun`, `CooldownTime`, `CurrentCooldown`, `IsBlockBreak`, `IsCounter`, `IsHyperFrames`, `HyperStartFrame`, `HyperFrames`; method `skill:SetHitbox(xOffPct, yOffPct, wPct, hPct)`.
 
 ### `Projectile`, `Trajectories` & `RenderMaterial`
-- **Spawn:** `CreateProjectile(owner, config)` (keys: `x_offset_pct`, `y_offset_pct`, `speed_x_pct`, `speed_y_pct`, `width_pct`, `height_pct`, `damage`, `hitStun`, `knockback_pct`, `lifetime`, `attack_height`, `destroy_on_hit`, `is_blockbreak`, `color`, `shader`, `scroll_speed`, `rotate_to_velocity`, `trajectory`, `on_hit`) or `create_projectile(owner, offsetPctVec2, velPctVec2[, onHit, trajectory])`.
+- **Spawn:** `CreateProjectile(player, config)` (keys: `x_offset_pct`, `y_offset_pct`, `speed_x_pct`, `speed_y_pct`, `width_pct`, `height_pct`, `damage`, `hitStun`, `knockback_pct`, `lifetime`, `attack_height`, `destroy_on_hit`, `is_blockbreak`, `sprite_sheet`/`sprite`, `spin_speed`, `color`, `shader`, `scroll_speed`, `rotate_to_velocity`, `trajectory = function(proj, dt)`, `on_hit = function(player, target, proj)`) or `create_projectile(player, offsetPctVec2, velPctVec2[, onHit, trajectory])`.
 - **`Trajectories`:** `Linear()`, `SineWave(ampPx, freq)`, `Gravity(gravPxPerSec, bounceFactor)`, `Boomerang(turnAroundTime, accelPx)`, `Homing(turnRate)`.
-- **`Projectile` Properties:** `PosX`, `PosY`, `VelX`, `VelY`, `Position`, `GroundY`, `Width`, `Height`, `Damage`, `HitStun`, `KnockbackPct`, `ElapsedTime`, `Lifetime`, `DestroyOnHit`, `IsActive`, `HasHit`, `FacingRight`, `IsBlockBreak`, `RotateToVelocity`, `Material`, `Owner`, `Target`.
+- **`Projectile` Properties:** `PosX`, `PosY`, `VelX`, `VelY`, `Position`, `GroundY`, `Width`, `Height`, `WidthPct`, `HeightPct`, `Damage`, `HitStun`, `KnockbackPct`, `ElapsedTime`, `Lifetime`, `DestroyOnHit`, `IsActive`, `HasHit`, `FacingRight`, `IsBlockBreak`, `RotateToVelocity`, `Material`, `Owner`, `Target`.
 - **`Projectile` Methods (`:`):** `SetVelocity(vx, vy)`, `Translate(dx, dy)`, `ResetHit()`, `Destroy()`, `SavePreviousState()`.
 - **`RenderMaterial`:** Properties `ShaderId`, `BlendMode`, `HasShader`; methods `SetFloat(u, v)`, `SetVec2(u, x, y)`, `SetColor(u, r, g, b)`.
 
@@ -160,7 +173,9 @@ return Character
   - `preset` / `type`: `"HitSpark"`, `"HeavyHitSpark"`, `"BlockSpark"`, `"BlockBreak"`, `"CounterFlash"`, `"Shockwave"`, `"Explosion"`, `"Dust"`, `"HealGlow"`, `"Afterimage"`, `"SlashArc"`
   - Keys: `spawn_at_target`, `x_offset_pct`, `y_offset_pct`, `scale`, `lifetime`, `color`, `rotation`, `flip_y`, `sprite`, `frame_width`, `frame_height`, `shader`
 - **Audio:**
-  - `PlaySound(playerOrNil, soundNameOrTable)` — synth presets: `"default"`, `"cosmic_sub_drop"`, `"cosmic_heavy_slash"`, `"cosmic_light_slash"`, `"cosmic_recall"`, `"prism_chime"`; sound `type`s: `"Hurt"`, `"Block"`, `"BlockBreak"`, `"Skill"`, `"OnCounter"`, `"Death"`, `"RoundStart"`, `"CustomOnHit"`.
+  - `PlaySound(playerOrNil, soundNameOrTable)` — table schema `{ sound = "...", bus = "sfx_character", pitch = 1.0, volume = 0.85, pitch_jitter = 0.04, volume_jitter = 0.05, duck_world = 0.05, duck_frames = 10, duck_recovery = 0.60 }` (`name`/`synth` also accepted as aliases for `sound`); `SFX` tables work directly with prelude `PlaySkillSfx(player, SFX.my_cue, overrides)`.
+  - **Baked SFX library (`Assets/Sounds/SFX/`, 119 keys):** Core (`default`, `cosmic_sub_drop`, `cosmic_heavy_slash`, `cosmic_light_slash`, `cosmic_recall`, `prism_chime`), Combat (`combat_hurt_light`, `combat_hurt`, `combat_hurt_heavy`, `combat_block`, `combat_block_break`, `combat_counter`, `combat_ko`, `combat_tag_in`, `combat_heal`, `combat_tech`, `parry_stance`), Archetypes (`punch_whoosh`, `punch_impact`, `heavy_slam`, `blade_thrust`, `blade_cleave`, `wind_gale`, `cyber_bow_twang`, `cyber_shotgun`, `cyber_laser_charge`, `cyber_laser_fire`, `shadow_blink`, `chakram_spin`, `holy_bell`, `fire_whoosh`, `fire_explode`, `void_rumble`, `time_stop`, `time_tick`, `stone_heave`), UI (`ui_click`, `ui_hit`, `ui_locked`), and character prefixes (`brawler_*`, `chronos_*`, `gravity_*`, `lancer_*`, `phantom_*`, `priest_*`, `titan_*`, `vesper_*`).
+  - `SoundType` cues: `"Hurt"`, `"Block"`, `"BlockBreak"`, `"Skill"`, `"OnCounter"`, `"Death"`, `"RoundStart"`, `"CustomOnHit"`.
   - `TriggerAudioDuck(targetGain, holdFrames, recoverySec)`, `SetAudioBusVolume(busName, vol)`, `SetAudioBusLowPass(busName, cutoffHz)` — buses: `"bgm"`, `"sfx_world"`, `"sfx_character"`.
 - **PostFX & Screen:** `TriggerScreenShake(xPx, yPx, frames)`, `TriggerImpactFrame(frames, mode)` (`1`=mono, `2`=inverted), `TriggerPaletteShift(r, g, b, intensity, holdFrames, fadeSec)`, `TriggerGravityPinch(amount, holdFrames, fadeSec, cx, cy)`, `EnablePostFX(shaderId, priority)`, `DisablePostFX(shaderId)`, `SetPostFXFloat(shaderId, u, v)`, `SetPostFXVec2(shaderId, u, x, y)`, `SetPostFXColor(shaderId, u, r, g, b)`.
 - **Camera:** `TriggerCameraFocus(x, y, zoom, durationSec)`, `ClearCameraFocus()`, `SetCameraZoomLimits(minZoom, maxZoom)`, `GetCameraZoom()`.
@@ -174,14 +189,15 @@ return Character
 Follow this clean top-to-bottom layout used by the built-in roster:
 
 1. **Tuning Constants (`UPPER_SNAKE_CASE`)** at the top of the file (damage values, frame timings, speed ratios, arena padding) instead of magic numbers buried in callbacks.
-2. **Centralized `SFX` Table + `PlaySkillSfx` Helper** mapping skill keys to `{ path, synth, volume, pitch }` entries rather than repeating raw `PlaySound` tables across skills.
-3. **Small Pure Local Helpers** (`Clamp(v, lo, hi)`, `FacingDir(player)`, `ApplyTeleport(player, x, y)` that always clamps and calls `player:SavePreviousState()`).
+2. **Centralized `SFX` Table** mapping skill keys to `{ sound, pitch, volume, pitch_jitter, volume_jitter, duck_* }` entries paired with the shared prelude `PlaySkillSfx(player, entry, overrides)` helper—never duplicate `PlaySkillSfx`, `Clamp`, `Lerp`, `SmoothStep`, `LerpPart`, or `FacingDir` locally in character scripts.
+3. **Standardized Callback Signatures**: `on_customlogic = function(player, character, dt)`, `on_hit = function(player, target, skill)`, `on_counter = function(player, target)`, `on_blockbreak = function(player, target)`, and projectile `on_hit = function(player, target, proj)`.
 4. **`local Character = { ... }` Table** with readable grouped sections: `name`, `description`, `physics`, `rendering`, `animations`, `on_passive`, `skills`.
 5. **Pre-Delivery Checklist:**
    - Every teleport ends with `player:SavePreviousState()` (or `proj:SavePreviousState()`).
-   - Zero mutable state in module-level `local`s—only `character.CustomData[...]`.
+   - Zero mutable state in module-level `local`s—only `character.CustomData[...]`, and zero mutable closure upvalues in projectile `trajectory` callbacks.
    - Every `on_customlogic` gates spawns/SFX on `character.CurrentActionFrame`.
    - Every custom `on_hit` / `projectile.on_hit` calls `ApplyHitForce` or `ApplyLaunchForce`.
+   - Uses global prelude helpers (`Clamp`, `Lerp`, `SmoothStep`, `LerpPart`, `FacingDir`, `PlaySkillSfx`) cleanly without redefining them.
    - Unique `input_trigger` combinations (`Keys.*`) for every playable move, plus optional `skills.assist` with `input_trigger = 0`.
    - No `os`, `io`, `debug`, `require`, `coroutine`, `..` paths, or unbounded loops.
    - Ends with `return Character`.

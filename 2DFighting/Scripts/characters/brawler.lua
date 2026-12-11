@@ -32,23 +32,6 @@ local SFX = {
     meteor_hit         = { sound = "brawler_heavy_hit",       pitch = 0.88, volume = 0.96, pitch_jitter = 0.03, volume_jitter = 0.04 },
 }
 
-local function PlaySkillSfx(player, entry, overrides)
-    if entry == nil then return end
-    local payload = {
-        sound         = entry.sound,
-        pitch         = entry.pitch         or 1.0,
-        volume        = entry.volume        or 0.85,
-        pitch_jitter  = entry.pitch_jitter  or 0.04,
-        volume_jitter = entry.volume_jitter or 0.05,
-    }
-    if overrides ~= nil then
-        for k, v in pairs(overrides) do
-            payload[k] = v
-        end
-    end
-    PlaySound(player, payload)
-end
-
 local MAX_GAUNTLET_HEAT          = 100.0
 local HEAT_DECAY_PER_SEC         = 5.5
 local OVERDRIVE_THRESHOLD        = 50.0
@@ -82,26 +65,6 @@ local METEOR_IMPACT_DAMAGE       = 34
 local METEOR_BREAK_DAMAGE        = 44
 local METEOR_BREAK_STUN          = 1.25
 local METEOR_BREAK_KNOCKBACK_PCT = 0.36
-
-local function Clamp(v, lo, hi)
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function Lerp(a, b, t)
-    return a + (b - a) * Clamp(t, 0.0, 1.0)
-end
-
-local function SmoothStep(t)
-    local c = Clamp(t, 0.0, 1.0)
-    return c * c * (3.0 - 2.0 * c)
-end
-
-local function LerpPart(character, partName, x0, y0, r0, x1, y1, r1, t)
-    local u = SmoothStep(t)
-    character:SetPartOffset(partName, Lerp(x0, x1, u), Lerp(y0, y1, u), Lerp(r0, r1, u))
-end
 
 local function AddGauntletHeat(character, amount)
     local heat = Clamp((character.CustomData["heat"] or 0.0) + amount, 0.0, MAX_GAUNTLET_HEAT)
@@ -474,11 +437,11 @@ MOVE LIST:
                     SpawnVFX(player, { preset = "HitSpark", shader = "brawler_punch_burst", x_offset_pct = 0.055, y_offset_pct = 0.0, scale = 0.78, lifetime = 0.16, color = { 255, 175, 55 } })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                AddGauntletHeat(attacker.CurrentCharacter, 12.0)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, JAB_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.jab_hit)
-                SpawnVFX(attacker, { preset = "HitSpark", spawn_at_target = true, scale = 0.80, color = { 255, 175, 55 } })
+            on_hit = function(player, target, skill)
+                AddGauntletHeat(player.CurrentCharacter, 12.0)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, JAB_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.jab_hit)
+                SpawnVFX(player, { preset = "HitSpark", spawn_at_target = true, scale = 0.80, color = { 255, 175, 55 } })
                 SetHitstop(2)
                 TriggerScreenShake(3, 2, 4)
             end
@@ -529,11 +492,11 @@ MOVE LIST:
                     SpawnVFX(player, { preset = "Shockwave", shader = "brawler_sweep_arc", x_offset_pct = 0.045, y_offset_pct = 0.055, scale = 0.88, lifetime = 0.22, color = { 255, 165, 50 } })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                AddGauntletHeat(attacker.CurrentCharacter, 16.0)
-                ApplyHitForce(attacker, defender, skill.Damage, skill.HitStun, SWEEP_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.sweep_hit)
-                SpawnVFX(attacker, { preset = "HitSpark", spawn_at_target = true, scale = 0.95, color = { 255, 165, 50 } })
+            on_hit = function(player, target, skill)
+                AddGauntletHeat(player.CurrentCharacter, 16.0)
+                ApplyHitForce(player, target, skill.Damage, skill.HitStun, SWEEP_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.sweep_hit)
+                SpawnVFX(player, { preset = "HitSpark", spawn_at_target = true, scale = 0.95, color = { 255, 165, 50 } })
                 SetHitstop(3)
                 TriggerScreenShake(5, 3, 6)
             end
@@ -574,17 +537,17 @@ MOVE LIST:
                     SpawnVFX(player, { preset = "BlockSpark", shader = "brawler_parry_shield", x_offset_pct = 0.03, scale = 1.15, lifetime = 0.26, color = { 255, 185, 65 } })
                 end
             end,
-            on_counter = function(defender, attacker)
-                AddGauntletHeat(defender.CurrentCharacter, 30.0)
-                defender.Health = math.min(defender.MAX_HEALTH, defender.Health + PARRY_HEAL_AMOUNT)
+            on_counter = function(player, target)
+                AddGauntletHeat(player.CurrentCharacter, 30.0)
+                player.Health = math.min(player.MAX_HEALTH, player.Health + PARRY_HEAL_AMOUNT)
 
-                ApplyHitForce(defender, attacker, PARRY_COUNTER_DAMAGE, PARRY_COUNTER_STUN, PARRY_KNOCKBACK_PCT)
-                PlaySkillSfx(defender, SFX.parry_counter)
-                PlaySkillSfx(defender, SFX.parry_heal)
+                ApplyHitForce(player, target, PARRY_COUNTER_DAMAGE, PARRY_COUNTER_STUN, PARRY_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.parry_counter)
+                PlaySkillSfx(player, SFX.parry_heal)
 
-                SpawnVFX(defender, { preset = "Shockwave", shader = "brawler_punch_burst", x_offset_pct = 0.05, scale = 1.25, lifetime = 0.24, color = { 255, 200, 75 } })
-                SpawnVFX(defender, { preset = "CounterFlash", spawn_at_target = true, scale = 1.2, color = { 255, 195, 70 } })
-                SpawnVFX(defender, { preset = "HealGlow", scale = 1.0, color = { 255, 210, 80 } })
+                SpawnVFX(player, { preset = "Shockwave", shader = "brawler_punch_burst", x_offset_pct = 0.05, scale = 1.25, lifetime = 0.24, color = { 255, 200, 75 } })
+                SpawnVFX(player, { preset = "CounterFlash", spawn_at_target = true, scale = 1.2, color = { 255, 195, 70 } })
+                SpawnVFX(player, { preset = "HealGlow", scale = 1.0, color = { 255, 210, 80 } })
                 SetHitstop(7)
                 TriggerImpactFrame(4, 1)
                 TriggerScreenShake(10, 8, 12)
@@ -651,11 +614,11 @@ MOVE LIST:
                         knockback_pct = projKb,
                         lifetime      = 2.0,
                         color         = isOverdrive and { 255, 105, 30 } or { 255, 140, 40 },
-                        on_hit        = function(owner, hit_player, proj)
-                            AddGauntletHeat(owner.CurrentCharacter, 15.0)
-                            ApplyHitForce(owner, hit_player, projDmg, isOverdrive and 0.40 or 0.34, projKb)
-                            PlaySkillSfx(owner, SFX.blast_hit, { pitch = isOverdrive and 0.92 or 1.00 })
-                            SpawnVFX(owner, {
+                        on_hit        = function(player, target, proj)
+                            AddGauntletHeat(player.CurrentCharacter, 15.0)
+                            ApplyHitForce(player, target, projDmg, isOverdrive and 0.40 or 0.34, projKb)
+                            PlaySkillSfx(player, SFX.blast_hit, { pitch = isOverdrive and 0.92 or 1.00 })
+                            SpawnVFX(player, {
                                 preset          = "Explosion",
                                 spawn_at_target = true,
                                 scale           = isOverdrive and 1.05 or 0.85,
@@ -720,26 +683,26 @@ MOVE LIST:
                     SpawnVFX(player, { preset = "Shockwave", shader = "brawler_ground_slam", x_offset_pct = 0.055, y_offset_pct = 0.045, scale = 1.05, lifetime = 0.28, color = { 255, 155, 45 } })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                local ch = attacker.CurrentCharacter
+            on_hit = function(player, target, skill)
+                local ch = player.CurrentCharacter
                 AddGauntletHeat(ch, 25.0)
                 local dmg, heat = GetHeatBonusDamage(ch, skill.Damage)
                 local hot = heat >= OVERDRIVE_THRESHOLD
 
-                ApplyHitForce(attacker, defender, dmg, skill.HitStun, GUARD_CRUSH_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.crush_hit, {
+                ApplyHitForce(player, target, dmg, skill.HitStun, GUARD_CRUSH_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.crush_hit, {
                     pitch  = hot and 0.88 or 0.96,
                     volume = hot and 0.98 or 0.90
                 })
-                SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.30 or 1.15, color = { 255, 165, 45 } })
+                SpawnVFX(player, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.30 or 1.15, color = { 255, 165, 45 } })
                 SetHitstop(hot and 7 or 6)
                 TriggerScreenShake(hot and 12 or 10, 8, 10)
             end,
-            on_blockbreak = function(attacker, defender)
-                AddGauntletHeat(attacker.CurrentCharacter, 35.0)
-                ApplyHitForce(attacker, defender, GUARD_CRUSH_BREAK_DAMAGE, GUARD_CRUSH_BREAK_STUN, GUARD_CRUSH_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.crush_impact, { pitch = 0.85 })
-                SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.25, color = { 255, 120, 35 } })
+            on_blockbreak = function(player, target)
+                AddGauntletHeat(player.CurrentCharacter, 35.0)
+                ApplyHitForce(player, target, GUARD_CRUSH_BREAK_DAMAGE, GUARD_CRUSH_BREAK_STUN, GUARD_CRUSH_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.crush_impact, { pitch = 0.85 })
+                SpawnVFX(player, { preset = "BlockBreak", spawn_at_target = true, scale = 1.25, color = { 255, 120, 35 } })
                 SetHitstop(8)
                 TriggerScreenShake(14, 10, 14)
             end
@@ -804,15 +767,15 @@ MOVE LIST:
                     })
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                local ch = attacker.CurrentCharacter
+            on_hit = function(player, target, skill)
+                local ch = player.CurrentCharacter
                 AddGauntletHeat(ch, 20.0)
                 local dmg, heat = GetHeatBonusDamage(ch, skill.Damage)
                 local hot = heat >= OVERDRIVE_THRESHOLD
 
-                ApplyLaunchForce(attacker, defender, dmg, skill.HitStun, UPPERCUT_TARGET_LAUNCH_X, UPPERCUT_TARGET_LAUNCH_Y)
-                PlaySkillSfx(attacker, SFX.uppercut_hit, { pitch = hot and 0.92 or 1.02 })
-                SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.30 or 1.15, color = { 255, 175, 50 } })
+                ApplyLaunchForce(player, target, dmg, skill.HitStun, UPPERCUT_TARGET_LAUNCH_X, UPPERCUT_TARGET_LAUNCH_Y)
+                PlaySkillSfx(player, SFX.uppercut_hit, { pitch = hot and 0.92 or 1.02 })
+                SpawnVFX(player, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.30 or 1.15, color = { 255, 175, 50 } })
                 SetHitstop(hot and 7 or 6)
                 TriggerScreenShake(8, 12, 10)
             end
@@ -891,27 +854,27 @@ MOVE LIST:
                     end
                 end
             end,
-            on_hit = function(attacker, defender, skill)
-                local ch = attacker.CurrentCharacter
+            on_hit = function(player, target, skill)
+                local ch = player.CurrentCharacter
                 AddGauntletHeat(ch, 30.0)
                 local dmg, heat = GetHeatBonusDamage(ch, skill.Damage)
                 local hot = heat >= OVERDRIVE_THRESHOLD
 
-                ApplyHitForce(attacker, defender, dmg, skill.HitStun, METEOR_BREAK_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.meteor_hit, {
+                ApplyHitForce(player, target, dmg, skill.HitStun, METEOR_BREAK_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.meteor_hit, {
                     pitch  = hot and 0.80 or 0.86,
                     volume = hot and 1.00 or 0.94
                 })
-                SpawnVFX(attacker, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.45 or 1.35, color = { 255, 145, 35 } })
+                SpawnVFX(player, { preset = "HeavyHitSpark", spawn_at_target = true, scale = hot and 1.45 or 1.35, color = { 255, 145, 35 } })
                 SetHitstop(hot and 9 or 8)
                 TriggerImpactFrame(5, 1)
                 TriggerScreenShake(14, 18, 16)
             end,
-            on_blockbreak = function(attacker, defender)
-                AddGauntletHeat(attacker.CurrentCharacter, 40.0)
-                ApplyHitForce(attacker, defender, METEOR_BREAK_DAMAGE, METEOR_BREAK_STUN, METEOR_BREAK_KNOCKBACK_PCT)
-                PlaySkillSfx(attacker, SFX.meteor_slam, { pitch = 0.82 })
-                SpawnVFX(attacker, { preset = "BlockBreak", spawn_at_target = true, scale = 1.40, color = { 255, 110, 30 } })
+            on_blockbreak = function(player, target)
+                AddGauntletHeat(player.CurrentCharacter, 40.0)
+                ApplyHitForce(player, target, METEOR_BREAK_DAMAGE, METEOR_BREAK_STUN, METEOR_BREAK_KNOCKBACK_PCT)
+                PlaySkillSfx(player, SFX.meteor_slam, { pitch = 0.82 })
+                SpawnVFX(player, { preset = "BlockBreak", spawn_at_target = true, scale = 1.40, color = { 255, 110, 30 } })
                 SetHitstop(10)
                 TriggerImpactFrame(6, 2)
                 TriggerScreenShake(16, 20, 18)

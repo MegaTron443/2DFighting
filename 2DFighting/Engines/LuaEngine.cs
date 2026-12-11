@@ -64,6 +64,7 @@ public class LuaEngine
 
     private readonly EngineServices? _services;
     private readonly ModManager _modManager;
+    private bool _preludeRegistered = false;
 
     public LuaEngine(EngineServices services)
         : this(services, services.ModManager, isHeadless: false)
@@ -181,7 +182,7 @@ public class LuaEngine
         ScriptRuntime.Globals["__det_random"] = (Func<DynValue, DynValue, double>)((arg1, arg2) =>
         {
             if (arg1.IsNil())
-                return PhysicsEngine.NextRandomDouble();
+                return (double)PhysicsEngine.NextRandomFloat();
 
             int first = (int)Math.Floor(arg1.CastToNumber() ?? 1.0);
             if (arg2.IsNil())
@@ -199,6 +200,8 @@ public class LuaEngine
         {
             PhysicsEngine.SeedRng(unchecked((uint)Math.Floor(seedVal)));
         });
+
+        RegisterKeysAndTrajectoriesEnvironment();
     }
 
     public void Initialize()
@@ -213,6 +216,9 @@ public class LuaEngine
 
     private void RegisterKeysAndTrajectoriesEnvironment()
     {
+        if (_preludeRegistered) return;
+        _preludeRegistered = true;
+
         string helperScript = @"
             if math ~= nil then
                 math.random = function(m, n)
@@ -222,6 +228,50 @@ public class LuaEngine
                     __det_randomseed(seed or 1)
                 end
             end
+
+            function Clamp(v, lo, hi)
+                if v < lo then return lo end
+                if v > hi then return hi end
+                return v
+            end
+
+            function Lerp(a, b, t)
+                return a + (b - a) * Clamp(t, 0.0, 1.0)
+            end
+
+            function SmoothStep(t)
+                t = Clamp(t, 0.0, 1.0)
+                return t * t * (3.0 - 2.0 * t)
+            end
+
+            function LerpPart(character, name, x0, y0, r0, x1, y1, r1, t)
+                local s = SmoothStep(t)
+                character:SetPartOffset(name, Lerp(x0, x1, s), Lerp(y0, y1, s), Lerp(r0, r1, s))
+            end
+
+            function FacingDir(player)
+                return player.FacingRight and 1 or -1
+            end
+
+            function PlaySkillSfx(player, entry, overrides)
+                if entry == nil then return end
+                local payload = {}
+                for k, v in pairs(entry) do
+                    payload[k] = v
+                end
+                payload.sound         = payload.sound or payload.name or payload.synth
+                payload.pitch         = payload.pitch         or 1.0
+                payload.volume        = payload.volume        or 0.85
+                payload.pitch_jitter  = payload.pitch_jitter  or 0.04
+                payload.volume_jitter = payload.volume_jitter or 0.05
+                if overrides ~= nil then
+                    for k, v in pairs(overrides) do
+                        payload[k] = v
+                    end
+                end
+                PlaySound(player, payload)
+            end
+
             local meta = {}
             meta.__add = function(a, b)
                 local v1 = type(a) == 'table' and a.value or a
