@@ -19,6 +19,7 @@ public static class OnlineMatchTests
             ("HardDisconnectTimeout_StalledPeerRecoversCleanlyInsteadOfFreezingForever", Test5_HardDisconnectTimeout),
             ("PacketLossRecoveryViaAckTick_And_FullRealLuaMatchToGameOver", Test6_PacketLossRecoveryAndFullMatch),
             ("LuaDeterminism_PreludeGlobals_And_PriestAbyssalHeresyRollback", Test7_LuaDeterminismPreludeAndAbyssalRollback),
+            ("ProjectileSpriteResolution_And_RollbackMaterialPreservation", Test8_ProjectileSpriteResolutionAndRollbackMaterialPreservation),
         };
 
         int failed = 0;
@@ -556,6 +557,82 @@ public static class OnlineMatchTests
         return (errors.Count == 0,
             errors.Count == 0
                 ? $"Prelude + 8 Lua fighters valid; Priest Abyssal_Heresy rolled back {totalRollbacks}x with 0 desyncs (checksum=0x{hostHash:X8}, rng=0x{hostRng:X16})."
+                : string.Join(" | ", errors));
+    }
+
+    private static (bool Passed, string Details) Test8_ProjectileSpriteResolutionAndRollbackMaterialPreservation()
+    {
+        var errors = new List<string>();
+        string originalCwd = Environment.CurrentDirectory;
+        bool prevSuppress = PhysicsEngine.SuppressPresentation;
+        bool prevHeadless = PhysicsEngine.IsHeadlessThread;
+
+        var services = new EngineServices(new AppConfig());
+        try
+        {
+            services.ModManager.Initialize();
+
+            Environment.CurrentDirectory = Path.GetTempPath();
+
+            string? arrow = Projectile.ResolveSpritePath("Assets/Characters/vesper/Arrow.png", services.ModManager);
+            string? rift = Projectile.ResolveSpritePath("Assets/Characters/chronos/Rift.png", services.ModManager);
+            string? chakram = Projectile.ResolveSpritePath("Assets/Characters/phantom/Chackram_Projectile.png", services.ModManager);
+            string? arrowNoMod = Projectile.ResolveSpritePath("Assets/Characters/vesper/Arrow.png", null);
+
+            FailIf(errors, arrow == null || !File.Exists(arrow), "Arrow.png failed to resolve with ModManager when CWD != BaseDir.");
+            FailIf(errors, rift == null || !File.Exists(rift), "Rift.png failed to resolve with ModManager when CWD != BaseDir.");
+            FailIf(errors, chakram == null || !File.Exists(chakram), "Chackram_Projectile.png failed to resolve with ModManager when CWD != BaseDir.");
+            FailIf(errors, arrowNoMod == null || !File.Exists(arrowNoMod), "Arrow.png failed to resolve via BaseDirectory fallback when CWD != BaseDir.");
+
+            FailIf(errors, Projectile.ResolveSpritePath("../escape.png", services.ModManager) != null, "ModManager path traversal was not rejected.");
+            FailIf(errors, Projectile.ResolveSpritePath("../escape.png", null) != null, "Fallback path traversal was not rejected.");
+
+            PhysicsEngine.BindHeadlessInstance(services.Physics);
+            PhysicsEngine.IsHeadlessThread = true;
+            PhysicsEngine.SuppressPresentation = true;
+
+            var p1 = new Player("P1", false, 0, new System.Numerics.Vector2(400f, 800f), new AppConfig(), null, services);
+            var p2 = new Player("P2", false, 1, new System.Numerics.Vector2(1200f, 800f), new AppConfig(), p1, services);
+            p1.ChangeCharacter(services.Lua.CreateCharacter("vesper", slot: 0));
+            p2.ChangeCharacter(services.Lua.CreateCharacter("brawler", slot: 1));
+            var p1Full = new Player("P1", false, 0, new System.Numerics.Vector2(400f, 800f), new AppConfig(), p2, services);
+            p1Full.ChangeCharacter(services.Lua.CreateCharacter("vesper", slot: 0));
+
+            DynValue tblVal = services.Lua.ScriptRuntime.DoString(@"
+                return {
+                    sprite_sheet = 'Assets/Characters/vesper/Arrow.png',
+                    shader = 'vesper_arrow',
+                    scroll_speed = 1.9,
+                    color = { 45, 200, 255 },
+                    x_offset_pct = 0.06,
+                    speed_x_pct = 0.72
+                }
+            ");
+            Projectile spawned = ProjectileFactory.CreateFromTable(p1Full, tblVal.Table, services.ModManager);
+            FailIf(errors, spawned.SpritePath != "Assets/Characters/vesper/Arrow.png", $"Unexpected SpritePath: '{spawned.SpritePath}'");
+            FailIf(errors, spawned.ModManager != services.ModManager, "Spawned projectile did not retain ModManager.");
+            FailIf(errors, spawned.Material.ShaderId != "vesper_arrow", $"Material ShaderId lost during SuppressPresentation: '{spawned.Material.ShaderId}'");
+            FailIf(errors, !spawned.Material.Vec3Uniforms.ContainsKey("u_AccentColor"), "u_AccentColor uniform lost during SuppressPresentation.");
+            FailIf(errors, Math.Abs(spawned.Material.FloatUniforms.GetValueOrDefault("u_ScrollSpeed") - 1.9f) > 1e-4f, "u_ScrollSpeed uniform lost during SuppressPresentation.");
+
+            Projectile cloned = spawned.CloneForSnapshot();
+            FailIf(errors, cloned.SpritePath != spawned.SpritePath, "CloneForSnapshot dropped SpritePath.");
+            FailIf(errors, cloned.ModManager != services.ModManager, "CloneForSnapshot dropped ModManager.");
+            FailIf(errors, cloned.Material.ShaderId != "vesper_arrow", $"CloneForSnapshot dropped Material.ShaderId ('{cloned.Material.ShaderId}').");
+            FailIf(errors, Math.Abs(cloned.Material.FloatUniforms.GetValueOrDefault("u_ScrollSpeed") - 1.9f) > 1e-4f, "CloneForSnapshot dropped u_ScrollSpeed uniform.");
+        }
+        finally
+        {
+            Environment.CurrentDirectory = originalCwd;
+            PhysicsEngine.SuppressPresentation = prevSuppress;
+            PhysicsEngine.IsHeadlessThread = prevHeadless;
+            PhysicsEngine.BindHeadlessInstance(null);
+            services.DisposeAll();
+        }
+
+        return (errors.Count == 0,
+            errors.Count == 0
+                ? "Verified off-CWD projectile sprite path resolution (ModManager + BaseDir fallback), path guards, and Material/ModManager preservation across SuppressPresentation + CloneForSnapshot."
                 : string.Join(" | ", errors));
     }
 }

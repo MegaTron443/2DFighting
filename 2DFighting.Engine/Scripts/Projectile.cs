@@ -10,24 +10,57 @@ public class Projectile
 {
     private static readonly Dictionary<string, Texture2D> _spriteCache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static Texture2D? LoadSprite(string? path)
+    public static string? ResolveSpritePath(string? path, ModManager? modManager = null)
     {
-        if (PhysicsEngine.IsPresentationSuppressed) return null;
         if (string.IsNullOrWhiteSpace(path)) return null;
+        string trimmed = path.Trim();
 
-        if (_spriteCache.TryGetValue(path, out Texture2D cached))
-            return cached.id != 0 ? cached : null;
+        if (modManager != null)
+            return modManager.ResolveFile(trimmed);
 
-        if (!File.Exists(path))
+        if (Path.IsPathRooted(trimmed) ||
+            Path.IsPathFullyQualified(trimmed) ||
+            trimmed.Contains(':') ||
+            trimmed.StartsWith('/') ||
+            trimmed.StartsWith('\\') ||
+            trimmed.Contains("..", StringComparison.Ordinal))
         {
-            DiagnosticsLogger.LogSilentIssueOnce($"proj_tex_missing_{path}", $"Projectile sprite not found: {path}", LogSeverity.Warning);
-            _spriteCache[path] = default;
             return null;
         }
 
-        Texture2D tex = Raylib.LoadTexture(path);
+        string normalized = trimmed.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+        string baseCandidate = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, normalized));
+        string baseRoot = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (baseCandidate.StartsWith(baseRoot, StringComparison.OrdinalIgnoreCase) && File.Exists(baseCandidate))
+            return baseCandidate;
+
+        return File.Exists(normalized) ? Path.GetFullPath(normalized) : null;
+    }
+
+    public static Texture2D? LoadSprite(string? path, ModManager? modManager = null)
+    {
+        if (PhysicsEngine.IsPresentationSuppressed || string.IsNullOrWhiteSpace(path)) return null;
+
+        string? resolved = ResolveSpritePath(path, modManager);
+        if (string.IsNullOrEmpty(resolved) || !File.Exists(resolved))
+        {
+            DiagnosticsLogger.LogSilentIssueOnce($"proj_tex_missing_{path}", $"Projectile sprite not found: {path}", LogSeverity.Warning);
+            return null;
+        }
+
+        if (_spriteCache.TryGetValue(resolved, out Texture2D cached) && cached.id != 0)
+            return cached;
+
+        Texture2D tex = Raylib.LoadTexture(resolved);
+        if (tex.id == 0)
+        {
+            DiagnosticsLogger.LogSilentIssueOnce($"proj_tex_load_{resolved}", $"Projectile sprite failed GPU upload: {resolved}", LogSeverity.Warning);
+            return null;
+        }
+
         Raylib.SetTextureFilter(tex, TextureFilter.TEXTURE_FILTER_BILINEAR);
-        _spriteCache[path] = tex;
+        Raylib.SetTextureWrap(tex, TextureWrap.TEXTURE_WRAP_CLAMP);
+        _spriteCache[resolved] = tex;
         return tex;
     }
 
@@ -78,6 +111,7 @@ public class Projectile
 
     public string? SpritePath { get; set; }
     public Texture2D? SpriteTexture { get; set; }
+    internal ModManager? ModManager { get; set; }
 
     public DynValue? Trajectory { get; set; }
     public DynValue? OnHit { get; set; }
@@ -87,7 +121,7 @@ public class Projectile
 
     public Projectile CloneForSnapshot()
     {
-        return new Projectile(Owner, Target, Position, Velocity)
+        var clone = new Projectile(Owner, Target, Position, Velocity)
         {
             PreviousPosition = PreviousPosition,
             WidthPct = WidthPct,
@@ -109,9 +143,12 @@ public class Projectile
             SpinSpeed = SpinSpeed,
             SpritePath = SpritePath,
             SpriteTexture = SpriteTexture,
+            ModManager = ModManager,
             Trajectory = Trajectory,
             OnHit = OnHit
         };
+        clone.Material.CopyFrom(Material);
+        return clone;
     }
 
     public Projectile(Player owner, Player target, Vector2 spawnPos, Vector2 initialVelocity)
@@ -219,6 +256,13 @@ public class Projectile
             return;
         }
 
+        if ((!SpriteTexture.HasValue || SpriteTexture.Value.id == 0) &&
+            !string.IsNullOrEmpty(SpritePath) &&
+            !PhysicsEngine.IsPresentationSuppressed)
+        {
+            SpriteTexture = LoadSprite(SpritePath, ModManager ?? Owner?.CurrentCharacter?.Renderer.ModManager);
+        }
+
         bool hasSprite = SpriteTexture.HasValue && SpriteTexture.Value.id != 0;
         Texture2D tex = hasSprite ? SpriteTexture!.Value : SharedTextures.WhitePixel;
         Color tint = hasSprite ? Color.WHITE : FillColor;
@@ -294,7 +338,10 @@ public static class ProjectileFactory
         return proj;
     }
 
-    public static Projectile CreateFromTable(Player owner, Table config)
+    public static Projectile CreateFromTable(Player owner, Table config) =>
+        CreateFromTable(owner, config, owner.CurrentCharacter?.Renderer.ModManager);
+
+    public static Projectile CreateFromTable(Player owner, Table config, ModManager? modManager)
     {
         Player target = owner.TargetOpponent!;
         float dir = owner.FacingRight ? 1f : -1f;
@@ -336,7 +383,9 @@ public static class ProjectileFactory
             );
         }
 
-        string? spritePath = config.Get("sprite_sheet").String ?? config.Get("sprite").String;
+        string? rawSpritePath = config.Get("sprite_sheet").String ?? config.Get("sprite").String;
+        string? spritePath = string.IsNullOrWhiteSpace(rawSpritePath) ? null : rawSpritePath.Trim();
+        ModManager? effectiveModMgr = modManager ?? owner.CurrentCharacter?.Renderer.ModManager;
         bool suppressPresentation = PhysicsEngine.IsPresentationSuppressed;
 
         var proj = new Projectile(owner, target, spawnPos, vel)
@@ -352,14 +401,15 @@ public static class ProjectileFactory
             attackHeight = atkHeight,
             FillColor = fill,
             SpinSpeed = (float)(config.Get("spin_speed").CastToNumber() ?? 0.0),
+            ModManager = effectiveModMgr,
             SpritePath = spritePath,
-            SpriteTexture = suppressPresentation ? null : Projectile.LoadSprite(spritePath),
+            SpriteTexture = suppressPresentation ? null : Projectile.LoadSprite(spritePath, effectiveModMgr),
             Trajectory = config.Get("trajectory"),
             OnHit = config.Get("on_hit")
         };
 
         string? shaderId = config.Get("shader").String;
-        if (!suppressPresentation && !string.IsNullOrEmpty(shaderId))
+        if (!string.IsNullOrEmpty(shaderId))
         {
             proj.Material.ShaderId = shaderId;
             proj.Material.SetColor("u_AccentColor", fill.r, fill.g, fill.b);

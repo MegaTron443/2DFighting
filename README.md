@@ -46,7 +46,8 @@ All 8 base fighters combine modular part-based sprite rigs (`2DFighting/Assets/C
 ## Key Features & Engineering
 
 ### Combat, Tag-Team & Deterministic Simulation
-* Fixed **60Hz** simulation loop (`Timer`, `PhysicsEngine`, `CombatResolver`, `MatchManager`, `ProjectileManager`) wired through dependency-injected **`EngineServices`** so online rollback, UI, and headless AI/GA workers run in isolated simulation contexts.
+* Reusable **`2DFighting.Engine`** class library housing the core simulation, rendering, audio, networking, AI, and balancing systems, cleanly separated from the thin `2DFighting` game host executable.
+* Fixed **60Hz** simulation loop (`GameHost`, `Timer`, `PhysicsEngine`, `CombatResolver`, `MatchManager`, `ProjectileManager`) wired through dependency-injected **`EngineServices`** so online rollback, UI, and headless AI/GA workers run in isolated simulation contexts.
 * **2v2 Tag-Team combat** supporting active fighter swapping (`TagSwitch`), recoverable bench health, forced incoming tag-in on KO, and off-screen `Assist` calls with independent cooldown tracking and HUD team badges (`CombatHud`).
 * Cross-platform **PCG32** `DeterministicRng` shared across physics, combat, projectiles, and MoonSharp's `math.random`.
 
@@ -95,36 +96,59 @@ All 8 base fighters combine modular part-based sprite rigs (`2DFighting/Assets/C
 
 ```text
 2DFighting/
-├── 2DFighting.slnx                         # Solution file
+├── 2DFighting.slnx                         # Solution file (Engine library + Exe host)
 ├── LUA_API.md                              # Complete Lua modding & API reference
 ├── ForAgents.md                            # Quick-reference Lua rules & rollback gotchas
 ├── docs/media/                             # Showcase GIFs for README
-└── 2DFighting/
-    ├── Program.cs                          # Entry point & headless test CLI flags
-    ├── 2DFighting.csproj                   # .NET 10 configuration & NuGet references
+├── 2DFighting.Engine/                      # Reusable C# game engine class library (.NET 10)
+│   ├── 2DFighting.Engine.csproj            # Engine library config & NuGet dependencies
+│   ├── GameHost.cs                         # Window bootstrap, fixed-tick loop & arena rendering
+│   ├── Characters/                         # Loader, animations, renderer, afterimages & sound banks
+│   ├── Engines/
+│   │   ├── Audio/                          # AudioBusMixer, BakedSoundBank, NativeAudio
+│   │   ├── Balance/                        # GeneticBalanceTrainer & balance genome models
+│   │   ├── Camera/                         # CameraManager & impact screen shake
+│   │   ├── GUIHelpers/Screens/             # MainMenu, CharacterSelect, PlayingHud, Settings, GameOver
+│   │   ├── Networking/                     # Rollback snapshots, Steamworks lobbies, transport & Workshop
+│   │   ├── Scene/                          # Multi-layer arena scenes & platforms
+│   │   ├── Shaders/                        # Built-in shader definitions & uniform helpers
+│   │   ├── Simulation/                     # DeterministicRng (PCG32), MatchManager, CombatResolver, Projectiles
+│   │   ├── Stats/                          # Match telemetry, SQLite/local & Steam leaderboards
+│   │   └── VFX/                            # Modular VFX types & strategy renderers
+│   ├── PlayerRelated/AIRelated/            # Tactical AI, adaptation & Lua move translator
+│   └── Scripts/Projectile.cs               # Scriptable projectile factory & trajectories
+├── 2DFighting.Tokens/                      # Bidirectional Character IR library (Lua <-> Tokens <-> AXML)
+│   ├── 2DFighting.Tokens.csproj
+│   ├── Models/                             # BlockType enum, typed ActionBlocks (with Id) & CharacterIr graph
+│   ├── Validation/                         # BlockConnectionRules (tree guards) & BlockIdAssigner
+│   ├── Lexing/                             # Positioned Lua 5.2 lexer & START/END marker capture
+│   ├── Parsing/                            # Recursive Lua-to-IR parser
+│   ├── Emission/                           # Deterministic IR-to-Lua emitter with VisualBlock markers
+│   ├── AvaloniaXml/                        # Deterministic AXML serializer & deserializer with block markers
+│   └── CharacterIrTranslator.cs            # High-level translation & canonical hash facade
+├── 2DFighting.Avalonia/                    # Avalonia 11 Character Studio (Skill Preview, Gizmos & Block Editor)
+│   ├── 2DFighting.Avalonia.csproj
+│   ├── Services/                           # ModWorkspaceService (Mods/<ModName> auto-save/.zip) & SkillPreviewEvaluator
+│   ├── ViewModels/                         # CharacterEditorViewModel & Scratch-style VisualBlockNodeViewModel
+│   ├── Controls/                           # SkillPreviewCanvas (interactive drag gizmos) & VisualBlockView
+│   └── Views/                              # MainWindow.axaml
+├── 2DFighting.Tests/                       # Headless test library (Online, GA, Sound, Tokens, Avalonia)
+│   ├── 2DFighting.Tests.csproj
+│   ├── AvaloniaUiTests.cs
+│   ├── GeneticBalanceTests.cs
+│   ├── OnlineMatchTests.cs
+│   ├── SoundBankTests.cs
+│   └── TokenIrTests.cs
+└── 2DFighting/                             # Thin game host & content assets
+    ├── Program.cs                          # Headless test CLI flags & GameHost launcher
+    ├── 2DFighting.csproj                   # Executable config referencing Engine, Tokens & Tests
     ├── config.json                         # Display, controls, audio & AI difficulty config
     ├── steam_appid.txt                     # Steamworks App ID
     ├── Assets/
     │   ├── Characters/                     # Sprite parts for all 8 base fighters
     │   ├── Shaders/                        # 66 GLSL fragment shaders (.fs)
     │   └── Sounds/SFX/                     # 357 baked 44.1kHz mono WAVs (119 base keys)
-    ├── Characters/                         # Loader, animations, renderer, afterimages & sound banks
-    ├── Engines/
-    │   ├── Audio/                          # AudioBusMixer, BakedSoundBank, NativeAudio
-    │   ├── Balance/                        # GeneticBalanceTrainer & balance genome models
-    │   ├── Camera/                         # CameraManager & impact screen shake
-    │   ├── GUIHelpers/Screens/             # MainMenu, CharacterSelect, PlayingHud, Settings, GameOver
-    │   ├── Networking/                     # Rollback snapshots, Steamworks lobbies, transport & Workshop
-    │   ├── Scene/                          # Multi-layer arena scenes & platforms
-    │   ├── Shaders/                        # Built-in shader definitions & uniform helpers
-    │   ├── Simulation/                     # DeterministicRng (PCG32), MatchManager, CombatResolver, Projectiles
-    │   ├── Stats/                          # Match telemetry, SQLite/local & Steam leaderboards
-    │   └── VFX/                            # Modular VFX types & strategy renderers
-    ├── PlayerRelated/AIRelated/            # Tactical AI, adaptation & Lua move translator
-    ├── Scripts/
-    │   ├── Projectile.cs                   # Scriptable projectile factory & trajectories
-    │   └── characters/                     # 8 Lua fighter definitions
-    └── Tests/                              # Headless Online, GA & SoundBank test suites
+    └── Scripts/characters/                 # 8 Lua fighter definitions
 ```
 
 ---
@@ -147,14 +171,16 @@ dotnet run --project 2DFighting/2DFighting.csproj
 
 ## Automated Tests
 
-The binary includes built-in headless CLI test runners covering rollback netcode, Lua determinism, genetic balancing, and the baked audio pipeline (24 tests total):
+The binary includes built-in headless CLI test runners in `2DFighting.Tests` covering rollback netcode, Lua determinism, genetic balancing, the baked audio pipeline, bidirectional Token IR translation, and the Avalonia Character Studio (35 tests total):
 
 ```bash
-# Run all test suites (Online + GA + Sound)
+# Run all test suites (Online + GA + Sound + Tokens + Avalonia)
 dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-all-tests
 
 # Or run individual suites:
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-online-tests  # 7 rollback, disconnect & Lua determinism tests
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-ga-tests      # 7 genetic balance & headless eval tests
-dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-sound-tests   # 10 baked WAV, ABI & SoundHandler tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-online-tests    # 7 rollback, disconnect & Lua determinism tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-ga-tests        # 7 genetic balance & headless eval tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-sound-tests     # 10 baked WAV, ABI & SoundHandler tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-token-tests     # 6 Lua <-> Tokens <-> AvaloniaXML IR tests
+dotnet run --project 2DFighting/2DFighting.csproj -c Release -- --run-avalonia-tests  # 5 Avalonia Studio, gizmo & auto-save tests
 ```

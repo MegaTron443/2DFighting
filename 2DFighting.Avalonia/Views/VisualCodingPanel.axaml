@@ -1,0 +1,197 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:TwoDFighting.Avalonia.Controls"
+             x:Class="TwoDFighting.Avalonia.Views.VisualCodingPanel">
+  <Border Classes="StudioCard">
+    <TabControl x:Name="WorkspaceTabs" Padding="0,6,0,0">
+      <!-- Tab 1: Visual Block Editor -->
+      <TabItem Header="Blocks">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+          <!-- Row 0: Callback & Tree Actions -->
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="Callback:" Classes="FieldLabel" />
+              <ComboBox ItemsSource="{Binding CallbackOptions}" SelectedItem="{Binding SelectedCallback}" MinWidth="138" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <Button Content="Up" Classes="ToolbarBtn" Padding="7,3" Command="{Binding MoveSelectedBlockUpCommand}" />
+              <Button Content="Dn" Classes="ToolbarBtn" Padding="7,3" Command="{Binding MoveSelectedBlockDownCommand}" />
+              <Button Content="Del" Classes="ToolbarBtn" Padding="7,3" Command="{Binding DeleteSelectedBlockCommand}" />
+              <Button Content="Root" Classes="ToolbarBtn" Padding="7,3" Command="{Binding ClearSelectedBlockCommand}" ToolTip.Tip="Insert next block at callback root" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Row 1: Insertion Target & Conditional Secondary Slot -->
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding VisualCoding.InsertTargetSummary}"
+                       FontSize="11"
+                       Foreground="#38BDF8"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <CheckBox Grid.Column="1"
+                      Content="{Binding VisualCoding.SecondarySlotLabel}"
+                      IsChecked="{Binding InsertIntoSecondarySlot}"
+                      IsVisible="{Binding VisualCoding.ShowSecondarySlotToggle}"
+                      FontSize="11"
+                      Margin="8,0,0,0" />
+          </Grid>
+
+          <!-- Row 2: Category Filter & Compact Palette -->
+          <Border Grid.Row="2" Background="#141822" CornerRadius="5" Padding="6" Margin="0,0,0,4">
+            <StackPanel Spacing="5">
+              <ItemsControl ItemsSource="{Binding VisualCoding.PaletteCategories}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding}"
+                            Command="{Binding $parent[UserControl].DataContext.VisualCoding.SelectPaletteCategoryCommand}"
+                            CommandParameter="{Binding}"
+                            FontSize="11"
+                            Padding="8,2"
+                            Margin="0,0,4,0"
+                            Background="#252D3D"
+                            Foreground="#CBD5E1" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <ItemsControl ItemsSource="{Binding VisualCoding.FilteredPaletteItems}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding DisplayName}"
+                            Command="{Binding $parent[UserControl].DataContext.VisualCoding.AddBlockCommand}"
+                            CommandParameter="{Binding BlockType}"
+                            IsEnabled="{Binding IsAllowed}"
+                            ToolTip.Tip="{Binding DisabledReason}"
+                            Background="{Binding CategoryColor}"
+                            Foreground="#FFFFFF"
+                            FontSize="11"
+                            Padding="7,3"
+                            Margin="0,2,4,2" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Row 3: Collapsible Variables Drawer -->
+          <Expander Grid.Row="3"
+                    Header="{Binding VisualCoding.ActiveFieldLabel}"
+                    IsExpanded="False"
+                    FontSize="11"
+                    Padding="4,2"
+                    Margin="0,0,0,4">
+            <ItemsControl ItemsSource="{Binding AvailableVariables}" Margin="0,4,0,2">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Content="{Binding}"
+                          Command="{Binding $parent[UserControl].DataContext.VisualCoding.InsertVariableCommand}"
+                          CommandParameter="{Binding}"
+                          FontSize="10"
+                          Padding="6,2"
+                          Margin="0,2,4,2"
+                          Background="#1E3A5F"
+                          Foreground="#BAE6FD" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+
+          <!-- Row 4: Visual Block Tree -->
+          <ScrollViewer Grid.Row="4">
+            <ItemsControl x:Name="RootBlocksControl" ItemsSource="{Binding RootBlocks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <controls:VisualBlockView DataContext="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- Tab 2: Live Lua Output -->
+      <TabItem Header="Lua">
+        <Grid RowDefinitions="Auto,*" Margin="2">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+            <Button Content="Apply Lua -> IR" Classes="Accent" Padding="10,4" Command="{Binding ApplyLuaTextCommand}" />
+            <TextBlock Text="Generated deterministically from Tokens with START/END block markers" Classes="FieldLabel" />
+          </StackPanel>
+          <TextBox Grid.Row="1"
+                   x:Name="LuaPreviewBox"
+                   Text="{Binding LuaPreviewText}"
+                   AcceptsReturn="True"
+                   FontFamily="Consolas, Monospace"
+                   FontSize="12" />
+        </Grid>
+      </TabItem>
+
+      <!-- Tab 3: Live AvaloniaXML Output -->
+      <TabItem Header="AXML">
+        <Grid RowDefinitions="Auto,*" Margin="2">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+            <Button Content="Apply AXML -> IR" Classes="Accent" Padding="10,4" Command="{Binding ApplyAxmlTextCommand}" />
+            <TextBlock Text="Round-trips seamlessly with Lua and Avalonia Studio" Classes="FieldLabel" />
+          </StackPanel>
+          <TextBox Grid.Row="1"
+                   x:Name="AxmlPreviewBox"
+                   Text="{Binding AxmlPreviewText}"
+                   AcceptsReturn="True"
+                   FontFamily="Consolas, Monospace"
+                   FontSize="12" />
+        </Grid>
+      </TabItem>
+
+      <!-- Tab 4: Version Control & Checkpoints -->
+      <TabItem Header="History">
+        <Grid RowDefinitions="Auto,Auto,*" Margin="2">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+            <TextBox Grid.Column="0" Text="{Binding CheckpointNameInput}" Watermark="Checkpoint label (optional)" Margin="0,0,6,0" />
+            <Button Grid.Column="1" Content="Save Checkpoint" Classes="Accent" Padding="10,5" Command="{Binding CreateCheckpointCommand}" />
+          </Grid>
+
+          <TextBlock Grid.Row="1" Text="Ctrl+Z / Ctrl+Y steps backward/forward. Click Restore on any version or ★ checkpoint." Classes="FieldLabel" Margin="0,0,0,6" />
+
+          <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{Binding HistoryItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="#222836" BorderBrush="#2D3546" BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="0,2">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                      <Border Grid.Column="0" Background="{Binding BadgeColor}" CornerRadius="4" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding VersionBadge}" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" />
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="12" Foreground="#E2E8F0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" Margin="8,0" />
+                      <Button Grid.Column="3"
+                              Content="Restore"
+                              FontSize="11"
+                              Padding="8,2"
+                              Command="{Binding $parent[UserControl].DataContext.RestoreVersionCommand}"
+                              CommandParameter="{Binding Version}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Border>
+</UserControl>

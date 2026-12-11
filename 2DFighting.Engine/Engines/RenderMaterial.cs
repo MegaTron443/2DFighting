@@ -18,15 +18,22 @@ public class RenderMaterial
 
     public RenderMaterial Clone()
     {
-        var copy = new RenderMaterial
-        {
-            ShaderId = ShaderId,
-            BlendMode = BlendMode
-        };
-        foreach (var kv in FloatUniforms) copy.FloatUniforms[kv.Key] = kv.Value;
-        foreach (var kv in Vec2Uniforms) copy.Vec2Uniforms[kv.Key] = kv.Value;
-        foreach (var kv in Vec3Uniforms) copy.Vec3Uniforms[kv.Key] = kv.Value;
+        var copy = new RenderMaterial();
+        copy.CopyFrom(this);
         return copy;
+    }
+
+    public void CopyFrom(RenderMaterial other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        ShaderId = other.ShaderId;
+        BlendMode = other.BlendMode;
+        FloatUniforms.Clear();
+        Vec2Uniforms.Clear();
+        Vec3Uniforms.Clear();
+        foreach (var kv in other.FloatUniforms) FloatUniforms[kv.Key] = kv.Value;
+        foreach (var kv in other.Vec2Uniforms) Vec2Uniforms[kv.Key] = kv.Value;
+        foreach (var kv in other.Vec3Uniforms) Vec3Uniforms[kv.Key] = kv.Value;
     }
 
     public void SetFloat(string name, float val) => FloatUniforms[name] = val;
