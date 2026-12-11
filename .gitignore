@@ -2,6 +2,7 @@
 [Bb]in/
 [Oo]bj/
 dist/
+steam_appid.txt
 
 # Artifacts
 *.dll
