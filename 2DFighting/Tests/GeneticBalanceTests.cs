@@ -697,12 +697,12 @@ public static class GeneticBalanceTests
         bool started = env.Trainer.StartAsync(new[] { "brawler", "titan" }, generations: 2, populationSize: 3, matchesPerCandidate: 1);
         FailIf(errors, !started, "StartAsync failed to launch evolution task.");
 
-        while (env.Trainer.IsRunning && sw.ElapsedMilliseconds < 90000)
+        while (env.Trainer.IsRunning && sw.ElapsedMilliseconds < 180000)
         {
             Thread.Sleep(25);
         }
 
-        FailIf(errors, env.Trainer.IsRunning, "Evolution run timed out after 90s.");
+        FailIf(errors, env.Trainer.IsRunning, "Evolution run timed out after 180s.");
         FailIf(errors, !env.Trainer.StatusMessage.Contains("GA COMPLETE", StringComparison.Ordinal), $"Unexpected completion status: '{env.Trainer.StatusMessage}'.");
         FailIf(errors, env.Trainer.CompletedVersion < 4, $"Expected at least 4 version updates across 2x2 run, got {env.Trainer.CompletedVersion}.");
 

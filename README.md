@@ -46,7 +46,8 @@ All 8 base fighters combine modular part-based sprite rigs (`2DFighting/Assets/C
 ## Key Features & Engineering
 
 ### Combat, Tag-Team & Deterministic Simulation
-* Fixed **60Hz** simulation loop (`Timer`, `PhysicsEngine`, `CombatResolver`, `MatchManager`, `ProjectileManager`) wired through dependency-injected **`EngineServices`** so online rollback, UI, and headless AI/GA workers run in isolated simulation contexts.
+* Reusable **`2DFighting.Engine`** class library housing the core simulation, rendering, audio, networking, AI, and balancing systems, cleanly separated from the thin `2DFighting` game host executable.
+* Fixed **60Hz** simulation loop (`GameHost`, `Timer`, `PhysicsEngine`, `CombatResolver`, `MatchManager`, `ProjectileManager`) wired through dependency-injected **`EngineServices`** so online rollback, UI, and headless AI/GA workers run in isolated simulation contexts.
 * **2v2 Tag-Team combat** supporting active fighter swapping (`TagSwitch`), recoverable bench health, forced incoming tag-in on KO, and off-screen `Assist` calls with independent cooldown tracking and HUD team badges (`CombatHud`).
 * Cross-platform **PCG32** `DeterministicRng` shared across physics, combat, projectiles, and MoonSharp's `math.random`.
 
@@ -95,35 +96,37 @@ All 8 base fighters combine modular part-based sprite rigs (`2DFighting/Assets/C
 
 ```text
 2DFighting/
-├── 2DFighting.slnx                         # Solution file
+├── 2DFighting.slnx                         # Solution file (Engine library + Exe host)
 ├── LUA_API.md                              # Complete Lua modding & API reference
 ├── ForAgents.md                            # Quick-reference Lua rules & rollback gotchas
 ├── docs/media/                             # Showcase GIFs for README
-└── 2DFighting/
-    ├── Program.cs                          # Entry point & headless test CLI flags
-    ├── 2DFighting.csproj                   # .NET 10 configuration & NuGet references
+├── 2DFighting.Engine/                      # Reusable C# game engine class library (.NET 10)
+│   ├── 2DFighting.Engine.csproj            # Engine library config & NuGet dependencies
+│   ├── GameHost.cs                         # Window bootstrap, fixed-tick loop & arena rendering
+│   ├── Characters/                         # Loader, animations, renderer, afterimages & sound banks
+│   ├── Engines/
+│   │   ├── Audio/                          # AudioBusMixer, BakedSoundBank, NativeAudio
+│   │   ├── Balance/                        # GeneticBalanceTrainer & balance genome models
+│   │   ├── Camera/                         # CameraManager & impact screen shake
+│   │   ├── GUIHelpers/Screens/             # MainMenu, CharacterSelect, PlayingHud, Settings, GameOver
+│   │   ├── Networking/                     # Rollback snapshots, Steamworks lobbies, transport & Workshop
+│   │   ├── Scene/                          # Multi-layer arena scenes & platforms
+│   │   ├── Shaders/                        # Built-in shader definitions & uniform helpers
+│   │   ├── Simulation/                     # DeterministicRng (PCG32), MatchManager, CombatResolver, Projectiles
+│   │   ├── Stats/                          # Match telemetry, SQLite/local & Steam leaderboards
+│   │   └── VFX/                            # Modular VFX types & strategy renderers
+│   ├── PlayerRelated/AIRelated/            # Tactical AI, adaptation & Lua move translator
+│   └── Scripts/Projectile.cs               # Scriptable projectile factory & trajectories
+└── 2DFighting/                             # Thin game host, content assets & test runner
+    ├── Program.cs                          # Headless test CLI flags & GameHost launcher
+    ├── 2DFighting.csproj                   # Executable config referencing 2DFighting.Engine
     ├── config.json                         # Display, controls, audio & AI difficulty config
     ├── steam_appid.txt                     # Steamworks App ID
     ├── Assets/
     │   ├── Characters/                     # Sprite parts for all 8 base fighters
     │   ├── Shaders/                        # 66 GLSL fragment shaders (.fs)
     │   └── Sounds/SFX/                     # 357 baked 44.1kHz mono WAVs (119 base keys)
-    ├── Characters/                         # Loader, animations, renderer, afterimages & sound banks
-    ├── Engines/
-    │   ├── Audio/                          # AudioBusMixer, BakedSoundBank, NativeAudio
-    │   ├── Balance/                        # GeneticBalanceTrainer & balance genome models
-    │   ├── Camera/                         # CameraManager & impact screen shake
-    │   ├── GUIHelpers/Screens/             # MainMenu, CharacterSelect, PlayingHud, Settings, GameOver
-    │   ├── Networking/                     # Rollback snapshots, Steamworks lobbies, transport & Workshop
-    │   ├── Scene/                          # Multi-layer arena scenes & platforms
-    │   ├── Shaders/                        # Built-in shader definitions & uniform helpers
-    │   ├── Simulation/                     # DeterministicRng (PCG32), MatchManager, CombatResolver, Projectiles
-    │   ├── Stats/                          # Match telemetry, SQLite/local & Steam leaderboards
-    │   └── VFX/                            # Modular VFX types & strategy renderers
-    ├── PlayerRelated/AIRelated/            # Tactical AI, adaptation & Lua move translator
-    ├── Scripts/
-    │   ├── Projectile.cs                   # Scriptable projectile factory & trajectories
-    │   └── characters/                     # 8 Lua fighter definitions
+    ├── Scripts/characters/                 # 8 Lua fighter definitions
     └── Tests/                              # Headless Online, GA & SoundBank test suites
 ```
 

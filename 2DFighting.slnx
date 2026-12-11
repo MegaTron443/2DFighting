@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="2DFighting.Engine/2DFighting.Engine.csproj" />
   <Project Path="2DFighting/2DFighting.csproj" />
 </Solution>
