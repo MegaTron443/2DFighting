@@ -36,5 +36,6 @@
     "Volume": 100
   },
   "AIDifficulty": "Hard",
-  "steam_id": 0
+  "steam_id": 0,
+  "enable_steamworks": true
 }

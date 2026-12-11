@@ -9,7 +9,7 @@ public class SteamWrapper
 
     public SteamWrapper(EngineServices engineServices)
     {
-        SteamManager = new SteamManager(this);
+        SteamManager = new SteamManager(this, engineServices.Config);
         NetTransport = new SteamNetTransport(this);
         LobbyManager = new SteamLobbyManager(this, engineServices);
         SteamWorkshopManager = new SteamWorkshopManager(this, engineServices);

@@ -8,9 +8,16 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(EnableSteamworks)' == 'true'">
+    <DefineConstants>$(DefineConstants);ENABLE_STEAMWORKS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="MoonSharp" Version="2.0.0" />
     <PackageReference Include="Raylib-cs" Version="4.2.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(EnableSteamworks)' == 'true'">
     <PackageReference Include="Steamworks.NET.AnyCPU" Version="2026.165.3" />
   </ItemGroup>
 

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Raylib_cs;
 
 public static class GameHost
@@ -7,6 +8,13 @@ public static class GameHost
 
     public static int Run(string configPath = "config.json")
     {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        if (Directory.Exists(Path.Combine(baseDir, "Assets")) &&
+            Directory.Exists(Path.Combine(baseDir, "Scripts")))
+        {
+            Environment.CurrentDirectory = baseDir;
+        }
+
         AppConfig config = AppConfig.Load(configPath);
         int sw = config.Display.ScreenWidth;
         int sh = config.Display.ScreenHeight;
@@ -181,6 +189,62 @@ public static class GameHost
                 GameState.SetState(State.Paused);
             else if (GameState.CurrentState == State.Paused)
                 GameState.SetState(State.Playing);
+        }
+    }
+
+    public static int RunSelfCheck(string configPath = "config.json")
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        if (Directory.Exists(Path.Combine(baseDir, "Assets")) &&
+            Directory.Exists(Path.Combine(baseDir, "Scripts")))
+        {
+            Environment.CurrentDirectory = baseDir;
+        }
+
+        PhysicsEngine.IsHeadlessThread = true;
+        try
+        {
+            AppConfig config = AppConfig.Load(configPath);
+            var services = new EngineServices(config);
+            services.Physics.Initialize();
+            services.Lua.Initialize();
+            services.SteamWrapper.Initialize();
+            services.ModManager.Initialize();
+
+            string[] fighters = services.AvailableFighters;
+            if (fighters.Length == 0)
+            {
+                Console.Error.WriteLine("2DFighting self-check FAILED: no fighters discovered.");
+                return 1;
+            }
+
+            int loadedCount = 0;
+            foreach (string fighterId in fighters)
+            {
+                Character c = services.Lua.CreateCharacter(fighterId, slot: 0, skipGpuAssets: true);
+                if (c == null || c.Skills == null || c.Skills.Count == 0)
+                {
+                    Console.Error.WriteLine($"2DFighting self-check FAILED: fighter '{fighterId}' has no skills loaded.");
+                    return 1;
+                }
+                loadedCount++;
+            }
+
+            string steamStatus = services.SteamWrapper.SteamManager.StatusMessage;
+            services.SteamWrapper.Shutdown();
+
+            Console.WriteLine(
+                $"2DFighting self-check OK: {loadedCount} built-in fighters loaded | SteamworksCompiled={SteamManager.IsCompiledWithSteamworks} | SteamStatus={steamStatus}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"2DFighting self-check FAILED: {ex.Message}");
+            return 1;
+        }
+        finally
+        {
+            PhysicsEngine.IsHeadlessThread = false;
         }
     }
 }

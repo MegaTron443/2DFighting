@@ -26,29 +26,41 @@ public sealed class ModWorkspaceService
         ModsRoot = modsRoot ?? Path.Combine(GameContentRoot, "Mods");
     }
 
-    public static string ResolveDefaultGameRoot()
-    {
-        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        if (Directory.Exists(Path.Combine(baseDir, "Assets")) &&
-            Directory.Exists(Path.Combine(baseDir, "Scripts")))
-        {
-            return baseDir;
-        }
+    public static string ResolveDefaultGameRoot() =>
+        ResolveGameRootFrom(AppDomain.CurrentDomain.BaseDirectory);
 
-        DirectoryInfo? dir = new DirectoryInfo(baseDir);
+    public static string ResolveGameRootFrom(string startDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(startDirectory))
+            return AppDomain.CurrentDomain.BaseDirectory;
+
+        string fullStart = Path.GetFullPath(startDirectory);
+        if (IsGameContentRoot(fullStart))
+            return fullStart;
+
+        DirectoryInfo? dir = new DirectoryInfo(fullStart);
         for (int i = 0; i < 6 && dir != null; i++)
         {
-            string candidate = Path.Combine(dir.FullName, "2DFighting");
-            if (Directory.Exists(Path.Combine(candidate, "Assets")) &&
-                Directory.Exists(Path.Combine(candidate, "Scripts")))
+            string[] candidates =
             {
-                return candidate;
+                Path.Combine(dir.FullName, "Game"),
+                Path.Combine(dir.FullName, "2DFighting"),
+                dir.FullName
+            };
+            foreach (string candidate in candidates)
+            {
+                if (IsGameContentRoot(candidate))
+                    return candidate;
             }
             dir = dir.Parent;
         }
 
-        return baseDir;
+        return fullStart;
     }
+
+    private static bool IsGameContentRoot(string path) =>
+        Directory.Exists(Path.Combine(path, "Assets")) &&
+        Directory.Exists(Path.Combine(path, "Scripts"));
 
     public static string SanitizeSegment(string value, string fallback)
     {

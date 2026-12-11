@@ -1,0 +1,69 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+
+This distribution of 2DFighting incorporates third-party open-source components
+listed below, together with their copyright holders and SPDX license terms.
+
+1. Raylib-cs (4.2.0) & raylib
+   License: Zlib (zlib/libpng License)
+   Copyright: Chris Dill (Raylib-cs) and Ramon Santamaria / Raysan5 (raylib)
+   URL: https://github.com/ChrisDill/Raylib-cs
+
+2. MoonSharp (2.0.0)
+   License: BSD-3-Clause
+   Copyright: (c) 2014-2016 Marco Mastropaolo
+   URL: https://www.moonsharp.org/
+
+3. Avalonia UI (11.2.5)
+   Packages: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Skia,
+   Avalonia.Win32, Avalonia.X11, Avalonia.FreeDesktop, Avalonia.Native,
+   Avalonia.Remote.Protocol
+   License: MIT
+   Copyright: (c) 2013-2025 The AvaloniaUI Project
+   URL: https://avaloniaui.net/
+
+4. Avalonia.Fonts.Inter (11.2.5) & Inter Font
+   License: MIT (NuGet package) and OFL-1.1 (SIL Open Font License 1.1 for Inter typeface)
+   Copyright: Rasmus Andersson (Inter Font); The AvaloniaUI Project (package)
+   URL: https://github.com/rsms/inter
+
+5. Avalonia.Angle.Windows.Natives (2.1.22045.20230930) & ANGLE
+   License: BSD-3-Clause
+   Copyright: The ANGLE Project Authors / Google Inc.
+   URL: https://chromium.googlesource.com/angle/angle
+
+6. SkiaSharp (2.88.9) & Skia
+   License: MIT (SkiaSharp bindings) and BSD-3-Clause (Skia graphics library)
+   Copyright: Microsoft Corporation (SkiaSharp); Google Inc. (Skia)
+   URL: https://github.com/mono/SkiaSharp
+
+7. HarfBuzzSharp (7.3.0.3) & HarfBuzz
+   License: MIT (HarfBuzzSharp bindings) and MIT-Modern-Variant / Old MIT (HarfBuzz)
+   Copyright: Microsoft Corporation (HarfBuzzSharp); HarfBuzz Contributors
+   URL: https://github.com/harfbuzz/harfbuzz
+
+8. MicroCom.Runtime (0.11.0)
+   License: MIT
+   Copyright: Nikita Tsukanov
+   URL: https://github.com/kekekeks/MicroCom
+
+9. Tmds.DBus.Protocol (0.21.3)
+   License: MIT
+   Copyright: Tom Deseyn
+   URL: https://github.com/tmds/Tmds.DBus
+
+10. .NET 10 Self-Contained Runtime (Microsoft.NETCore.App)
+    License: MIT
+    Copyright: .NET Foundation and Contributors / Microsoft Corporation
+    URL: https://github.com/dotnet/runtime
+
+---
+STEAMWORKS SDK NOTICE
+
+Public standalone releases of 2DFighting are built with EnableSteamworks=false
+and do NOT bundle Valve Corporation's proprietary Steamworks SDK binaries
+(steam_api64.dll, libsteam_api.so) or steam_appid.txt.
+
+Optional Steamworks builds compiled from source with -p:EnableSteamworks=true
+use Steamworks.NET (MIT wrapper) together with Valve's Steamworks SDK, whose
+native libraries remain governed by the Valve Steamworks SDK License Agreement
+and require a registered Steam AppID for redistribution.

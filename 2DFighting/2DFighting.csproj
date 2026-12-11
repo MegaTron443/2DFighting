@@ -10,10 +10,17 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(IncludeTestRunner)' == 'true'">
+    <DefineConstants>$(DefineConstants);ENABLE_TEST_RUNNER</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\2DFighting.Engine\2DFighting.Engine.csproj" />
-    <ProjectReference Include="..\2DFighting.Tests\2DFighting.Tests.csproj" />
     <ProjectReference Include="..\2DFighting.Tokens\2DFighting.Tokens.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IncludeTestRunner)' == 'true'">
+    <ProjectReference Include="..\2DFighting.Tests\2DFighting.Tests.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,7 +34,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Update="steam_appid.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToOutputDirectory Condition="'$(EnableSteamworks)' == 'true'">PreserveNewest</CopyToOutputDirectory>
+      <CopyToOutputDirectory Condition="'$(EnableSteamworks)' != 'true'">Never</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
   </ItemGroup>
 

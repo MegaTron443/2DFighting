@@ -5,10 +5,13 @@ using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
+#if ENABLE_STEAMWORKS
 using Steamworks;
+#endif
 
 public class SteamNetTransport : INetTransport
 {
+#if ENABLE_STEAMWORKS
     private const int ChannelInputs = 0;
     private const int ChannelControl = 1;
     private const int MaxMessagesPerPoll = 64;
@@ -545,4 +548,53 @@ public class SteamNetTransport : INetTransport
         buf[offset++] = (byte)(value & 0xFF);
         buf[offset++] = (byte)((value >> 8) & 0xFF);
     }
+#else
+    public SteamNetTransport(SteamWrapper steamWrapper)
+    {
+        _ = steamWrapper;
+    }
+
+    public bool IsPeerSessionActive(ulong peerSteamId) => false;
+    public void Initialize() { }
+    public void Shutdown() { }
+    public void CloseSessionWithPeer(ulong peerSteamId) { }
+
+    public void SendInputBundle(
+        ulong peerSteamId,
+        int latestTick,
+        int ackTick,
+        int checksumTick,
+        uint checksumValue,
+        ReadOnlySpan<NetTickInput> recentInputs) { }
+
+    public void SendFighterSelection(
+        ulong peerSteamId,
+        string charId,
+        string scriptHash,
+        string baseScriptHash,
+        bool ready,
+        bool gaEnabled,
+        ulong workshopId = 0UL,
+        string partnerCharId = "",
+        string partnerScriptHash = "",
+        string partnerBaseScriptHash = "",
+        ulong partnerWorkshopId = 0UL) { }
+
+    public void SendModScriptRequest(ulong peerSteamId, string charId, string expectedHash) { }
+
+    public void SendModScriptBundle(
+        ulong peerSteamId,
+        string charId,
+        string scriptHash,
+        string baseScriptHash,
+        string luaSource,
+        string? balanceJson) { }
+
+    public void SendModScriptAck(ulong peerSteamId, string charId, string scriptHash, bool accepted) { }
+    public void SendMatchStart(ulong peerSteamId, uint matchSeed, int inputDelayFrames, bool rollbackEnabled) { }
+    public void SendPing(ulong peerSteamId, long timestampMs) { }
+    public void SendPong(ulong peerSteamId, long echoTimestampMs) { }
+    public void SendDesyncNotice(ulong peerSteamId, int tick, uint localChecksum, uint remoteChecksum) { }
+    public void PollAll(OnlineMatchSession? onlineSession, EngineServices? services) { }
+#endif
 }

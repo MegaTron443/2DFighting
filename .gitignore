@@ -1,6 +1,7 @@
 # Build output (handles all nested bin/obj folders)
 [Bb]in/
 [Oo]bj/
+dist/
 
 # Artifacts
 *.dll

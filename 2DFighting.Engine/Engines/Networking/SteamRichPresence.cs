@@ -1,28 +1,39 @@
 using System;
+#if ENABLE_STEAMWORKS
 using Steamworks;
+#endif
 
 public class SteamRichPresence
 {
+#if ENABLE_STEAMWORKS
     private readonly SteamWrapper _steamWrapper;
     private SteamManager SteamManager => _steamWrapper.SteamManager;
     private SteamLobbyManager LobbyManager => _steamWrapper.LobbyManager;
 
     private string _lastStatus = string.Empty;
     private string _lastConnect = string.Empty;
+#endif
 
     public SteamRichPresence(SteamWrapper steamWrapper)
     {
+#if ENABLE_STEAMWORKS
         _steamWrapper = steamWrapper;
+#else
+        _ = steamWrapper;
+#endif
     }
 
     public void Initialize()
     {
+#if ENABLE_STEAMWORKS
         _lastStatus = string.Empty;
         _lastConnect = string.Empty;
+#endif
     }
 
     public void UpdateForSession(EngineServices services)
     {
+#if ENABLE_STEAMWORKS
         if (!SteamManager.IsInitialized) return;
 
         string status = ComputeStatusString(services);
@@ -42,16 +53,22 @@ public class SteamRichPresence
             _lastConnect = connect;
             SteamFriends.SetRichPresence("connect", connect);
         }
+#else
+        _ = services;
+#endif
     }
 
     public void Clear()
     {
+#if ENABLE_STEAMWORKS
         if (!SteamManager.IsInitialized) return;
         _lastStatus = string.Empty;
         _lastConnect = string.Empty;
         SteamFriends.ClearRichPresence();
+#endif
     }
 
+#if ENABLE_STEAMWORKS
     private string ComputeStatusString(EngineServices services)
     {
         switch (GameState.CurrentState)
@@ -95,4 +112,5 @@ public class SteamRichPresence
                 return "In Menus";
         }
     }
+#endif
 }

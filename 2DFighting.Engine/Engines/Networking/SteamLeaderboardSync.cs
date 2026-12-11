@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+#if ENABLE_STEAMWORKS
 using Steamworks;
+#endif
 
 public class SteamLeaderboardSync
 {
+#if ENABLE_STEAMWORKS
     private readonly record struct PendingUpload(
         string BoardName,
         int Score,
@@ -21,22 +24,30 @@ public class SteamLeaderboardSync
     private PendingUpload? _inFlight;
     private bool _waitingForFind;
     private bool _waitingForUpload;
+#endif
 
     public SteamLeaderboardSync(SteamWrapper steamWrapper)
     {
+#if ENABLE_STEAMWORKS
         _steamWrapper = steamWrapper;
+#else
+        _ = steamWrapper;
+#endif
     }
 
     public void Initialize()
     {
+#if ENABLE_STEAMWORKS
         if (!SteamManager.IsInitialized) return;
 
         _findResult = CallResult<LeaderboardFindResult_t>.Create(OnLeaderboardFound);
         _uploadResult = CallResult<LeaderboardScoreUploaded_t>.Create(OnScoreUploaded);
+#endif
     }
 
     public void Shutdown()
     {
+#if ENABLE_STEAMWORKS
         lock (_queueLock)
         {
             _pendingUploads.Clear();
@@ -50,10 +61,12 @@ public class SteamLeaderboardSync
         _findResult = null;
         _uploadResult?.Dispose();
         _uploadResult = null;
+#endif
     }
 
     public void EnqueueIfLocalPlayer(LeaderboardEntry? entry)
     {
+#if ENABLE_STEAMWORKS
         if (entry == null || !SteamManager.IsInitialized) return;
         if (entry.SteamId == 0UL || entry.SteamId != SteamManager.LocalSteamId) return;
 
@@ -75,10 +88,14 @@ public class SteamLeaderboardSync
                 entry.Wins,
                 ELeaderboardUploadScoreMethod.k_ELeaderboardUploadScoreMethodForceUpdate));
         }
+#else
+        _ = entry;
+#endif
     }
 
     public void Pump()
     {
+#if ENABLE_STEAMWORKS
         if (!SteamManager.IsInitialized) return;
 
         PendingUpload next;
@@ -117,8 +134,10 @@ public class SteamLeaderboardSync
                 ELeaderboardDisplayType.k_ELeaderboardDisplayTypeNumeric);
             _findResult?.Set(findCall);
         }
+#endif
     }
 
+#if ENABLE_STEAMWORKS
     private void OnLeaderboardFound(LeaderboardFindResult_t callback, bool ioFailure)
     {
         PendingUpload? current;
@@ -155,4 +174,5 @@ public class SteamLeaderboardSync
         _ = callback;
         _ = ioFailure;
     }
+#endif
 }

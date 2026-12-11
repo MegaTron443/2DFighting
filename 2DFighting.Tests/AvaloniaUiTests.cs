@@ -346,6 +346,17 @@ public static class AvaloniaUiTests
                 Character ch = Character.CreateHeadless(expectedLua, lua.ScriptRuntime, modMgr);
                 FailIf(errors, ch.Name != "AuroraBlade", $"Expected loaded character Name 'AuroraBlade', got '{ch.Name}'.");
                 FailIf(errors, !ch.Skills.ContainsKey("quick_slash"), "Expected auto-saved 'quick_slash' skill to load in MoonSharp.");
+
+                // Verify Studio/ -> ../Game/ release zip layout auto-discovery
+                string fakeRelease = Path.Combine(tempRoot, "ReleaseZip");
+                string fakeGame = Path.Combine(fakeRelease, "Game");
+                string fakeStudio = Path.Combine(fakeRelease, "Studio");
+                Directory.CreateDirectory(Path.Combine(fakeGame, "Assets"));
+                Directory.CreateDirectory(Path.Combine(fakeGame, "Scripts"));
+                Directory.CreateDirectory(fakeStudio);
+                string resolvedGameRoot = ModWorkspaceService.ResolveGameRootFrom(fakeStudio);
+                FailIf(errors, !string.Equals(Path.GetFullPath(resolvedGameRoot), Path.GetFullPath(fakeGame), StringComparison.OrdinalIgnoreCase),
+                    $"Expected Studio->Game resolution '{fakeGame}', got '{resolvedGameRoot}'.");
             }
             finally
             {

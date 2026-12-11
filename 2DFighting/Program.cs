@@ -1,34 +1,62 @@
-if (args.Length > 0)
+using System;
+using System.Reflection;
+
+static bool HasArg(string[] arguments, string flag)
 {
-    if (string.Equals(args[0], "--run-online-tests", StringComparison.OrdinalIgnoreCase))
+    foreach (string arg in arguments)
     {
-        return OnlineMatchTests.RunAll();
+        if (string.Equals(arg, flag, StringComparison.OrdinalIgnoreCase))
+            return true;
     }
-    if (string.Equals(args[0], "--run-ga-tests", StringComparison.OrdinalIgnoreCase))
-    {
-        return GeneticBalanceTests.RunAll();
-    }
-    if (string.Equals(args[0], "--run-sound-tests", StringComparison.OrdinalIgnoreCase))
-    {
-        return SoundBankTests.RunAll();
-    }
-    if (string.Equals(args[0], "--run-token-tests", StringComparison.OrdinalIgnoreCase))
-    {
-        return TokenIrTests.RunAll();
-    }
-    if (string.Equals(args[0], "--run-avalonia-tests", StringComparison.OrdinalIgnoreCase))
-    {
-        return AvaloniaUiTests.RunAll();
-    }
-    if (string.Equals(args[0], "--run-all-tests", StringComparison.OrdinalIgnoreCase))
-    {
-        int onlineExit = OnlineMatchTests.RunAll();
-        int gaExit = GeneticBalanceTests.RunAll();
-        int soundExit = SoundBankTests.RunAll();
-        int tokenExit = TokenIrTests.RunAll();
-        int avaloniaExit = AvaloniaUiTests.RunAll();
-        return (onlineExit == 0 && gaExit == 0 && soundExit == 0 && tokenExit == 0 && avaloniaExit == 0) ? 0 : 1;
-    }
+    return false;
 }
+
+if (HasArg(args, "--no-steam"))
+{
+    SteamManager.RuntimeDisabled = true;
+}
+
+if (HasArg(args, "--version"))
+{
+    var asm = typeof(GameHost).Assembly;
+    string version = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                     ?? asm.GetName().Version?.ToString()
+                     ?? "1.0.0";
+    Console.WriteLine($"2DFighting {version} | SteamworksCompiled={SteamManager.IsCompiledWithSteamworks}");
+    return 0;
+}
+
+if (HasArg(args, "--self-check"))
+{
+    return GameHost.RunSelfCheck("config.json");
+}
+
+#if ENABLE_TEST_RUNNER
+if (HasArg(args, "--run-online-tests")) return OnlineMatchTests.RunAll();
+if (HasArg(args, "--run-ga-tests")) return GeneticBalanceTests.RunAll();
+if (HasArg(args, "--run-sound-tests")) return SoundBankTests.RunAll();
+if (HasArg(args, "--run-token-tests")) return TokenIrTests.RunAll();
+if (HasArg(args, "--run-avalonia-tests")) return AvaloniaUiTests.RunAll();
+if (HasArg(args, "--run-all-tests"))
+{
+    int onlineExit = OnlineMatchTests.RunAll();
+    int gaExit = GeneticBalanceTests.RunAll();
+    int soundExit = SoundBankTests.RunAll();
+    int tokenExit = TokenIrTests.RunAll();
+    int avaloniaExit = AvaloniaUiTests.RunAll();
+    return (onlineExit == 0 && gaExit == 0 && soundExit == 0 && tokenExit == 0 && avaloniaExit == 0) ? 0 : 1;
+}
+#else
+if (HasArg(args, "--run-online-tests") ||
+    HasArg(args, "--run-ga-tests") ||
+    HasArg(args, "--run-sound-tests") ||
+    HasArg(args, "--run-token-tests") ||
+    HasArg(args, "--run-avalonia-tests") ||
+    HasArg(args, "--run-all-tests"))
+{
+    Console.Error.WriteLine("Test runner is excluded from release builds (compiled with IncludeTestRunner=false).");
+    return 2;
+}
+#endif
 
 return GameHost.Run("config.json");

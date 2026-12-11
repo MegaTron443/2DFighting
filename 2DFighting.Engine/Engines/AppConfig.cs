@@ -13,6 +13,9 @@ public class AppConfig
     [JsonPropertyName("steam_id")]
     public ulong SteamId { get; set; } = 0;
 
+    [JsonPropertyName("enable_steamworks")]
+    public bool EnableSteamworks { get; set; } = true;
+
     private static string ResolveConfigPath(string path)
     {
         if (Path.IsPathRooted(path) || File.Exists(path))

@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <EnableSteamworks Condition="'$(EnableSteamworks)' == ''">false</EnableSteamworks>
+    <IncludeTestRunner Condition="'$(IncludeTestRunner)' == ''">true</IncludeTestRunner>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>2DFighting</Product>
+    <Company>2DFighting</Company>
+    <Authors>MegaTron443</Authors>
+  </PropertyGroup>
+</Project>

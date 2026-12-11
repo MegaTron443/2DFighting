@@ -5,7 +5,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+#if ENABLE_STEAMWORKS
 using Steamworks;
+#endif
 
 public enum LobbySearchState
 {
@@ -68,20 +70,22 @@ public class SteamLobbyManager
         public int ReceivedCount;
     }
 
+#if ENABLE_STEAMWORKS
     private CallResult<LobbyMatchList_t>? _lobbyMatchListCall;
     private CallResult<LobbyCreated_t>? _lobbyCreatedCall;
     private Callback<LobbyEnter_t>? _lobbyEnterCallback;
     private Callback<LobbyDataUpdate_t>? _lobbyDataUpdateCallback;
     private Callback<LobbyChatUpdate_t>? _lobbyChatUpdateCallback;
     private Callback<GameLobbyJoinRequested_t>? _joinRequestedCallback;
+    private float _hostSessionPingCooldown = 0f;
+    private bool _joiningViaFriendInvite = false;
+#endif
 
-    private CSteamID _currentLobby = CSteamID.Nil;
+    private ulong _currentLobbyId = 0UL;
     private IncomingModTransfer? _activeModTransfer;
     private float _modRequestCooldown = 0f;
     private int _modRequestAttempts = 0;
     private int _matchSessionFailCount = 0;
-    private float _hostSessionPingCooldown = 0f;
-    private bool _joiningViaFriendInvite = false;
     private ulong _pendingWorkshopDownloadId = 0UL;
     private readonly HashSet<ulong> _completedWorkshopDownloadIds = new();
     private bool _activeModRequestIsPartner = false;
@@ -103,8 +107,8 @@ public class SteamLobbyManager
     public bool IsPrivateOrFriendsLobby { get; private set; }
     public string StatusText { get; private set; } = "";
 
-    public ulong CurrentLobbyId => _currentLobby.IsValid() ? _currentLobby.m_SteamID : 0UL;
-    public bool IsInMatchLobby => SteamManager.IsInitialized && _currentLobby.IsValid() && CurrentLobbyId != 0UL;
+    public ulong CurrentLobbyId => _currentLobbyId;
+    public bool IsInMatchLobby => SteamManager.IsInitialized && _currentLobbyId != 0UL;
     public bool IsHost { get; private set; }
     public int LocalSlot { get; private set; }
     public int PeerSlot => LocalSlot == 0 ? 1 : 0;
@@ -144,6 +148,7 @@ public class SteamLobbyManager
 
     public void Initialize()
     {
+#if ENABLE_STEAMWORKS
         if (!SteamManager.IsInitialized) return;
 
         _lobbyMatchListCall = CallResult<LobbyMatchList_t>.Create(OnLobbyMatchList);
@@ -152,11 +157,13 @@ public class SteamLobbyManager
         _lobbyDataUpdateCallback = Callback<LobbyDataUpdate_t>.Create(OnLobbyDataUpdate);
         _lobbyChatUpdateCallback = Callback<LobbyChatUpdate_t>.Create(OnLobbyChatUpdate);
         _joinRequestedCallback = Callback<GameLobbyJoinRequested_t>.Create(OnGameLobbyJoinRequested);
+#endif
     }
 
     public void Shutdown()
     {
         LeaveLobby();
+#if ENABLE_STEAMWORKS
         _lobbyMatchListCall?.Dispose();
         _lobbyMatchListCall = null;
         _lobbyCreatedCall?.Dispose();
@@ -169,6 +176,7 @@ public class SteamLobbyManager
         _lobbyChatUpdateCallback = null;
         _joinRequestedCallback?.Dispose();
         _joinRequestedCallback = null;
+#endif
     }
 
     public void ConsumeEnterCharacterSelectFlag() => ShouldEnterCharacterSelect = false;
@@ -188,12 +196,15 @@ public class SteamLobbyManager
         if (!IsInMatchLobby || steamId == 0UL) return false;
         if (steamId == PeerSteamId) return true;
 
-        int memberCount = SteamMatchmaking.GetNumLobbyMembers(_currentLobby);
+#if ENABLE_STEAMWORKS
+        var lobby = new CSteamID(_currentLobbyId);
+        int memberCount = SteamMatchmaking.GetNumLobbyMembers(lobby);
         for (int i = 0; i < memberCount; i++)
         {
-            if (SteamMatchmaking.GetLobbyMemberByIndex(_currentLobby, i).m_SteamID == steamId)
+            if (SteamMatchmaking.GetLobbyMemberByIndex(lobby, i).m_SteamID == steamId)
                 return true;
         }
+#endif
         return false;
     }
 
@@ -202,10 +213,11 @@ public class SteamLobbyManager
         if (!SteamManager.IsInitialized)
         {
             State = LobbySearchState.Error;
-            StatusText = "STEAM OFFLINE";
+            StatusText = SteamManager.IsCompiledWithSteamworks ? "STEAM OFFLINE" : "STEAM DISABLED";
             return;
         }
 
+#if ENABLE_STEAMWORKS
         LeaveLobby();
 
         QueuedMode = string.Equals(mode, "2v2", StringComparison.OrdinalIgnoreCase) ? "2v2" : "1v1";
@@ -223,6 +235,11 @@ public class SteamLobbyManager
 
         SteamAPICall_t call = SteamMatchmaking.RequestLobbyList();
         _lobbyMatchListCall?.Set(call);
+#else
+        _ = mode;
+        _ = filter;
+        _ = gaEnabled;
+#endif
     }
 
     public void LeaveLobby()
@@ -232,15 +249,18 @@ public class SteamLobbyManager
             NetTransport.CloseSessionWithPeer(PeerSteamId);
         }
 
-        if (SteamManager.IsInitialized && _currentLobby.IsValid())
+#if ENABLE_STEAMWORKS
+        if (SteamManager.IsInitialized && _currentLobbyId != 0UL)
         {
-            SteamMatchmaking.LeaveLobby(_currentLobby);
+            SteamMatchmaking.LeaveLobby(new CSteamID(_currentLobbyId));
         }
+        _joiningViaFriendInvite = false;
+        _hostSessionPingCooldown = 0f;
+#endif
 
-        _currentLobby = CSteamID.Nil;
+        _currentLobbyId = 0UL;
         IsHost = false;
         IsPrivateOrFriendsLobby = false;
-        _joiningViaFriendInvite = false;
         LocalSlot = 0;
         PeerSteamId = 0UL;
         PeerPersonaName = "Opponent";
@@ -255,7 +275,6 @@ public class SteamLobbyManager
         LocalPartnerWorkshopId = 0UL;
         ResetPeerHandshakeState();
         _matchSessionFailCount = 0;
-        _hostSessionPingCooldown = 0f;
         PendingStart = null;
         ShouldEnterCharacterSelect = false;
         State = LobbySearchState.Idle;
@@ -288,7 +307,9 @@ public class SteamLobbyManager
         _activeModTransfer = null;
         _modRequestCooldown = 0f;
         _modRequestAttempts = 0;
+#if ENABLE_STEAMWORKS
         _hostSessionPingCooldown = 0f;
+#endif
         _pendingWorkshopDownloadId = 0UL;
         _completedWorkshopDownloadIds.Clear();
         _activeModRequestIsPartner = false;
@@ -320,7 +341,8 @@ public class SteamLobbyManager
 
         if (!IsInMatchLobby) return;
 
-        CSteamID current = _currentLobby;
+#if ENABLE_STEAMWORKS
+        var current = new CSteamID(_currentLobbyId);
         SteamMatchmaking.SetLobbyMemberData(current, MemberKeyCharId, LocalCharId);
         SteamMatchmaking.SetLobbyMemberData(current, MemberKeyScriptHash, LocalScriptHash);
         SteamMatchmaking.SetLobbyMemberData(current, MemberKeyBaseHash, LocalBaseScriptHash);
@@ -330,6 +352,7 @@ public class SteamLobbyManager
         SteamMatchmaking.SetLobbyMemberData(current, MemberKeyPartnerScriptHash, LocalPartnerScriptHash);
         SteamMatchmaking.SetLobbyMemberData(current, MemberKeyPartnerBaseHash, LocalPartnerBaseScriptHash);
         SteamMatchmaking.SetLobbyMemberData(current, MemberKeyPartnerWorkshopId, LocalPartnerWorkshopId.ToString());
+#endif
 
         if (!string.IsNullOrEmpty(LocalCharId) && CanSendP2PToPeer())
         {
@@ -402,7 +425,9 @@ public class SteamLobbyManager
 
         if (IsHost && State == LobbySearchState.MatchedInLobby)
         {
+#if ENABLE_STEAMWORKS
             _hostSessionPingCooldown = 0.5f;
+#endif
         }
     }
 
@@ -410,6 +435,7 @@ public class SteamLobbyManager
     {
         if (!IsInMatchLobby || PeerSteamId == 0UL) return;
 
+#if ENABLE_STEAMWORKS
         if (IsHost && State == LobbySearchState.MatchedInLobby)
         {
             _hostSessionPingCooldown = MathF.Max(0f, _hostSessionPingCooldown - 0.016f);
@@ -419,6 +445,7 @@ public class SteamLobbyManager
                 _hostSessionPingCooldown = NetTransport.IsPeerSessionActive(PeerSteamId) ? 2.5f : 1.5f;
             }
         }
+#endif
 
         if (HandshakeState == ModHandshakeState.SyncingMod && ActiveSyncWorkshopId != 0UL)
         {
@@ -487,8 +514,11 @@ public class SteamLobbyManager
         if (seed == 0u) seed = DeterministicRng.DefaultSeed;
 
         _matchSessionFailCount = 0;
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "playing");
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyMatchSeed, seed.ToString());
+#if ENABLE_STEAMWORKS
+        var current = new CSteamID(_currentLobbyId);
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyState, "playing");
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyMatchSeed, seed.ToString());
+#endif
         NetTransport.SendMatchStart(PeerSteamId, seed, OnlineMatchSession.DefaultInputDelayFrames, OnlineMatchSession.DefaultRollbackEnabled);
 
         State = LobbySearchState.Playing;
@@ -496,6 +526,7 @@ public class SteamLobbyManager
         return true;
     }
 
+#if ENABLE_STEAMWORKS
     private void OnLobbyMatchList(LobbyMatchList_t callback, bool ioFailure)
     {
         if (ioFailure)
@@ -528,16 +559,17 @@ public class SteamLobbyManager
             return;
         }
 
-        _currentLobby = new CSteamID(callback.m_ulSteamIDLobby);
+        _currentLobbyId = callback.m_ulSteamIDLobby;
+        var current = new CSteamID(_currentLobbyId);
         IsHost = true;
         LocalSlot = 0;
 
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyGame, LobbyGameId);
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyMode, QueuedMode);
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyModFilter, LobbyModFilter.ToString());
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyGaEnabled, LobbyGaEnabled ? "1" : "0");
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyVisibility, IsPrivateOrFriendsLobby ? "friends" : "public");
-        SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "queuing");
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyGame, LobbyGameId);
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyMode, QueuedMode);
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyModFilter, LobbyModFilter.ToString());
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyGaEnabled, LobbyGaEnabled ? "1" : "0");
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyVisibility, IsPrivateOrFriendsLobby ? "friends" : "public");
+        SteamMatchmaking.SetLobbyData(current, LobbyKeyState, "queuing");
 
         State = LobbySearchState.Hosting;
         StatusText = $"HOSTING {QueuedMode.ToUpperInvariant()} — WAITING FOR OPPONENT...";
@@ -552,11 +584,12 @@ public class SteamLobbyManager
             return;
         }
 
-        _currentLobby = new CSteamID(callback.m_ulSteamIDLobby);
+        _currentLobbyId = callback.m_ulSteamIDLobby;
+        var current = new CSteamID(_currentLobbyId);
 
-        string remoteFilterStr = SteamMatchmaking.GetLobbyData(_currentLobby, LobbyKeyModFilter);
-        string remoteGaStr = SteamMatchmaking.GetLobbyData(_currentLobby, LobbyKeyGaEnabled);
-        string remoteMode = SteamMatchmaking.GetLobbyData(_currentLobby, LobbyKeyMode);
+        string remoteFilterStr = SteamMatchmaking.GetLobbyData(current, LobbyKeyModFilter);
+        string remoteGaStr = SteamMatchmaking.GetLobbyData(current, LobbyKeyGaEnabled);
+        string remoteMode = SteamMatchmaking.GetLobbyData(current, LobbyKeyMode);
 
         if (!string.IsNullOrEmpty(remoteFilterStr) &&
             Enum.TryParse<ModFilterMode>(remoteFilterStr, out ModFilterMode remoteFilter))
@@ -576,11 +609,11 @@ public class SteamLobbyManager
         if (!string.IsNullOrEmpty(remoteMode))
             QueuedMode = remoteMode;
 
-        CSteamID owner = SteamMatchmaking.GetLobbyOwner(_currentLobby);
+        CSteamID owner = SteamMatchmaking.GetLobbyOwner(current);
         IsHost = owner.m_SteamID == SteamManager.LocalSteamId;
         LocalSlot = IsHost ? 0 : 1;
 
-        string visibility = SteamMatchmaking.GetLobbyData(_currentLobby, LobbyKeyVisibility) ?? "";
+        string visibility = SteamMatchmaking.GetLobbyData(current, LobbyKeyVisibility) ?? "";
         IsPrivateOrFriendsLobby =
             string.Equals(visibility, "private", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(visibility, "friends", StringComparison.OrdinalIgnoreCase) ||
@@ -647,7 +680,7 @@ public class SteamLobbyManager
                 ShouldEnterCharacterSelect = true;
                 if (IsHost)
                 {
-                    SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "selecting");
+                    SteamMatchmaking.SetLobbyData(new CSteamID(_currentLobbyId), LobbyKeyState, "selecting");
                     if (!string.IsNullOrEmpty(LocalCharId))
                     {
                         SetLocalSelection(
@@ -681,6 +714,71 @@ public class SteamLobbyManager
         }
     }
 
+    private void OnGameLobbyJoinRequested(GameLobbyJoinRequested_t callback)
+    {
+        LeaveLobby();
+        _joiningViaFriendInvite = true;
+        State = LobbySearchState.Searching;
+        StatusText = "JOINING FRIEND'S LOBBY...";
+        SteamMatchmaking.JoinLobby(callback.m_steamIDLobby);
+    }
+
+    private void RefreshPeerFromLobby()
+    {
+        if (!IsInMatchLobby) return;
+
+        var current = new CSteamID(_currentLobbyId);
+        int count = SteamMatchmaking.GetNumLobbyMembers(current);
+        for (int i = 0; i < count; i++)
+        {
+            CSteamID member = SteamMatchmaking.GetLobbyMemberByIndex(current, i);
+            if (member.m_SteamID != 0UL && member.m_SteamID != SteamManager.LocalSteamId)
+            {
+                PeerSteamId = member.m_SteamID;
+                string name = SteamFriends.GetFriendPersonaName(member);
+                PeerPersonaName = string.IsNullOrWhiteSpace(name) ? $"Player {PeerSteamId}" : name.Trim();
+                return;
+            }
+        }
+    }
+
+    private void PullPeerMemberData()
+    {
+        if (!IsInMatchLobby || PeerSteamId == 0UL) return;
+
+        var current = new CSteamID(_currentLobbyId);
+        CSteamID peer = new CSteamID(PeerSteamId);
+        string charId = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyCharId) ?? "";
+        string scriptHash = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyScriptHash) ?? "";
+        string baseHash = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyBaseHash) ?? "";
+        bool ready = string.Equals(SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyReady), "1", StringComparison.Ordinal);
+        string workshopStr = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyWorkshopId) ?? "";
+        ulong.TryParse(workshopStr, out ulong workshopId);
+
+        string partnerCharId = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyPartnerCharId) ?? "";
+        string partnerScriptHash = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyPartnerScriptHash) ?? "";
+        string partnerBaseHash = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyPartnerBaseHash) ?? "";
+        string partnerWorkshopStr = SteamMatchmaking.GetLobbyMemberData(current, peer, MemberKeyPartnerWorkshopId) ?? "";
+        ulong.TryParse(partnerWorkshopStr, out ulong partnerWorkshopId);
+
+        if (!string.IsNullOrEmpty(charId) && !string.IsNullOrEmpty(scriptHash))
+        {
+            OnRemoteFighterSelection(
+                PeerSteamId,
+                charId,
+                scriptHash,
+                baseHash,
+                ready,
+                LobbyGaEnabled,
+                workshopId,
+                partnerCharId,
+                partnerScriptHash,
+                partnerBaseHash,
+                partnerWorkshopId);
+        }
+    }
+#endif
+
     public void HandlePeerLeftLobby(ulong departedPeerId)
     {
         if (departedPeerId == 0UL || departedPeerId != PeerSteamId)
@@ -704,10 +802,12 @@ public class SteamLobbyManager
 
         if (IsHost)
         {
-            if (SteamManager.IsInitialized && _currentLobby.IsValid())
+#if ENABLE_STEAMWORKS
+            if (SteamManager.IsInitialized && _currentLobbyId != 0UL)
             {
-                SteamMatchmaking.SetLobbyData(_currentLobby, LobbyKeyState, "queuing");
+                SteamMatchmaking.SetLobbyData(new CSteamID(_currentLobbyId), LobbyKeyState, "queuing");
             }
+#endif
             State = LobbySearchState.Hosting;
             StatusText = "OPPONENT LEFT — WAITING...";
         }
@@ -715,68 +815,6 @@ public class SteamLobbyManager
         {
             LeaveLobby();
             StatusText = "HOST DISCONNECTED";
-        }
-    }
-
-    private void OnGameLobbyJoinRequested(GameLobbyJoinRequested_t callback)
-    {
-        LeaveLobby();
-        _joiningViaFriendInvite = true;
-        State = LobbySearchState.Searching;
-        StatusText = "JOINING FRIEND'S LOBBY...";
-        SteamMatchmaking.JoinLobby(callback.m_steamIDLobby);
-    }
-
-    private void RefreshPeerFromLobby()
-    {
-        if (!IsInMatchLobby) return;
-
-        int count = SteamMatchmaking.GetNumLobbyMembers(_currentLobby);
-        for (int i = 0; i < count; i++)
-        {
-            CSteamID member = SteamMatchmaking.GetLobbyMemberByIndex(_currentLobby, i);
-            if (member.m_SteamID != 0UL && member.m_SteamID != SteamManager.LocalSteamId)
-            {
-                PeerSteamId = member.m_SteamID;
-                string name = SteamFriends.GetFriendPersonaName(member);
-                PeerPersonaName = string.IsNullOrWhiteSpace(name) ? $"Player {PeerSteamId}" : name.Trim();
-                return;
-            }
-        }
-    }
-
-    private void PullPeerMemberData()
-    {
-        if (!IsInMatchLobby || PeerSteamId == 0UL) return;
-
-        CSteamID peer = new CSteamID(PeerSteamId);
-        string charId = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyCharId) ?? "";
-        string scriptHash = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyScriptHash) ?? "";
-        string baseHash = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyBaseHash) ?? "";
-        bool ready = string.Equals(SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyReady), "1", StringComparison.Ordinal);
-        string workshopStr = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyWorkshopId) ?? "";
-        ulong.TryParse(workshopStr, out ulong workshopId);
-
-        string partnerCharId = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyPartnerCharId) ?? "";
-        string partnerScriptHash = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyPartnerScriptHash) ?? "";
-        string partnerBaseHash = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyPartnerBaseHash) ?? "";
-        string partnerWorkshopStr = SteamMatchmaking.GetLobbyMemberData(_currentLobby, peer, MemberKeyPartnerWorkshopId) ?? "";
-        ulong.TryParse(partnerWorkshopStr, out ulong partnerWorkshopId);
-
-        if (!string.IsNullOrEmpty(charId) && !string.IsNullOrEmpty(scriptHash))
-        {
-            OnRemoteFighterSelection(
-                PeerSteamId,
-                charId,
-                scriptHash,
-                baseHash,
-                ready,
-                LobbyGaEnabled,
-                workshopId,
-                partnerCharId,
-                partnerScriptHash,
-                partnerBaseHash,
-                partnerWorkshopId);
         }
     }
 
