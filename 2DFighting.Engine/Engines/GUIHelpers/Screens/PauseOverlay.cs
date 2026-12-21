@@ -26,6 +26,7 @@ public sealed class PauseOverlay : GuiScreen
         Root.Style.BorderColor = ctx.Theme.FocusedBorder;
         Root.Style.AccentColor = ctx.Theme.AccentVec3;
         Root.Style.BorderThickness = 2f;
+        Root.Style.Padding = GuiEdges.All(2f);
         Root.Style.Overflow = GuiOverflow.Clip;
         Root.Style.MinWidth = GuiLength.Px(300f);
         Root.Style.MinHeight = GuiLength.Px(260f);

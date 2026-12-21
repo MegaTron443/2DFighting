@@ -19,6 +19,9 @@ public static class RaylibGuiTests
             ("ScrollWidgets_TextAndAreaScrolling", Test6_ScrollWidgets),
             ("HoverIsolation_CloseShaderAndScreenFocus", Test7_HoverIsolationCloseShaderAndScreenFocus),
             ("Architecture_StandaloneLineLimitsAndShaders", Test8_ArchitectureAndShaders),
+            ("ScissorStack_PreventsTextLeak", RaylibGuiWidgetTests.Test9_ScissorStackPreventsTextLeak),
+            ("Header_CollapseOptionalCloseAndResize", RaylibGuiWidgetTests.Test10_HeaderCollapseOptionalCloseAndResize),
+            ("Dropdown_SelectionAndOverlay", RaylibGuiWidgetTests.Test11_DropdownSelectionAndOverlay),
         };
 
         int failed = 0;
@@ -386,6 +389,8 @@ public static class RaylibGuiTests
         FailIf(errors, !GuiBuiltInShaders.FragmentSources.ContainsKey(GuiBuiltInShaders.PanelShaderId), "Missing built-in panel shader.");
         FailIf(errors, !GuiBuiltInShaders.FragmentSources.ContainsKey(GuiBuiltInShaders.ProgressBarShaderId), "Missing built-in progress bar shader.");
         FailIf(errors, !GuiBuiltInShaders.FragmentSources.ContainsKey(GuiBuiltInShaders.CloseButtonShaderId), "Missing built-in close-button shader.");
+        FailIf(errors, !GuiBuiltInShaders.FragmentSources.ContainsKey(GuiBuiltInShaders.HeaderShaderId), "Missing built-in header shader.");
+        FailIf(errors, !GuiBuiltInShaders.FragmentSources.ContainsKey(GuiBuiltInShaders.CollapseButtonShaderId), "Missing built-in collapse-button shader.");
 
         var mat = new GuiMaterial { ShaderId = GuiBuiltInShaders.PanelShaderId }.SetColor("u_AccentColor", 255f, 128f, 0f).SetFloat("u_Hover", 0.5f);
         var clone = mat.Clone();
@@ -429,9 +434,11 @@ public static class RaylibGuiTests
             }
             string guiEngine = Path.Combine(slnRoot, "2DFighting.Engine", "Engines", "GUIEngine.cs");
             string testFile = Path.Combine(slnRoot, "2DFighting.Tests", "RaylibGuiTests.cs");
-            FailIf(errors, File.ReadAllLines(guiEngine).Length >= 500, $"GUIEngine.cs exceeds 500 lines.");
-            FailIf(errors, File.ReadAllLines(testFile).Length >= 500, $"RaylibGuiTests.cs exceeds 500 lines.");
-            return (errors.Count == 0, errors.Count == 0 ? $"Verified shaders, zero game coupling, and {checkedFiles + 2} files all < 500 lines" : string.Join(" | ", errors));
+            string widgetTestFile = Path.Combine(slnRoot, "2DFighting.Tests", "RaylibGuiWidgetTests.cs");
+            FailIf(errors, File.ReadAllLines(guiEngine).Length >= 500, "GUIEngine.cs exceeds 500 lines.");
+            FailIf(errors, File.ReadAllLines(testFile).Length >= 500, "RaylibGuiTests.cs exceeds 500 lines.");
+            FailIf(errors, File.ReadAllLines(widgetTestFile).Length >= 500, "RaylibGuiWidgetTests.cs exceeds 500 lines.");
+            return (errors.Count == 0, errors.Count == 0 ? $"Verified shaders, zero game coupling, and {checkedFiles + 3} files all < 500 lines" : string.Join(" | ", errors));
         }
 
         return (errors.Count == 0, errors.Count == 0 ? "Verified shaders and material clone" : string.Join(" | ", errors));

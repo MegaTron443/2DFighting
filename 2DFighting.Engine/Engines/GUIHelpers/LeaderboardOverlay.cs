@@ -58,6 +58,7 @@ public sealed class LeaderboardOverlay : GuiScreen
         Root.Style.BorderColor = new Color(255, 204, 64, 235);
         Root.Style.AccentColor = new System.Numerics.Vector3(1.0f, 0.80f, 0.25f);
         Root.Style.BorderThickness = 2.2f;
+        Root.Style.Padding = GuiEdges.All(2f);
         Root.Style.Overflow = GuiOverflow.Clip;
 
         var header = ctx.Factory.DraggableHeader("SEASON 1 LEADERBOARDS", _ => Close());
