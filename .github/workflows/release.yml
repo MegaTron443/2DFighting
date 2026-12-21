@@ -46,6 +46,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Install Linux Xvfb (if needed for headless Avalonia/UI tests)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb zip
+
       - name: Resolve Version & Feature Flags
         shell: bash
         run: |
@@ -62,6 +69,8 @@ jobs:
               ENABLE_STEAMWORKS="false"
             fi
           fi
+          VERSION="$(printf '%s' "$VERSION" | tr -d '\r')"
+          TAG="$(printf '%s' "$TAG" | tr -d '\r')"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           echo "ENABLE_STEAMWORKS=$ENABLE_STEAMWORKS" >> "$GITHUB_ENV"
@@ -71,7 +80,11 @@ jobs:
         shell: bash
         run: |
           dotnet restore 2DFighting.slnx -p:EnableSteamworks="$ENABLE_STEAMWORKS"
-          dotnet build 2DFighting.slnx -c Release --no-restore -p:Version="$VERSION" -p:EnableSourceControlManagerQueries=false -p:EnableSteamworks="$ENABLE_STEAMWORKS" -p:IncludeTestRunner=true
+          dotnet build 2DFighting.slnx -c Release --no-restore \
+            -p:Version="$VERSION" \
+            -p:EnableSourceControlManagerQueries=false \
+            -p:EnableSteamworks="$ENABLE_STEAMWORKS" \
+            -p:IncludeTestRunner=true
 
       - name: Run Headless Verification Suites
         shell: bash
@@ -80,7 +93,11 @@ jobs:
           "$GAME_BIN" --version
           "$GAME_BIN" --self-check
           "$GAME_BIN" --run-token-tests
-          "$GAME_BIN" --run-avalonia-tests
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            xvfb-run -a "$GAME_BIN" --run-avalonia-tests
+          else
+            "$GAME_BIN" --run-avalonia-tests
+          fi
           "$GAME_BIN" --run-online-tests
 
       - name: Publish Game & Studio (${{ matrix.rid }})
@@ -106,10 +123,9 @@ jobs:
           rm -f "$STAGE_ROOT/Game/2DFighting.Studio.exe" "$STAGE_ROOT/Game/2DFighting.Studio" "$STAGE_ROOT/Game/steam_appid.txt"
 
           cat > "$STAGE_ROOT/Game/Mods/README.txt" << 'EOF'
-Place unpacked mod folders or exported .zip mod archives in this directory.
-2DFighting Character Studio (../Studio) also auto-saves custom fighters directly into Mods/<ModName>.
-EOF
-
+            Place unpacked mod folders or exported .zip mod archives in this directory.
+            2DFighting Character Studio (../Studio) also auto-saves custom fighters directly into Mods/<ModName>.
+          EOF
           for doc in README.md LUA_API.md ForAgents.md THIRD-PARTY-NOTICES.txt; do
             if [ -f "$doc" ]; then
               cp "$doc" "$STAGE_ROOT/$doc"
@@ -121,7 +137,8 @@ EOF
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $pkg = "2DFighting-v$env:VERSION-win-x64"
+          $version = $env:VERSION.Trim()
+          $pkg = "2DFighting-v$version-win-x64"
           $stageRoot = [IO.Path]::GetFullPath("obj/release-stage/$pkg")
           $zipPath = [IO.Path]::GetFullPath("dist/$pkg.zip")
           [IO.Compression.ZipFile]::CreateFromDirectory($stageRoot, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $true)
@@ -141,7 +158,8 @@ EOF
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $pkg = "2DFighting-v$env:VERSION-${{ matrix.rid }}"
+          $version = $env:VERSION.Trim()
+          $pkg = "2DFighting-v$version-${{ matrix.rid }}"
           $zipPath = [IO.Path]::GetFullPath("dist/$pkg.zip")
           $steamEnabled = [string]::Equals($env:ENABLE_STEAMWORKS, "true", [System.StringComparison]::OrdinalIgnoreCase)
           $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
@@ -183,19 +201,21 @@ EOF
           }
 
       - name: Smoke Test Extracted Release Binary
-        shell: pwsh
+        shell: bash
         run: |
-          $pkg = "2DFighting-v$env:VERSION-${{ matrix.rid }}"
-          $zipPath = [IO.Path]::GetFullPath("dist/$pkg.zip")
-          $smokeDir = [IO.Path]::Combine([IO.Path]::GetTempPath(), "2DFighting-smoke-$pkg")
-          if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
-          Expand-Archive -Path $zipPath -DestinationPath $smokeDir -Force
-          $gameExe = [IO.Path]::Combine($smokeDir, $pkg, "Game", "${{ matrix.game_exe }}")
-          & $gameExe --version
-          if ($LASTEXITCODE -ne 0) { throw "Release binary --version failed" }
-          & $gameExe --self-check
-          if ($LASTEXITCODE -ne 0) { throw "Release binary --self-check failed" }
-          Remove-Item -Recurse -Force $smokeDir
+          PKG="2DFighting-v${VERSION}-${{ matrix.rid }}"
+          ZIP_PATH="$(pwd)/dist/${PKG}.zip"
+          SMOKE_DIR="/tmp/2DFighting-smoke-${PKG}"
+          rm -rf "$SMOKE_DIR"
+          mkdir -p "$SMOKE_DIR"
+          unzip -q "$ZIP_PATH" -d "$SMOKE_DIR"
+          GAME_EXE="$SMOKE_DIR/$PKG/Game/${{ matrix.game_exe }}"
+          if [ "${{ runner.os }}" != "Windows" ]; then
+            chmod +x "$GAME_EXE"
+          fi
+          "$GAME_EXE" --version
+          "$GAME_EXE" --self-check
+          rm -rf "$SMOKE_DIR"
 
       - name: Upload Release Artifact
         uses: actions/upload-artifact@v4
@@ -222,7 +242,12 @@ EOF
       - name: Create Combined Checksums
         shell: bash
         run: |
-          cat artifacts/*.sha256 > artifacts/SHA256SUMS.txt
+          : > artifacts/SHA256SUMS.txt
+          for f in artifacts/*.sha256; do
+            [ -e "$f" ] || continue
+            cat "$f" >> artifacts/SHA256SUMS.txt
+            printf '\n' >> artifacts/SHA256SUMS.txt
+          done
           cat artifacts/SHA256SUMS.txt
 
       - name: Create GitHub Release
