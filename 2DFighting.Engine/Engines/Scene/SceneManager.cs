@@ -77,6 +77,24 @@ public class SceneManager : IDisposable
         bg.Parallax = Vector2.One;
         bg.Material.SetFloat("u_GroundYPct", PhysicsEngine.GROUND_Y_PCT);
 
+        var midground = lobbyScene.AddLayer(
+            "midground_parallax",
+            texturePath: null,
+            shaderId: BuiltInShaders.SceneParallaxId,
+            isForeground: false
+        );
+        midground.Parallax = new Vector2(0.45f, 1.0f);
+        midground.Material.SetFloat("u_GroundYPct", PhysicsEngine.GROUND_Y_PCT);
+
+        var foreground = lobbyScene.AddLayer(
+            "foreground_atmosphere",
+            texturePath: null,
+            shaderId: BuiltInShaders.SceneForegroundId,
+            isForeground: true
+        );
+        foreground.Parallax = new Vector2(1.15f, 1.0f);
+        foreground.Material.SetFloat("u_GroundYPct", PhysicsEngine.GROUND_Y_PCT);
+
         string? lobbyTex = _modManager.ResolveFile("Assets", "Scenes", "lobby_bg.png");
         if (lobbyTex != null)
         {

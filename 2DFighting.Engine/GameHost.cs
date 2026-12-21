@@ -33,7 +33,7 @@ public static class GameHost
         while (GameState.CurrentState != State.Exit && !Raylib.WindowShouldClose())
         {
             float dt = Raylib.GetFrameTime();
-            UIInput.BeginFrame();
+            services.GUIEngine.BeginFrame();
             services.SteamWrapper.RunCallbacks();
             services.OnlineSession.PollNonMatchTraffic(services);
             services.SyncSessionForCurrentState();

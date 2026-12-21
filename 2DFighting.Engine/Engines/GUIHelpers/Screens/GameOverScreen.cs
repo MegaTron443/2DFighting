@@ -1,60 +1,57 @@
-using System.Collections.Generic;
 using Raylib_cs;
+using RaylibGui;
 
-public class GameOverScreen : IUIScreen
+/// <summary>
+/// Game-over summary screen built declaratively on RaylibGui.
+/// </summary>
+public sealed class GameOverScreen : GuiScreen
 {
-    private readonly List<Button> _buttons = new();
+    private readonly GuiLabel _winnerLabel;
 
-    public void Initialize()
+    public GameOverScreen(GuiContext ctx) : base(GUIEngine.GameOverScreenId, zIndex: 20)
     {
-        _buttons.Clear();
-        _buttons.Add(
-            Button.Create("Main Menu")
-                .WithSize(0.25f, 0.08f)
-                .At(0.5f, 0.5f)
-                .Action(_ => GameState.SetState(State.MainMenu))
-        );
+        CanFocus = true;
+        Root.Style.Display = GuiDisplay.Column;
+        Root.Style.JustifyContent = GuiJustify.Center;
+        Root.Style.AlignItems = GuiAlign.Center;
+        Root.Style.Gap = 18f;
+
+        var title = ctx.Factory.Label("GAME OVER")
+            .TextColor(Color.RED)
+            .TextAlign(GuiTextAlign.Center)
+            .FontSize(GuiLength.Vh(6.0f))
+            .Size(GuiLength.Pct(80f), GuiLength.Vh(8f));
+
+        _winnerLabel = ctx.Factory.Label("")
+            .TextColor(Color.DARKGREEN)
+            .TextAlign(GuiTextAlign.Center)
+            .FontSize(GuiLength.Vh(4.0f))
+            .Size(GuiLength.Pct(80f), GuiLength.Vh(6f));
+
+        var hint = ctx.Factory.Label("Press Enter or Click Below to Return to Menu")
+            .TextColor(Color.DARKGRAY)
+            .TextAlign(GuiTextAlign.Center)
+            .FontSize(GuiLength.Vh(2.8f))
+            .Size(GuiLength.Pct(80f), GuiLength.Vh(4.5f));
+
+        var menuBtn = ctx.Factory.Button("Main Menu", _ => GameState.SetState(State.MainMenu))
+            .Size(GuiLength.Vw(25f), GuiLength.Vh(8f))
+            .Accent(0.35f, 0.85f, 0.55f);
+
+        AddRange(title, _winnerLabel, hint, menuBtn);
     }
 
-    public void Update(ButtonContext context)
+    public override void OnUpdate(GuiContext ctx)
     {
-        for (int i = 0; i < _buttons.Count; i++)
+        if (ctx.TryGetService(out GameGuiSession session))
         {
-            _buttons[i].Update(context);
+            _winnerLabel.Text = session.Data.Services?.Match.MatchWinnerText ?? PhysicsEngine.MatchWinnerText;
+            _winnerLabel.IsVisible = !string.IsNullOrEmpty(_winnerLabel.Text);
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.KEY_ENTER))
-        {
+        base.OnUpdate(ctx);
+
+        if (ctx.Input.IsKeyPressedThisFrame(KeyboardKey.KEY_ENTER))
             GameState.SetState(State.MainMenu);
-        }
-    }
-
-    public void Draw(GameData data)
-    {
-        int sw = Raylib.GetScreenWidth();
-        int sh = Raylib.GetScreenHeight();
-        int titleSize = (int)(sh * 0.06f);
-        int winnerSize = (int)(sh * 0.04f);
-        int subSize = (int)(sh * 0.03f);
-
-        string title = "GAME OVER";
-        int titleW = Raylib.MeasureText(title, titleSize);
-        Raylib.DrawText(title, (sw - titleW) / 2, (int)(sh * 0.24f), titleSize, Color.RED);
-
-        string winnerText = data.Services?.Match.MatchWinnerText ?? PhysicsEngine.MatchWinnerText;
-        if (!string.IsNullOrEmpty(winnerText))
-        {
-            int winW = Raylib.MeasureText(winnerText, winnerSize);
-            Raylib.DrawText(winnerText, (sw - winW) / 2, (int)(sh * 0.33f), winnerSize, Color.DARKGREEN);
-        }
-
-        string hint = "Press Enter or Click Below to Return to Menu";
-        int hintW = Raylib.MeasureText(hint, subSize);
-        Raylib.DrawText(hint, (sw - hintW) / 2, (int)(sh * 0.41f), subSize, Color.DARKGRAY);
-
-        for (int i = 0; i < _buttons.Count; i++)
-        {
-            _buttons[i].Draw();
-        }
     }
 }

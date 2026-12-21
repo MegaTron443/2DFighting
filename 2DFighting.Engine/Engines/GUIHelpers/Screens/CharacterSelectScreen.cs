@@ -1,571 +1,367 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Raylib_cs;
+using RaylibGui;
 
-public class CharacterSelectScreen : IUIScreen
+/// <summary>
+/// Character select screen for local 1v1/2v2 and Steam online lobbies, built declaratively on RaylibGui.
+/// </summary>
+public sealed class CharacterSelectScreen : GuiScreen
 {
     private readonly EngineServices _services;
     private SteamLobbyManager LobbyManager => _services.SteamWrapper.LobbyManager;
 
-    private readonly List<Button> _buttons = new();
-    private PaginatedRosterWidget? _p1Roster;
-    private PaginatedRosterWidget? _p2Roster;
-    private Button? _p1DescPanel;
-    private Button? _p2DescPanel;
-    private Button? _p1PointTab;
-    private Button? _p1PartnerTab;
-    private Button? _p2PointTab;
-    private Button? _p2PartnerTab;
+    private readonly GuiLabel _p1Header;
+    private readonly GuiLabel _p2Header;
+    private readonly GuiRadioGroup _p1SlotTabs;
+    private readonly GuiRadioGroup _p2SlotTabs;
+    private readonly PaginatedRosterWidget _p1Roster;
+    private readonly PaginatedRosterWidget _p2Roster;
+    private readonly GuiContainer _p1LockOverlay;
+    private readonly GuiContainer _p2LockOverlay;
+    private readonly GuiScrollText _p1Desc;
+    private readonly GuiScrollText _p2Desc;
+    private readonly GuiLabel _statusLabel;
+    private readonly GuiButton _startBtn;
 
-    private int _p1PickSlot = 0;
-    private int _p2PickSlot = 0;
+    private int _p1PickSlot;
+    private int _p2PickSlot;
     private int _knownCatalogVersion = -1;
-    private bool _knownIsOnline = false;
+    private bool _knownIsOnline;
     private int _knownLocalSlot = -1;
     private string _knownP1Key = "";
     private string _knownP2Key = "";
-
-    public CharacterSelectScreen(EngineServices services)
-    {
-        _services = services;
-    }
 
     private bool Is2v2Mode =>
         string.Equals(_services.Match.CurrentMatchMode, "2v2", StringComparison.OrdinalIgnoreCase) ||
         (LobbyManager.IsInMatchLobby && LobbyManager.Is2v2Lobby);
 
-    public void Initialize()
+    public CharacterSelectScreen(GuiContext ctx, EngineServices services)
+        : base(GUIEngine.CharacterSelectScreenId, zIndex: 10)
     {
-        Dispose();
-        _buttons.Clear();
-        _p1PickSlot = 0;
-        _p2PickSlot = 0;
-        _knownCatalogVersion = -1;
-        _knownIsOnline = false;
-        _knownLocalSlot = -1;
-        _knownP1Key = "";
-        _knownP2Key = "";
+        _services = services;
+        CanFocus = true;
 
-        _p1PointTab = new Button(0.03f, 0.104f, 0.215f, 0.032f, "SLOT 1: POINT", _ => _p1PickSlot = 0)
+        Root.Style.Display = GuiDisplay.Column;
+        Root.Style.Padding = GuiEdges.Symmetric(20f, 32f);
+        Root.Style.Gap = 10f;
+
+        var columns = ctx.Factory.Row().Gap(28f).Height(GuiLength.Fill());
+
+        // Player 1 column
+        var p1Col = ctx.Factory.Column().Width(GuiLength.Fill()).Gap(6f);
+        _p1Header = ctx.Factory.Label("P1: None").TextColor(Color.DARKBLUE).FontSize(GuiLength.Vh(2.7f)).Height(GuiLength.Vh(3.5f));
+        _p1SlotTabs = ctx.Factory.RadioGroup(new[] { "SLOT 1: POINT", "SLOT 2: PARTNER" }, 0, GuiRadioStyle.TabButton, GuiDisplay.Row, (_, idx, _) => _p1PickSlot = idx)
+            .Height(GuiLength.Vh(3.8f));
+        _p1SlotTabs.Style.AccentColor = new Vector3(0.30f, 0.72f, 1.0f);
+        _p1SlotTabs.Style.FontSize = GuiLength.Vh(1.65f);
+
+        var p1RosterStack = ctx.Factory.Stack().Height(GuiLength.Pct(46f));
+        _p1Roster = new PaginatedRosterWidget(ctx, services, 4, 2) { AccentColor = new Vector3(0.30f, 0.72f, 1.0f) };
+        _p1Roster.Size(GuiLength.Fill(), GuiLength.Fill());
+        _p1LockOverlay = BuildLockOverlay(ctx);
+        p1RosterStack.AddRange(_p1Roster, _p1LockOverlay);
+
+        _p1Desc = ctx.Factory.ScrollText("PLAYER 1 FIGHTER", "Select a fighter on the left roster.")
+            .Height(GuiLength.Fill())
+            .Accent(0.30f, 0.72f, 1.0f);
+        _p1Desc.Style.FontSize = GuiLength.Vh(1.9f);
+        p1Col.AddRange(_p1Header, _p1SlotTabs, p1RosterStack, _p1Desc);
+
+        // Player 2 column
+        var p2Col = ctx.Factory.Column().Width(GuiLength.Fill()).Gap(6f);
+        _p2Header = ctx.Factory.Label("P2: None").TextColor(Color.MAROON).FontSize(GuiLength.Vh(2.7f)).Height(GuiLength.Vh(3.5f));
+        _p2SlotTabs = ctx.Factory.RadioGroup(new[] { "SLOT 1: POINT", "SLOT 2: PARTNER" }, 0, GuiRadioStyle.TabButton, GuiDisplay.Row, (_, idx, _) => _p2PickSlot = idx)
+            .Height(GuiLength.Vh(3.8f));
+        _p2SlotTabs.Style.AccentColor = new Vector3(1.0f, 0.35f, 0.35f);
+        _p2SlotTabs.Style.FontSize = GuiLength.Vh(1.65f);
+
+        var p2RosterStack = ctx.Factory.Stack().Height(GuiLength.Pct(46f));
+        _p2Roster = new PaginatedRosterWidget(ctx, services, 4, 2) { AccentColor = new Vector3(1.0f, 0.35f, 0.35f) };
+        _p2Roster.Size(GuiLength.Fill(), GuiLength.Fill());
+        _p2LockOverlay = BuildLockOverlay(ctx);
+        p2RosterStack.AddRange(_p2Roster, _p2LockOverlay);
+
+        _p2Desc = ctx.Factory.ScrollText("PLAYER 2 FIGHTER", "Select a fighter on the right roster.")
+            .Height(GuiLength.Fill())
+            .Accent(1.0f, 0.35f, 0.35f);
+        _p2Desc.Style.FontSize = GuiLength.Vh(1.9f);
+        p2Col.AddRange(_p2Header, _p2SlotTabs, p2RosterStack, _p2Desc);
+
+        columns.AddRange(p1Col, p2Col);
+
+        _statusLabel = ctx.Factory.Label("")
+            .TextAlign(GuiTextAlign.Center)
+            .FontSize(GuiLength.Vh(2.4f))
+            .Height(GuiLength.Vh(3.6f));
+
+        var footer = ctx.Factory.Row()
+            .Height(GuiLength.Vh(8f))
+            .Justify(GuiJustify.SpaceBetween)
+            .Align(GuiAlign.Center);
+
+        var backBtn = ctx.Factory.Button("BACK TO LOBBY", _ =>
         {
-            FontSizePct = 0.014f,
-            AccentColor = new Vector3(0.30f, 0.72f, 1.0f)
-        };
-        _p1PartnerTab = new Button(0.255f, 0.104f, 0.215f, 0.032f, "SLOT 2: PARTNER", _ => _p1PickSlot = 1)
-        {
-            FontSizePct = 0.014f,
-            AccentColor = new Vector3(0.25f, 0.88f, 0.78f)
-        };
-        _p2PointTab = new Button(0.53f, 0.104f, 0.215f, 0.032f, "SLOT 1: POINT", _ => _p2PickSlot = 0)
-        {
-            FontSizePct = 0.014f,
-            AccentColor = new Vector3(1.0f, 0.35f, 0.35f)
-        };
-        _p2PartnerTab = new Button(0.755f, 0.104f, 0.215f, 0.032f, "SLOT 2: PARTNER", _ => _p2PickSlot = 1)
-        {
-            FontSizePct = 0.014f,
-            AccentColor = new Vector3(0.75f, 0.45f, 1.0f)
-        };
+            _p1PickSlot = 0;
+            _p2PickSlot = 0;
+            if (LobbyManager.IsInMatchLobby) LobbyManager.LeaveLobby();
+            GameState.SetState(State.MainMenu);
+        }).Size(GuiLength.Vw(18f), GuiLength.Vh(6.2f)).Accent(0.60f, 0.65f, 0.80f);
 
-        _p1Roster = new PaginatedRosterWidget(_services, 0.03f, 0.14f, 0.44f, 0.34f, columns: 4, rows: 2)
-        {
-            AccentColor = new Vector3(0.30f, 0.72f, 1.0f)
-        };
-        _p2Roster = new PaginatedRosterWidget(_services, 0.53f, 0.14f, 0.44f, 0.34f, columns: 4, rows: 2)
-        {
-            AccentColor = new Vector3(1.0f, 0.35f, 0.35f)
-        };
+        _startBtn = ctx.Factory.Button("START MATCH", OnStartOrReady)
+            .Size(GuiLength.Vw(24f), GuiLength.Fill())
+            .Accent(0.25f, 0.90f, 0.48f);
 
-        _p1DescPanel = new Button(0.03f, 0.50f, 0.44f, 0.24f, "Select a fighter on the left roster.")
-            .WithTitle("PLAYER 1 FIGHTER")
-            .WithFontSize(0.017f)
-            .WithAccent(0.30f, 0.72f, 1.0f)
-            .WithScrolling();
+        var spacer = ctx.Factory.Column().Size(GuiLength.Vw(18f), GuiLength.Px(1f));
+        footer.AddRange(backBtn, _startBtn, spacer);
 
-        _p2DescPanel = new Button(0.53f, 0.50f, 0.44f, 0.24f, "Select a fighter on the right roster.")
-            .WithTitle("PLAYER 2 FIGHTER")
-            .WithFontSize(0.017f)
-            .WithAccent(1.0f, 0.35f, 0.35f)
-            .WithScrolling();
+        AddRange(columns, _statusLabel, footer);
+    }
 
-        _buttons.Add(
-            Button.Create("START MATCH")
-                .WithSize(0.24f, 0.08f)
-                .At(0.50f, 0.84f)
-                .WithAccent(0.25f, 0.90f, 0.48f)
-                .Action(ctx =>
-                {
-                    bool is2v2 = Is2v2Mode;
-                    if (LobbyManager.IsInMatchLobby)
-                    {
-                        Player? localPlayer = LobbyManager.LocalSlot == 0 ? ctx.Data.Player1 : ctx.Data.Player2;
-                        Character? localChar = localPlayer?.PrimaryCharacter;
-                        Character? localPartner = localPlayer?.PartnerCharacter;
-                        if (localChar == null || (is2v2 && localPartner == null)) return;
+    private static GuiContainer BuildLockOverlay(GuiContext ctx)
+    {
+        var overlay = ctx.Factory.Panel()
+            .Size(GuiLength.Fill(), GuiLength.Fill())
+            .ShaderPanel(false)
+            .Bg(new Color(10, 12, 20, 175))
+            .Border(new Color(165, 175, 205, 185), 1.5f)
+            .Justify(GuiJustify.Center)
+            .Align(GuiAlign.Center)
+            .Visible(false);
 
-                        LobbyManager.SetLocalSelection(
-                            localChar.CharacterId,
-                            localChar.ScriptHash,
-                            localChar.BaseScriptHash,
-                            ready: true,
-                            workshopId: localChar.WorkshopId,
-                            partnerCharId: is2v2 ? localPartner!.CharacterId : "",
-                            partnerScriptHash: is2v2 ? localPartner!.ScriptHash : "",
-                            partnerBaseScriptHash: is2v2 ? localPartner!.BaseScriptHash : "",
-                            partnerWorkshopId: is2v2 ? localPartner!.WorkshopId : 0UL);
-
-                        if (LobbyManager.HandshakeState == ModHandshakeState.Verified &&
-                            LobbyManager.PeerReady &&
-                            LobbyManager.IsHost)
-                        {
-                            LobbyManager.TryRequestMatchStart();
-                        }
-                        return;
-                    }
-
-                    bool p1Ready = ctx.Data.Player1?.PrimaryCharacter != null && (!is2v2 || ctx.Data.Player1?.PartnerCharacter != null);
-                    bool p2Ready = ctx.Data.Player2?.PrimaryCharacter != null && (!is2v2 || ctx.Data.Player2?.PartnerCharacter != null);
-                    if (p1Ready && p2Ready)
-                    {
-                        _p1PickSlot = 0;
-                        _p2PickSlot = 0;
-                        _services.SceneManager.LoadMatchScene();
-                        _services.Match.ResetMatch(ctx.Data.Player1!, ctx.Data.Player2!, _services.Projectiles);
-                        _services.PruneUnusedCharacterSpriteSheets();
-                        GameState.SetState(State.Playing);
-                    }
-                })
-        );
-
-        _buttons.Add(
-            Button.Create("BACK TO LOBBY")
-                .WithSize(0.18f, 0.06f)
-                .At(0.14f, 0.84f)
-                .WithAccent(0.60f, 0.65f, 0.80f)
-                .Action(_ =>
-                {
-                    _p1PickSlot = 0;
-                    _p2PickSlot = 0;
-                    if (LobbyManager.IsInMatchLobby)
-                        LobbyManager.LeaveLobby();
-                    GameState.SetState(State.MainMenu);
-                })
-        );
+        var badge = ctx.Factory.Panel()
+            .Size(GuiLength.Auto, GuiLength.Px(42f))
+            .Padding(8f, 18f)
+            .ShaderPanel(false)
+            .Bg(new Color(18, 22, 34, 235))
+            .Border(new Color(255, 195, 80, 220), 1.5f)
+            .Justify(GuiJustify.Center)
+            .Align(GuiAlign.Center);
+        badge.AddChild(ctx.Factory.Label("OPPONENT ROSTER (LOCKED)")
+            .TextColor(new Color(255, 210, 110, 255))
+            .TextAlign(GuiTextAlign.Center)
+            .FontSize(GuiLength.Vh(2.0f)));
+        overlay.AddChild(badge);
+        return overlay;
     }
 
     private void RefreshRosters()
     {
-        string[] fighters = _services.FilteredFighters.Length > 0
-                         ? _services.FilteredFighters
-                         : _services.AvailableFighters;
-
+        string[] fighters = _services.FilteredFighters.Length > 0 ? _services.FilteredFighters : _services.AvailableFighters;
         bool isOnline = LobbyManager.IsInMatchLobby;
+
         if (!isOnline || LobbyManager.LocalSlot == 0)
-            _p1Roster?.SetFighters(fighters, (id, ctx) => AssignFighter(ctx, slot: 0, id));
+            _p1Roster.SetFighters(fighters, (id, s) => AssignFighter(s, 0, id));
         else
-            _p1Roster?.SetFighters(fighters, (_, _) => { });
+            _p1Roster.SetFighters(fighters, (_, _) => { });
 
         if (!isOnline || LobbyManager.LocalSlot == 1)
-            _p2Roster?.SetFighters(fighters, (id, ctx) => AssignFighter(ctx, slot: 1, id));
+            _p2Roster.SetFighters(fighters, (id, s) => AssignFighter(s, 1, id));
         else
-            _p2Roster?.SetFighters(fighters, (_, _) => { });
+            _p2Roster.SetFighters(fighters, (_, _) => { });
 
         _knownCatalogVersion = _services.ModManager.CatalogVersion;
         _knownIsOnline = isOnline;
         _knownLocalSlot = LobbyManager.LocalSlot;
     }
 
-    private void AssignFighter(ButtonContext ctx, int slot, string fighterId)
+    private void AssignFighter(GameGuiSession session, int slot, string fighterId)
     {
-        if (LobbyManager.IsInMatchLobby && slot != LobbyManager.LocalSlot)
-            return;
+        if (LobbyManager.IsInMatchLobby && slot != LobbyManager.LocalSlot) return;
 
-        Player? target = slot == 0 ? ctx.Data.Player1 : ctx.Data.Player2;
+        Player? target = slot == 0 ? session.Data.Player1 : session.Data.Player2;
         if (target == null) return;
 
-        bool is2v2 = Is2v2Mode;
-        if (is2v2)
+        if (Is2v2Mode)
         {
             int pickSlot = slot == 0 ? _p1PickSlot : _p2PickSlot;
             if (pickSlot == 0)
             {
-                Character primary = ctx.Data.LuaEngine.CreateCharacter(fighterId, slot: slot);
+                Character primary = session.Data.LuaEngine.CreateCharacter(fighterId, slot: slot);
                 Character? existingPartner = target.PartnerCharacter;
                 target.SetTeam(primary, existingPartner);
                 if (existingPartner == null)
                 {
-                    if (slot == 0) _p1PickSlot = 1;
-                    else _p2PickSlot = 1;
+                    if (slot == 0) { _p1PickSlot = 1; _p1SlotTabs.Select(1, null, false); }
+                    else { _p2PickSlot = 1; _p2SlotTabs.Select(1, null, false); }
                 }
             }
             else
             {
-                Character partner = ctx.Data.LuaEngine.CreateCharacter(fighterId, slot: slot + 2);
+                Character partner = session.Data.LuaEngine.CreateCharacter(fighterId, slot: slot + 2);
                 target.SetPartnerCharacter(partner);
             }
 
             if (LobbyManager.IsInMatchLobby && target.PrimaryCharacter != null)
             {
                 Character pChar = target.PrimaryCharacter;
-                Character? partChar = target.PartnerCharacter;
-                LobbyManager.SetLocalSelection(
-                    pChar.CharacterId,
-                    pChar.ScriptHash,
-                    pChar.BaseScriptHash,
-                    ready: false,
-                    workshopId: pChar.WorkshopId,
-                    partnerCharId: partChar?.CharacterId ?? "",
-                    partnerScriptHash: partChar?.ScriptHash ?? "",
-                    partnerBaseScriptHash: partChar?.BaseScriptHash ?? "",
-                    partnerWorkshopId: partChar?.WorkshopId ?? 0UL);
+                Character? part = target.PartnerCharacter;
+                LobbyManager.SetLocalSelection(pChar.CharacterId, pChar.ScriptHash, pChar.BaseScriptHash, false, pChar.WorkshopId,
+                    part?.CharacterId ?? "", part?.ScriptHash ?? "", part?.BaseScriptHash ?? "", part?.WorkshopId ?? 0UL);
             }
             return;
         }
 
-        Character character = ctx.Data.LuaEngine.CreateCharacter(fighterId, slot: slot);
-        target.ChangeCharacter(character);
+        Character ch = session.Data.LuaEngine.CreateCharacter(fighterId, slot: slot);
+        target.ChangeCharacter(ch);
+        if (LobbyManager.IsInMatchLobby)
+            LobbyManager.SetLocalSelection(ch.CharacterId, ch.ScriptHash, ch.BaseScriptHash, false, ch.WorkshopId);
+    }
+
+    private void OnStartOrReady(GuiContext ctx)
+    {
+        if (!ctx.TryGetService(out GameGuiSession session)) return;
+        bool is2v2 = Is2v2Mode;
 
         if (LobbyManager.IsInMatchLobby)
         {
-            LobbyManager.SetLocalSelection(
-                character.CharacterId,
-                character.ScriptHash,
-                character.BaseScriptHash,
-                ready: false,
-                workshopId: character.WorkshopId);
-        }
-    }
+            Player? local = LobbyManager.LocalSlot == 0 ? session.Data.Player1 : session.Data.Player2;
+            Character? c = local?.PrimaryCharacter;
+            Character? p = local?.PartnerCharacter;
+            if (c == null || (is2v2 && p == null)) return;
 
-    private void SyncDescriptionPanels(GameData data)
-    {
-        bool is2v2 = Is2v2Mode;
-        Character? c1 = data.Player1?.PrimaryCharacter;
-        Character? c1Partner = data.Player1?.PartnerCharacter;
-        if (_p1DescPanel != null)
-        {
-            string key = $"{c1?.Name ?? ""}|{c1?.ScriptHash ?? ""}|{c1Partner?.Name ?? ""}|{c1Partner?.ScriptHash ?? ""}|{_p1PickSlot}";
-            if (!string.Equals(_knownP1Key, key, StringComparison.Ordinal))
-            {
-                _knownP1Key = key;
-                if (is2v2)
-                {
-                    Character? focused = (_p1PickSlot == 1 ? c1Partner : c1) ?? c1 ?? c1Partner;
-                    _p1DescPanel.Title = $"P1: {c1?.Name.ToUpperInvariant() ?? "?"} + {c1Partner?.Name.ToUpperInvariant() ?? "?"}";
-                    _p1DescPanel.Text = focused?.Description ?? "Pick Slot 1 (Point) and Slot 2 (Partner).";
-                }
-                else
-                {
-                    _p1DescPanel.Title = c1 != null ? $"P1: {c1.Name.ToUpperInvariant()}" : "PLAYER 1 FIGHTER";
-                    _p1DescPanel.Text = c1?.Description ?? "Select a fighter on the left roster.";
-                }
-            }
-            Character? sel1 = is2v2 ? (_p1PickSlot == 1 ? c1Partner : c1) : c1;
-            if (sel1 == null && _p1Roster?.SelectedFighterId != null)
-            {
-                _p1Roster.SetSelectedFighter(null);
-            }
-            else if (sel1 != null)
-            {
-                _p1Roster?.SetSelectedFighter(sel1.CharacterId);
-            }
+            LobbyManager.SetLocalSelection(c.CharacterId, c.ScriptHash, c.BaseScriptHash, true, c.WorkshopId,
+                is2v2 ? p!.CharacterId : "", is2v2 ? p!.ScriptHash : "", is2v2 ? p!.BaseScriptHash : "", is2v2 ? p!.WorkshopId : 0UL);
+
+            if (LobbyManager.HandshakeState == ModHandshakeState.Verified && LobbyManager.PeerReady && LobbyManager.IsHost)
+                LobbyManager.TryRequestMatchStart();
+            return;
         }
 
-        Character? c2 = data.Player2?.PrimaryCharacter;
-        Character? c2Partner = data.Player2?.PartnerCharacter;
-        if (_p2DescPanel != null)
-        {
-            string key = $"{c2?.Name ?? ""}|{c2?.ScriptHash ?? ""}|{c2Partner?.Name ?? ""}|{c2Partner?.ScriptHash ?? ""}|{_p2PickSlot}";
-            if (!string.Equals(_knownP2Key, key, StringComparison.Ordinal))
-            {
-                _knownP2Key = key;
-                if (is2v2)
-                {
-                    Character? focused = (_p2PickSlot == 1 ? c2Partner : c2) ?? c2 ?? c2Partner;
-                    _p2DescPanel.Title = $"P2: {c2?.Name.ToUpperInvariant() ?? "?"} + {c2Partner?.Name.ToUpperInvariant() ?? "?"}";
-                    _p2DescPanel.Text = focused?.Description ?? "Pick Slot 1 (Point) and Slot 2 (Partner).";
-                }
-                else
-                {
-                    _p2DescPanel.Title = c2 != null ? $"P2: {c2.Name.ToUpperInvariant()}" : "PLAYER 2 FIGHTER";
-                    _p2DescPanel.Text = c2?.Description ?? "Select a fighter on the right roster.";
-                }
-            }
-            Character? sel2 = is2v2 ? (_p2PickSlot == 1 ? c2Partner : c2) : c2;
-            if (sel2 == null && _p2Roster?.SelectedFighterId != null)
-            {
-                _p2Roster.SetSelectedFighter(null);
-            }
-            else if (sel2 != null)
-            {
-                _p2Roster?.SetSelectedFighter(sel2.CharacterId);
-            }
-        }
-    }
-
-    public void NormalizePickSlotsForMode()
-    {
-        if (!Is2v2Mode)
+        bool p1Ready = session.Data.Player1?.PrimaryCharacter != null && (!is2v2 || session.Data.Player1?.PartnerCharacter != null);
+        bool p2Ready = session.Data.Player2?.PrimaryCharacter != null && (!is2v2 || session.Data.Player2?.PartnerCharacter != null);
+        if (p1Ready && p2Ready)
         {
             _p1PickSlot = 0;
             _p2PickSlot = 0;
+            _services.SceneManager.LoadMatchScene();
+            _services.Match.ResetMatch(session.Data.Player1!, session.Data.Player2!, _services.Projectiles);
+            _services.PruneUnusedCharacterSpriteSheets();
+            GameState.SetState(State.Playing);
         }
     }
 
-    public void Update(ButtonContext context)
+    public override void OnUpdate(GuiContext ctx)
     {
-        if (_knownCatalogVersion != _services.ModManager.CatalogVersion ||
-            _knownIsOnline != LobbyManager.IsInMatchLobby ||
-            _knownLocalSlot != LobbyManager.LocalSlot)
-        {
+        if (!ctx.TryGetService(out GameGuiSession session))
+            return;
+
+        bool isOnline = LobbyManager.IsInMatchLobby;
+        if (_knownCatalogVersion != _services.ModManager.CatalogVersion || _knownIsOnline != isOnline || _knownLocalSlot != LobbyManager.LocalSlot)
             RefreshRosters();
-        }
 
-        NormalizePickSlotsForMode();
         bool is2v2 = Is2v2Mode;
-        if (is2v2)
-        {
-            if (_p1PointTab != null)
-            {
-                _p1PointTab.IsSelected = _p1PickSlot == 0;
-                _p1PointTab.Text = $"1: {context.Data.Player1?.PrimaryCharacter?.Name.ToUpperInvariant() ?? "POINT"}";
-            }
-            if (_p1PartnerTab != null)
-            {
-                _p1PartnerTab.IsSelected = _p1PickSlot == 1;
-                _p1PartnerTab.Text = $"2: {context.Data.Player1?.PartnerCharacter?.Name.ToUpperInvariant() ?? "PARTNER"}";
-            }
-            if (_p2PointTab != null)
-            {
-                _p2PointTab.IsSelected = _p2PickSlot == 0;
-                _p2PointTab.Text = $"1: {context.Data.Player2?.PrimaryCharacter?.Name.ToUpperInvariant() ?? "POINT"}";
-            }
-            if (_p2PartnerTab != null)
-            {
-                _p2PartnerTab.IsSelected = _p2PickSlot == 1;
-                _p2PartnerTab.Text = $"2: {context.Data.Player2?.PartnerCharacter?.Name.ToUpperInvariant() ?? "PARTNER"}";
-            }
-        }
+        if (!is2v2) { _p1PickSlot = 0; _p2PickSlot = 0; }
+        _p1SlotTabs.IsVisible = is2v2;
+        _p2SlotTabs.IsVisible = is2v2;
 
-        if (LobbyManager.IsInMatchLobby)
-        {
-            if (LobbyManager.LocalSlot == 0)
-            {
-                if (is2v2)
-                {
-                    _p1PointTab?.Update(context);
-                    _p1PartnerTab?.Update(context);
-                }
-                _p1Roster?.Update(context);
-            }
-            else
-            {
-                if (is2v2)
-                {
-                    _p2PointTab?.Update(context);
-                    _p2PartnerTab?.Update(context);
-                }
-                _p2Roster?.Update(context);
-            }
+        _p1Roster.IsEnabled = !isOnline || LobbyManager.LocalSlot == 0;
+        _p2Roster.IsEnabled = !isOnline || LobbyManager.LocalSlot == 1;
+        _p1LockOverlay.IsVisible = isOnline && LobbyManager.LocalSlot != 0;
+        _p2LockOverlay.IsVisible = isOnline && LobbyManager.LocalSlot != 1;
+        _p1SlotTabs.IsEnabled = _p1Roster.IsEnabled;
+        _p2SlotTabs.IsEnabled = _p2Roster.IsEnabled;
 
-            // Auto-launch once host & guest are both ready and mod hash is verified
-            if (LobbyManager.IsHost &&
-                LobbyManager.LocalReady &&
-                LobbyManager.PeerReady &&
-                LobbyManager.HandshakeState == ModHandshakeState.Verified)
-            {
-                LobbyManager.TryRequestMatchStart();
-            }
-        }
-        else
-        {
-            if (is2v2)
-            {
-                _p1PointTab?.Update(context);
-                _p1PartnerTab?.Update(context);
-                _p2PointTab?.Update(context);
-                _p2PartnerTab?.Update(context);
-            }
-            _p1Roster?.Update(context);
-            _p2Roster?.Update(context);
-        }
+        SyncPlayerDisplay(session.Data, isOnline, is2v2);
 
-        _p1DescPanel?.Update(context);
-        _p2DescPanel?.Update(context);
-        SyncDescriptionPanels(context.Data);
+        if (isOnline && LobbyManager.IsHost && LobbyManager.LocalReady && LobbyManager.PeerReady && LobbyManager.HandshakeState == ModHandshakeState.Verified)
+            LobbyManager.TryRequestMatchStart();
 
-        if (_buttons.Count > 0 && LobbyManager.IsInMatchLobby)
-        {
-            _buttons[0].Text = LobbyManager.LocalReady ? "READY (WAITING...)" : "LOCK IN / READY";
-        }
-        else if (_buttons.Count > 0)
-        {
-            _buttons[0].Text = "START MATCH";
-        }
-
-        for (int i = 0; i < _buttons.Count; i++)
-        {
-            _buttons[i].Update(context);
-        }
+        _startBtn.Text = isOnline ? (LobbyManager.LocalReady ? "READY (WAITING...)" : "LOCK IN / READY") : "START MATCH";
+        base.OnUpdate(ctx);
     }
 
-    public void Draw(GameData data)
+    private void SyncPlayerDisplay(GameData data, bool isOnline, bool is2v2)
     {
-        int sw = Raylib.GetScreenWidth();
-        int sh = Raylib.GetScreenHeight();
-        bool is2v2 = Is2v2Mode;
-        int headerSize = Math.Max(16, (int)(sh * 0.04f));
-        int infoSize = Math.Max(14, (int)(sh * (is2v2 ? 0.025f : 0.03f)));
-
-        string p1Name;
-        string p2Name;
-
-        if (LobbyManager.IsInMatchLobby)
-        {
-            string localPersona = _services.SteamWrapper.SteamManager.LocalPersonaName;
-            if (is2v2)
-            {
-                p1Name = LobbyManager.LocalSlot == 0
-                    ? $"{localPersona}: {data.Player1?.PrimaryCharacter?.Name ?? "?"} + {data.Player1?.PartnerCharacter?.Name ?? "?"}"
-                    : $"{LobbyManager.PeerPersonaName}: {FormatPeerPair(LobbyManager.PeerCharId, LobbyManager.PeerPartnerCharId)}";
-
-                p2Name = LobbyManager.LocalSlot == 1
-                    ? $"{localPersona}: {data.Player2?.PrimaryCharacter?.Name ?? "?"} + {data.Player2?.PartnerCharacter?.Name ?? "?"}"
-                    : $"{LobbyManager.PeerPersonaName}: {FormatPeerPair(LobbyManager.PeerCharId, LobbyManager.PeerPartnerCharId)}";
-            }
-            else
-            {
-                p1Name = LobbyManager.LocalSlot == 0
-                    ? $"{localPersona}: {data.Player1?.CurrentCharacter?.Name ?? "Selecting"}"
-                    : $"{LobbyManager.PeerPersonaName}: {(!string.IsNullOrEmpty(LobbyManager.PeerCharId) ? LobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
-
-                p2Name = LobbyManager.LocalSlot == 1
-                    ? $"{localPersona}: {data.Player2?.CurrentCharacter?.Name ?? "Selecting"}"
-                    : $"{LobbyManager.PeerPersonaName}: {(!string.IsNullOrEmpty(LobbyManager.PeerCharId) ? LobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
-            }
-        }
-        else if (is2v2)
-        {
-            p1Name = $"{data.Player1?.PrimaryCharacter?.Name ?? "None"} + {data.Player1?.PartnerCharacter?.Name ?? "None"}";
-            p2Name = $"{data.Player2?.PrimaryCharacter?.Name ?? "None"} + {data.Player2?.PartnerCharacter?.Name ?? "None"}";
-        }
-        else
-        {
-            p1Name = data.Player1?.CurrentCharacter?.Name ?? "None";
-            p2Name = data.Player2?.CurrentCharacter?.Name ?? "None";
-        }
-
-        Raylib.DrawText(LobbyManager.IsInMatchLobby ? $"P1 - {p1Name}" : $"P1: {p1Name}", (int)(sw * 0.03f), (int)(sh * 0.068f), infoSize, Color.DARKBLUE);
-        Raylib.DrawText(LobbyManager.IsInMatchLobby ? $"P2 - {p2Name}" : $"P2: {p2Name}", (int)(sw * 0.53f), (int)(sh * 0.068f), infoSize, Color.MAROON);
-
         if (is2v2)
         {
-            _p1PointTab?.Draw();
-            _p1PartnerTab?.Draw();
-            _p2PointTab?.Draw();
-            _p2PartnerTab?.Draw();
+            _p1SlotTabs.Buttons[0].Option.Label = $"1: {data.Player1?.PrimaryCharacter?.Name.ToUpperInvariant() ?? "POINT"}";
+            _p1SlotTabs.Buttons[1].Option.Label = $"2: {data.Player1?.PartnerCharacter?.Name.ToUpperInvariant() ?? "PARTNER"}";
+            _p2SlotTabs.Buttons[0].Option.Label = $"1: {data.Player2?.PrimaryCharacter?.Name.ToUpperInvariant() ?? "POINT"}";
+            _p2SlotTabs.Buttons[1].Option.Label = $"2: {data.Player2?.PartnerCharacter?.Name.ToUpperInvariant() ?? "PARTNER"}";
+            _p1SlotTabs.Select(_p1PickSlot, null, false);
+            _p2SlotTabs.Select(_p2PickSlot, null, false);
         }
 
-        _p1Roster?.Draw();
-        _p2Roster?.Draw();
+        string p1Name = FormatSlotHeader(data.Player1, 0, isOnline, is2v2);
+        string p2Name = FormatSlotHeader(data.Player2, 1, isOnline, is2v2);
+        _p1Header.Text = isOnline ? $"P1 - {p1Name}" : $"P1: {p1Name}";
+        _p2Header.Text = isOnline ? $"P2 - {p2Name}" : $"P2: {p2Name}";
 
-        if (LobbyManager.IsInMatchLobby)
+        SyncDescPanel(data.Player1, _p1Desc, _p1Roster, _p1PickSlot, ref _knownP1Key, is2v2, "PLAYER 1 FIGHTER", "P1", "left");
+        SyncDescPanel(data.Player2, _p2Desc, _p2Roster, _p2PickSlot, ref _knownP2Key, is2v2, "PLAYER 2 FIGHTER", "P2", "right");
+
+        if (isOnline)
         {
-            float oppXPct = LobbyManager.LocalSlot == 0 ? 0.53f : 0.03f;
-            float lockYPct = is2v2 ? 0.104f : 0.14f;
-            float lockHPct = 0.48f - lockYPct;
-            Rectangle oppLockRect = UIRenderer.GetPctRect(oppXPct, lockYPct, 0.44f, lockHPct);
-            Raylib.DrawRectangleRec(oppLockRect, new Color(10, 12, 20, 165));
-            Raylib.DrawRectangleLinesEx(oppLockRect, 1.5f, new Color(165, 175, 205, 185));
-
-            string lockText = "OPPONENT ROSTER (LOCKED)";
-            int lockFont = Math.Max(12, (int)(sh * 0.020f));
-            int lockTw = Raylib.MeasureText(lockText, lockFont);
-            float badgeW = lockTw + 28f;
-            float badgeH = lockFont + 14f;
-            Rectangle badgeRect = new Rectangle(
-                oppLockRect.x + (oppLockRect.width - badgeW) * 0.5f,
-                oppLockRect.y + (oppLockRect.height - badgeH) * 0.5f,
-                badgeW,
-                badgeH);
-            Raylib.DrawRectangleRec(badgeRect, new Color(18, 22, 34, 230));
-            Raylib.DrawRectangleLinesEx(badgeRect, 1.5f, new Color(255, 195, 80, 220));
-            UIRenderer.DrawTextShadowed(lockText, badgeRect.x + 14f, badgeRect.y + 7f, lockFont, new Color(255, 210, 110, 255), shadowOffset: 1f);
-        }
-
-        _p1DescPanel?.Draw();
-        _p2DescPanel?.Draw();
-
-        bool p1Ready = data.Player1?.PrimaryCharacter != null && (!is2v2 || data.Player1?.PartnerCharacter != null);
-        bool p2Ready = data.Player2?.PrimaryCharacter != null && (!is2v2 || data.Player2?.PartnerCharacter != null);
-
-        if (LobbyManager.IsInMatchLobby)
-        {
-            Color badgeCol = LobbyManager.HandshakeState switch
+            Color col = LobbyManager.HandshakeState switch
             {
                 ModHandshakeState.Verified        => Color.DARKGREEN,
                 ModHandshakeState.MismatchBlocked => Color.RED,
                 ModHandshakeState.SyncingMod      => Color.ORANGE,
                 _                                 => Color.DARKBLUE
             };
-
-            string handshakeLabel = LobbyManager.HandshakeState.ToString().ToUpperInvariant();
-            ulong syncWsId = LobbyManager.ActiveSyncWorkshopId;
-            if (LobbyManager.HandshakeState == ModHandshakeState.SyncingMod && syncWsId != 0UL)
+            string hs = LobbyManager.HandshakeState.ToString().ToUpperInvariant();
+            if (LobbyManager.HandshakeState == ModHandshakeState.SyncingMod && LobbyManager.ActiveSyncWorkshopId != 0UL)
             {
-                int pct = (int)Math.Round(_services.SteamWrapper.SteamWorkshopManager.GetDownloadProgress(syncWsId) * 100f);
-                handshakeLabel = $"SYNCING WORKSHOP MOD ({pct}%)";
+                int pct = (int)Math.Round(_services.SteamWrapper.SteamWorkshopManager.GetDownloadProgress(LobbyManager.ActiveSyncWorkshopId) * 100f);
+                hs = $"SYNCING WORKSHOP MOD ({pct}%)";
             }
-
-            string statusMsg = $"STEAM HANDSHAKE: {handshakeLabel}  |  {LobbyManager.StatusText}";
-            int fontPx = Math.Max(13, (int)(sh * 0.022f));
-            int swText = Raylib.MeasureText(statusMsg, fontPx);
-            Raylib.DrawText(statusMsg, (sw - swText) / 2, (int)(sh * 0.758f), fontPx, badgeCol);
-        }
-        else if (p1Ready && p2Ready)
-        {
-            string readyMsg = is2v2 ? "2v2 TEAMS READY!" : "FIGHTERS READY!";
-            int w = Raylib.MeasureText(readyMsg, headerSize);
-            Raylib.DrawText(readyMsg, (sw - w) / 2, (int)(sh * 0.755f), headerSize, Color.DARKGREEN);
+            _statusLabel.Text = $"STEAM HANDSHAKE: {hs}  |  {LobbyManager.StatusText}";
+            _statusLabel.Style.TextColor = col;
+            return;
         }
 
-        for (int i = 0; i < _buttons.Count; i++)
-        {
-            _buttons[i].Draw();
-        }
+        bool ready = data.Player1?.PrimaryCharacter != null && data.Player2?.PrimaryCharacter != null &&
+                     (!is2v2 || (data.Player1?.PartnerCharacter != null && data.Player2?.PartnerCharacter != null));
+        _statusLabel.Text = ready ? (is2v2 ? "2v2 TEAMS READY!" : "FIGHTERS READY!") : "";
+        _statusLabel.Style.TextColor = Color.DARKGREEN;
     }
 
-    private static string FormatPeerPair(string primaryId, string partnerId)
+    private string FormatSlotHeader(Player? player, int slot, bool isOnline, bool is2v2)
     {
-        string a = string.IsNullOrEmpty(primaryId) ? "Selecting" : primaryId.ToUpperInvariant();
-        string b = string.IsNullOrEmpty(partnerId) ? "Partner" : partnerId.ToUpperInvariant();
-        return $"{a} + {b}";
+        if (isOnline)
+        {
+            bool isLocal = LobbyManager.LocalSlot == slot;
+            string who = isLocal ? _services.SteamWrapper.SteamManager.LocalPersonaName : LobbyManager.PeerPersonaName;
+            if (is2v2)
+                return isLocal
+                    ? $"{who}: {player?.PrimaryCharacter?.Name ?? "?"} + {player?.PartnerCharacter?.Name ?? "?"}"
+                    : $"{who}: {FormatPeerPair(LobbyManager.PeerCharId, LobbyManager.PeerPartnerCharId)}";
+
+            return isLocal
+                ? $"{who}: {player?.CurrentCharacter?.Name ?? "Selecting"}"
+                : $"{who}: {(!string.IsNullOrEmpty(LobbyManager.PeerCharId) ? LobbyManager.PeerCharId.ToUpperInvariant() : "Selecting")}";
+        }
+
+        return is2v2
+            ? $"{player?.PrimaryCharacter?.Name ?? "None"} + {player?.PartnerCharacter?.Name ?? "None"}"
+            : player?.CurrentCharacter?.Name ?? "None";
     }
 
-    public void Dispose()
+    private static void SyncDescPanel(Player? player, GuiScrollText desc, PaginatedRosterWidget roster, int pickSlot, ref string cacheKey, bool is2v2, string fallbackTitle, string pfx, string side)
     {
-        _p1PointTab?.Dispose();
-        _p1PointTab = null;
-
-        _p1PartnerTab?.Dispose();
-        _p1PartnerTab = null;
-
-        _p2PointTab?.Dispose();
-        _p2PointTab = null;
-
-        _p2PartnerTab?.Dispose();
-        _p2PartnerTab = null;
-
-        _p1Roster?.Dispose();
-        _p1Roster = null;
-
-        _p2Roster?.Dispose();
-        _p2Roster = null;
-
-        _p1DescPanel?.Dispose();
-        _p1DescPanel = null;
-
-        _p2DescPanel?.Dispose();
-        _p2DescPanel = null;
+        Character? c = player?.PrimaryCharacter;
+        Character? partner = player?.PartnerCharacter;
+        string key = $"{c?.Name ?? ""}|{c?.ScriptHash ?? ""}|{partner?.Name ?? ""}|{partner?.ScriptHash ?? ""}|{pickSlot}|{is2v2}";
+        if (!string.Equals(cacheKey, key, StringComparison.Ordinal))
+        {
+            cacheKey = key;
+            if (is2v2)
+            {
+                Character? focused = (pickSlot == 1 ? partner : c) ?? c ?? partner;
+                desc.Title = $"{pfx}: {c?.Name.ToUpperInvariant() ?? "?"} + {partner?.Name.ToUpperInvariant() ?? "?"}";
+                desc.Text = focused?.Description ?? "Pick Slot 1 (Point) and Slot 2 (Partner).";
+            }
+            else
+            {
+                desc.Title = c != null ? $"{pfx}: {c.Name.ToUpperInvariant()}" : fallbackTitle;
+                desc.Text = c?.Description ?? $"Select a fighter on the {side} roster.";
+            }
+        }
+        Character? sel = is2v2 ? (pickSlot == 1 ? partner : c) : c;
+        roster.SetSelectedFighter(sel?.CharacterId);
     }
+
+    private static string FormatPeerPair(string primaryId, string partnerId) =>
+        $"{(string.IsNullOrEmpty(primaryId) ? "Selecting" : primaryId.ToUpperInvariant())} + {(string.IsNullOrEmpty(partnerId) ? "Partner" : partnerId.ToUpperInvariant())}";
 }

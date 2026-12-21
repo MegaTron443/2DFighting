@@ -37,6 +37,7 @@ if (HasArg(args, "--run-ga-tests")) return GeneticBalanceTests.RunAll();
 if (HasArg(args, "--run-sound-tests")) return SoundBankTests.RunAll();
 if (HasArg(args, "--run-token-tests")) return TokenIrTests.RunAll();
 if (HasArg(args, "--run-avalonia-tests")) return AvaloniaUiTests.RunAll();
+if (HasArg(args, "--run-gui-tests")) return RaylibGuiTests.RunAll();
 if (HasArg(args, "--run-all-tests"))
 {
     int onlineExit = OnlineMatchTests.RunAll();
@@ -44,7 +45,8 @@ if (HasArg(args, "--run-all-tests"))
     int soundExit = SoundBankTests.RunAll();
     int tokenExit = TokenIrTests.RunAll();
     int avaloniaExit = AvaloniaUiTests.RunAll();
-    return (onlineExit == 0 && gaExit == 0 && soundExit == 0 && tokenExit == 0 && avaloniaExit == 0) ? 0 : 1;
+    int guiExit = RaylibGuiTests.RunAll();
+    return (onlineExit == 0 && gaExit == 0 && soundExit == 0 && tokenExit == 0 && avaloniaExit == 0 && guiExit == 0) ? 0 : 1;
 }
 #else
 if (HasArg(args, "--run-online-tests") ||
@@ -52,6 +54,7 @@ if (HasArg(args, "--run-online-tests") ||
     HasArg(args, "--run-sound-tests") ||
     HasArg(args, "--run-token-tests") ||
     HasArg(args, "--run-avalonia-tests") ||
+    HasArg(args, "--run-gui-tests") ||
     HasArg(args, "--run-all-tests"))
 {
     Console.Error.WriteLine("Test runner is excluded from release builds (compiled with IncludeTestRunner=false).");

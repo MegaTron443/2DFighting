@@ -86,7 +86,7 @@ public class Scene : IDisposable
     {
         for (int i = 0; i < Platforms.Count; i++)
         {
-            Platforms[i].DrawPanel(keepShaderBound: true);
+            Platforms[i].DrawPanel(keepShaderBound: true, shaders: _shaders);
         }
         _shaders?.EndShader();
         for (int i = 0; i < Platforms.Count; i++)

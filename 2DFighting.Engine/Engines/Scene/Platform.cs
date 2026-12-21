@@ -77,7 +77,7 @@ public class Platform : IDisposable
         DrawLandingEdge();
     }
 
-    public void DrawPanel(bool keepShaderBound = false)
+    public void DrawPanel(bool keepShaderBound = false, ShaderManager? shaders = null)
     {
         Rectangle bounds = GetPixelBounds();
         Color accentCol = new Color(
@@ -87,17 +87,39 @@ public class Platform : IDisposable
             (byte)255
         );
 
-        UIRenderer.DrawStyledPanel(
-            bounds,
-            Material,
-            Texture,
-            hover: 0.35f,
-            isSelected: false,
-            AccentColor,
-            new Color(32, 36, 52, 235),
-            accentCol,
-            keepShaderBound
-        );
+        Material.SetVec2("u_Size", bounds.width, bounds.height);
+        Material.SetFloat("u_Hover", 0.35f);
+        Material.SetFloat("u_Selected", 0f);
+        Material.SetColor("u_AccentColor", AccentColor.X, AccentColor.Y, AccentColor.Z);
+
+        bool isBuiltInUi = string.Equals(Material.ShaderId, BuiltInShaders.UiButtonId, StringComparison.OrdinalIgnoreCase);
+        bool shaderStarted = shaders != null && Material.Begin(shaders);
+
+        if (shaderStarted && shaders != null)
+        {
+            Texture2D quadTex = (!isBuiltInUi && Texture is { id: > 0 } customTex) ? customTex : SharedTextures.WhitePixel;
+            Raylib.DrawTexturePro(quadTex, new Rectangle(0, 0, quadTex.width, quadTex.height), bounds, Vector2.Zero, 0f, Color.WHITE);
+
+            bool hasInset = isBuiltInUi && Texture is { id: > 0 };
+            Material.End(shaders, true, keepShaderBound && !hasInset);
+
+            if (hasInset && Texture is { id: > 0 } insetTex)
+            {
+                Rectangle inset = new(bounds.x + 3f, bounds.y + 3f, MathF.Max(2f, bounds.width - 6f), MathF.Max(2f, bounds.height - 6f));
+                Raylib.DrawTexturePro(insetTex, new Rectangle(0, 0, insetTex.width, insetTex.height), inset, Vector2.Zero, 0f, new Color(255, 255, 255, 215));
+            }
+            return;
+        }
+
+        shaders?.EndShader();
+        if (Texture is { id: > 0 } fallbackTex)
+            Raylib.DrawTexturePro(fallbackTex, new Rectangle(0, 0, fallbackTex.width, fallbackTex.height), bounds, Vector2.Zero, 0f, Color.WHITE);
+        else
+            Raylib.DrawRectangleRec(bounds, new Color(32, 36, 52, 235));
+
+        if (shaders != null)
+            Material.End(shaders, false, keepShaderBound: false);
+        Raylib.DrawRectangleLinesEx(bounds, 2f, accentCol);
     }
 
     public void DrawLandingEdge()

@@ -1,58 +1,72 @@
-using System.Collections.Generic;
 using Raylib_cs;
+using RaylibGui;
 
-public class PauseOverlay : IUIScreen
+/// <summary>
+/// Draggable modal pause window layered above the live match HUD.
+/// </summary>
+public sealed class PauseOverlay : GuiScreen
 {
-    private readonly List<Button> _buttons = new();
+    private readonly GuiLabel _hintLabel;
 
-    public void Initialize()
+    public PauseOverlay(GuiContext ctx) : base(GUIEngine.PauseScreenId, zIndex: 100)
     {
-        _buttons.Clear();
-        _buttons.AddRange(new[]
-        {
-            Button.Create("Resume")
-                .WithSize(0.25f, 0.08f)
-                .At(0.5f, 0.38f)
-                .Action(_ => GameState.SetState(State.Playing)),
+        IsModal = true;
+        BlocksInputBehind = true;
+        DrawModalBackdrop = true;
+        ModalBackdropColor = new Color(6, 9, 16, 175);
+        CanFocus = true;
+        BringToFrontOnClick = true;
 
-            Button.Create("Settings")
-                .WithSize(0.25f, 0.08f)
-                .At(0.5f, 0.48f)
-                .Action(_ => GameState.SetState(State.Settings)),
+        AsWindow(GuiLength.Vw(32f), GuiLength.Vh(42f), GuiAnchor.Center);
+        UseShaderFocus = true;
+        Root.Style.Display = GuiDisplay.Column;
+        Root.Style.DrawBackground = true;
+        Root.Style.UseShaderPanel = true;
+        Root.Style.BackgroundColor = ctx.Theme.WindowBg;
+        Root.Style.BorderColor = ctx.Theme.FocusedBorder;
+        Root.Style.AccentColor = ctx.Theme.AccentVec3;
+        Root.Style.BorderThickness = 2f;
+        Root.Style.Overflow = GuiOverflow.Clip;
+        Root.Style.MinWidth = GuiLength.Px(300f);
+        Root.Style.MinHeight = GuiLength.Px(260f);
 
-            Button.Create("Quit to Menu")
-                .WithSize(0.25f, 0.08f)
-                .At(0.5f, 0.58f)
-                .Action(_ => GameState.SetState(State.MainMenu))
-        });
+        var header = ctx.Factory.DraggableHeader("GAME PAUSED", _ => GameState.SetState(State.Playing));
+
+        var body = ctx.Factory.Column()
+            .Height(GuiLength.Fill())
+            .Padding(18f)
+            .Gap(12f)
+            .Justify(GuiJustify.Center)
+            .Align(GuiAlign.Stretch);
+
+        _hintLabel = ctx.Factory.Label("Press = to resume")
+            .TextColor(ctx.Theme.MutedText)
+            .TextAlign(GuiTextAlign.Center)
+            .FontSize(GuiLength.Vh(2.2f))
+            .Height(GuiLength.Vh(3.5f));
+
+        var resumeBtn = ctx.Factory.Button("Resume", _ => GameState.SetState(State.Playing))
+            .Height(GuiLength.Vh(7f))
+            .Accent(0.28f, 0.90f, 0.50f);
+
+        var settingsBtn = ctx.Factory.Button("Settings", _ => GameState.SetState(State.Settings))
+            .Height(GuiLength.Vh(7f))
+            .Accent(0.45f, 0.78f, 1.0f);
+
+        var quitBtn = ctx.Factory.Button("Quit to Menu", _ => GameState.SetState(State.MainMenu))
+            .Height(GuiLength.Vh(7f))
+            .Accent(0.95f, 0.35f, 0.38f);
+
+        body.AddRange(_hintLabel, resumeBtn, settingsBtn, quitBtn);
+        AddRange(header, body);
     }
 
-    public void Update(ButtonContext context)
+    public override void OnUpdate(GuiContext ctx)
     {
-        for (int i = 0; i < _buttons.Count; i++)
+        if (ctx.TryGetService(out GameGuiSession session))
         {
-            _buttons[i].Update(context);
+            _hintLabel.Text = $"Press {session.Data.AppConfig.Controls.Pause} to resume";
         }
-    }
-
-    public void Draw(GameData data)
-    {
-        int sw = Raylib.GetScreenWidth();
-        int sh = Raylib.GetScreenHeight();
-        int titleSize = (int)(sh * 0.05f);
-        int subSize = (int)(sh * 0.03f);
-
-        string title = "Game Paused";
-        int titleW = Raylib.MeasureText(title, titleSize);
-        Raylib.DrawText(title, (sw - titleW) / 2, (int)(sh * 0.25f), titleSize, Color.BLACK);
-
-        string hint = $"Press {data.AppConfig.Controls.Pause} to resume";
-        int hintW = Raylib.MeasureText(hint, subSize);
-        Raylib.DrawText(hint, (sw - hintW) / 2, (int)(sh * 0.34f), subSize, Color.DARKGRAY);
-
-        for (int i = 0; i < _buttons.Count; i++)
-        {
-            _buttons[i].Draw();
-        }
+        base.OnUpdate(ctx);
     }
 }
