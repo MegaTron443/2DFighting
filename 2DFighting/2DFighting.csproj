@@ -46,4 +46,8 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="RaylibGui" Version="1.0.1" />
+  </ItemGroup>
+
 </Project>

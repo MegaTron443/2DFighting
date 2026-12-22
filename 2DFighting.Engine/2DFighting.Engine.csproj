@@ -13,12 +13,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RaylibGui\RaylibGui.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="MoonSharp" Version="2.0.0" />
     <PackageReference Include="Raylib-cs" Version="4.2.0" />
+    <PackageReference Include="RaylibGui" Version="1.0.1" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(EnableSteamworks)' == 'true'">
